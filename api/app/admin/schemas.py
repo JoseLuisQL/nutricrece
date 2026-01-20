@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime
 from enum import Enum
+from typing import Any
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -63,3 +64,36 @@ class UsersListResponse(BaseModel):
     total: int
     skip: int
     limit: int
+
+
+# System Configuration Schemas
+
+
+class SystemConfigResponse(BaseModel):
+    """Response schema for a single system configuration."""
+
+    id: uuid.UUID
+    key: str
+    value: Any
+    description: str | None
+    updated_by: uuid.UUID | None
+    updated_at: datetime | None
+
+    model_config = {"from_attributes": True}
+
+
+class SystemConfigListResponse(BaseModel):
+    """Response schema for list of system configurations."""
+
+    configs: list[SystemConfigResponse]
+
+
+class UpdateConfigRequest(BaseModel):
+    """Request schema for updating a system configuration value."""
+
+    value: Any = Field(..., description="The new value for the configuration")
+    description: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Optional description for the configuration",
+    )

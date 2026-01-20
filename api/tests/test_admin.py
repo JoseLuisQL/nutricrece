@@ -5,6 +5,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.system_config import SystemConfig
 from app.models.user import User, UserRole
 from app.shared.security import hash_password
 
@@ -1183,3 +1184,407 @@ class TestAdminDeleteUser:
         user = result.scalar_one_or_none()
         assert user is not None
         assert user.deleted_at is not None
+
+
+class TestAdminListConfigs:
+    """Tests for GET /api/v1/admin/config endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    @pytest.mark.asyncio
+    async def test_list_configs_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful listing of system configs by admin."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/config",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "configs" in data
+        assert isinstance(data["configs"], list)
+
+    @pytest.mark.asyncio
+    async def test_list_configs_with_existing_configs(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test listing returns existing configs."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create a config
+        config = SystemConfig(
+            key="test_config",
+            value={"enabled": True},
+            description="Test configuration",
+            updated_by=admin.id,
+        )
+        test_db.add(config)
+        await test_db.commit()
+
+        response = await client.get(
+            "/api/v1/admin/config",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["configs"]) >= 1
+        assert any(c["key"] == "test_config" for c in data["configs"])
+
+    @pytest.mark.asyncio
+    async def test_list_configs_requires_admin(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot list configs."""
+        from app.shared.security import create_access_token
+
+        parent = User(
+            email="parent@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(parent)
+        await test_db.commit()
+        await test_db.refresh(parent)
+
+        token = create_access_token(data={"sub": str(parent.id)})
+
+        response = await client.get(
+            "/api/v1/admin/config",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_list_configs_requires_auth(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that unauthenticated users cannot list configs."""
+        response = await client.get("/api/v1/admin/config")
+        assert response.status_code == 401
+
+
+class TestAdminUpdateConfig:
+    """Tests for PUT /api/v1/admin/config/{key} endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    @pytest.mark.asyncio
+    async def test_create_config_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful creation of a new config."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/simulation_mode",
+            json={"value": True},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["key"] == "simulation_mode"
+        assert data["value"] is True
+        assert data["description"] is not None
+
+    @pytest.mark.asyncio
+    async def test_update_existing_config(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating an existing config."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create a config first
+        config = SystemConfig(
+            key="simulation_mode",
+            value=False,
+            description="Test",
+            updated_by=admin.id,
+        )
+        test_db.add(config)
+        await test_db.commit()
+
+        # Update it
+        response = await client.put(
+            "/api/v1/admin/config/simulation_mode",
+            json={"value": True},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["value"] is True
+        assert data["updated_by"] == str(admin.id)
+
+    @pytest.mark.asyncio
+    async def test_update_config_with_description(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating config with a custom description."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/custom_setting",
+            json={
+                "value": {"key": "value"},
+                "description": "Custom configuration",
+            },
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["description"] == "Custom configuration"
+
+    @pytest.mark.asyncio
+    async def test_update_ml_threshold_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating ml_threshold with valid value."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/ml_threshold",
+            json={"value": 75.5},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["value"] == 75.5
+
+    @pytest.mark.asyncio
+    async def test_update_ml_threshold_below_min_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that ml_threshold below 0 is rejected."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/ml_threshold",
+            json={"value": -5.0},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert "must be >=" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_update_ml_threshold_above_max_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that ml_threshold above 100 is rejected."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/ml_threshold",
+            json={"value": 150.0},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert "must be <=" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_update_simulation_mode_invalid_type_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that simulation_mode with non-boolean value is rejected."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/simulation_mode",
+            json={"value": "not_a_boolean"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert "must be a boolean" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_update_max_evaluations_per_day_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating max_evaluations_per_day with valid value."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/max_evaluations_per_day",
+            json={"value": 10},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["value"] == 10
+
+    @pytest.mark.asyncio
+    async def test_update_max_evaluations_per_day_invalid_type_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that max_evaluations_per_day with float value is rejected."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/max_evaluations_per_day",
+            json={"value": 10.5},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert "must be an integer" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_update_data_retention_days_below_min_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that data_retention_days below minimum is rejected."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/data_retention_days",
+            json={"value": 10},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert "must be >=" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_update_require_consent_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating require_consent setting."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/require_consent",
+            json={"value": True},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["value"] is True
+
+    @pytest.mark.asyncio
+    async def test_update_config_requires_admin(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot update configs."""
+        from app.shared.security import create_access_token
+
+        parent = User(
+            email="parent@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(parent)
+        await test_db.commit()
+        await test_db.refresh(parent)
+
+        token = create_access_token(data={"sub": str(parent.id)})
+
+        response = await client.put(
+            "/api/v1/admin/config/simulation_mode",
+            json={"value": True},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_update_config_requires_auth(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that unauthenticated users cannot update configs."""
+        response = await client.put(
+            "/api/v1/admin/config/simulation_mode",
+            json={"value": True},
+        )
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_update_config_stores_updated_by(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that updated_by is correctly set to admin user ID."""
+        admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/simulation_mode",
+            json={"value": True},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+
+        # Verify in database
+        result = await test_db.execute(
+            select(SystemConfig).where(SystemConfig.key == "simulation_mode")
+        )
+        config = result.scalar_one_or_none()
+
+        assert config is not None
+        assert config.updated_by == admin.id
+        assert config.updated_at is not None
+
+    @pytest.mark.asyncio
+    async def test_update_config_unknown_key_allowed(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that unknown config keys are allowed with any value."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            "/api/v1/admin/config/unknown_custom_key",
+            json={"value": {"anything": "goes", "nested": [1, 2, 3]}},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["key"] == "unknown_custom_key"
+        assert data["value"] == {"anything": "goes", "nested": [1, 2, 3]}

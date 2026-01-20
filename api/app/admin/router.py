@@ -9,11 +9,15 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
+from ..models.system_config import SystemConfig
 from ..models.user import User, UserRole
 from ..shared.security import hash_password, require_admin
 from .schemas import (
     AdminUserResponse,
     CreateUserRequest,
+    SystemConfigListResponse,
+    SystemConfigResponse,
+    UpdateConfigRequest,
     UpdateUserRequest,
     UsersListResponse,
 )
@@ -303,3 +307,164 @@ async def delete_user(
     user.is_active = False
 
     await db.commit()
+
+
+# System Configuration Endpoints
+
+# Define valid configuration keys and their value validators
+VALID_CONFIG_KEYS = {
+    "simulation_mode": {
+        "type": bool,
+        "description": "Enable/disable simulation mode for evaluations",
+    },
+    "ml_threshold": {
+        "type": float,
+        "description": "ML model probability threshold for positive diagnosis (0-100)",
+        "min": 0.0,
+        "max": 100.0,
+    },
+    "max_evaluations_per_day": {
+        "type": int,
+        "description": "Maximum evaluations per child per day",
+        "min": 1,
+        "max": 100,
+    },
+    "data_retention_days": {
+        "type": int,
+        "description": "Number of days to retain evaluation data",
+        "min": 30,
+        "max": 3650,
+    },
+    "require_consent": {
+        "type": bool,
+        "description": "Require consent before evaluations",
+    },
+}
+
+
+def validate_config_value(key: str, value: object) -> tuple[bool, str]:
+    """Validate a configuration value against its expected type and constraints.
+
+    Args:
+        key: The configuration key.
+        value: The value to validate.
+
+    Returns:
+        Tuple of (is_valid, error_message).
+    """
+    if key not in VALID_CONFIG_KEYS:
+        return True, ""  # Unknown keys are allowed with any value
+
+    config_spec = VALID_CONFIG_KEYS[key]
+    expected_type = config_spec["type"]
+
+    # Type validation
+    if expected_type is bool:
+        if not isinstance(value, bool):
+            return False, f"Value must be a boolean for key '{key}'"
+    elif expected_type is int:
+        if not isinstance(value, int) or isinstance(value, bool):
+            return False, f"Value must be an integer for key '{key}'"
+    elif expected_type is float:
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False, f"Value must be a number for key '{key}'"
+
+    # Range validation for numeric types
+    if expected_type in (int, float) and isinstance(value, (int, float)):
+        if "min" in config_spec and value < config_spec["min"]:
+            return False, f"Value must be >= {config_spec['min']} for key '{key}'"
+        if "max" in config_spec and value > config_spec["max"]:
+            return False, f"Value must be <= {config_spec['max']} for key '{key}'"
+
+    return True, ""
+
+
+@router.get(
+    "/config",
+    response_model=SystemConfigListResponse,
+)
+async def list_configs(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[User, Depends(require_admin)],
+) -> SystemConfigListResponse:
+    """List all system configurations.
+
+    This endpoint is only accessible by admin users.
+
+    Args:
+        db: Database session.
+        _admin: The authenticated admin user.
+
+    Returns:
+        List of all system configurations.
+    """
+    result = await db.execute(select(SystemConfig).order_by(SystemConfig.key))
+    configs = result.scalars().all()
+
+    return SystemConfigListResponse(configs=list(configs))
+
+
+@router.put(
+    "/config/{key}",
+    response_model=SystemConfigResponse,
+)
+async def update_config(
+    key: str,
+    request: UpdateConfigRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[User, Depends(require_admin)],
+) -> SystemConfig:
+    """Update or create a system configuration value.
+
+    This endpoint is only accessible by admin users.
+
+    Args:
+        key: The configuration key to update.
+        request: The update request with new value and optional description.
+        db: Database session.
+        admin: The authenticated admin user.
+
+    Returns:
+        The updated or created configuration.
+
+    Raises:
+        HTTPException: If the value is invalid for the key.
+    """
+    # Validate the value
+    is_valid, error_message = validate_config_value(key, request.value)
+    if not is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=error_message,
+        )
+
+    # Try to find existing config
+    result = await db.execute(select(SystemConfig).where(SystemConfig.key == key))
+    config = result.scalar_one_or_none()
+
+    if config is None:
+        # Create new config
+        description = request.description
+        if description is None and key in VALID_CONFIG_KEYS:
+            description = VALID_CONFIG_KEYS[key]["description"]
+
+        config = SystemConfig(
+            key=key,
+            value=request.value,
+            description=description,
+            updated_by=admin.id,
+            updated_at=datetime.now(UTC),
+        )
+        db.add(config)
+    else:
+        # Update existing config
+        config.value = request.value
+        if request.description is not None:
+            config.description = request.description
+        config.updated_by = admin.id
+        config.updated_at = datetime.now(UTC)
+
+    await db.commit()
+    await db.refresh(config)
+
+    return config
