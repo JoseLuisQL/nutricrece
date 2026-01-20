@@ -33,3 +33,34 @@ export interface AuthTokens {
   refresh_token: string;
   token_type: string;
 }
+
+/**
+ * Gender enumeration matching backend Gender enum.
+ */
+export type Gender = 'male' | 'female' | 'other';
+
+/**
+ * Child type matching backend ChildResponse schema.
+ */
+export interface Child {
+  id: string;
+  parent_id: string;
+  name: string;
+  birth_date: string;
+  gender: Gender;
+  is_active: boolean;
+  consent_given: boolean;
+  consent_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Response from GET /api/v1/children endpoint.
+ */
+export interface ChildrenListResponse {
+  children: Child[];
+  total: number;
+  skip: number;
+  limit: number;
+}
