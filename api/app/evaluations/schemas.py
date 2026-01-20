@@ -34,3 +34,12 @@ class EvaluationResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class EvaluationsListResponse(BaseModel):
+    """Response schema for list of evaluations with pagination metadata."""
+
+    evaluations: list[EvaluationResponse]
+    total: int
+    skip: int
+    limit: int

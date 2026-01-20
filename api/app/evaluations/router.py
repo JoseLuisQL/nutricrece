@@ -3,8 +3,17 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from sqlalchemy import select
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
@@ -14,7 +23,7 @@ from ..models.child import Child
 from ..models.evaluation import Evaluation
 from ..models.user import User
 from ..shared.security import get_current_user
-from .schemas import EvaluationResponse
+from .schemas import EvaluationResponse, EvaluationsListResponse
 from .storage import save_image_to_storage
 
 router = APIRouter(prefix="/api/v1/evaluations", tags=["evaluations"])
@@ -219,3 +228,97 @@ async def create_evaluation(
     await db.refresh(evaluation)
 
     return evaluation
+
+
+@router.get(
+    "",
+    response_model=EvaluationsListResponse,
+)
+async def list_evaluations(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    child_id: uuid.UUID | None = Query(
+        default=None, description="Filter by child ID"
+    ),
+    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    limit: int = Query(
+        default=10, ge=1, le=100, description="Max number of records to return"
+    ),
+) -> EvaluationsListResponse:
+    """List evaluations for the authenticated user's children.
+
+    Returns evaluations ordered by evaluated_at descending (newest first).
+    Only returns evaluations for children belonging to the current user.
+
+    Args:
+        db: Database session.
+        current_user: The authenticated user.
+        child_id: Optional filter by child ID.
+        skip: Number of records to skip (for pagination).
+        limit: Maximum number of records to return (1-100).
+
+    Returns:
+        List of evaluations with pagination metadata.
+
+    Raises:
+        HTTPException: If child_id is provided but not found or not owned by user.
+    """
+    # Get all children IDs for the current user
+    children_query = select(Child.id).where(
+        Child.parent_id == current_user.id,
+        Child.deleted_at.is_(None),
+    )
+
+    if child_id is not None:
+        # If child_id is provided, validate it exists and belongs to user
+        result = await db.execute(
+            select(Child).where(
+                Child.id == child_id,
+                Child.deleted_at.is_(None),
+            )
+        )
+        child = result.scalar_one_or_none()
+
+        if child is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Child not found",
+            )
+
+        if child.parent_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to view evaluations for this child",
+            )
+
+        # Filter by specific child
+        children_ids = [child_id]
+    else:
+        # Get all children IDs for the user
+        result = await db.execute(children_query)
+        children_ids = list(result.scalars().all())
+
+    # Base query: filter by children IDs and not deleted
+    base_query = select(Evaluation).where(
+        Evaluation.child_id.in_(children_ids),
+        Evaluation.deleted_at.is_(None),
+    )
+
+    # Get total count
+    count_query = select(func.count()).select_from(base_query.subquery())
+    total_result = await db.execute(count_query)
+    total = total_result.scalar() or 0
+
+    # Get paginated results ordered by evaluated_at descending
+    evaluations_query = (
+        base_query.order_by(Evaluation.evaluated_at.desc()).offset(skip).limit(limit)
+    )
+    result = await db.execute(evaluations_query)
+    evaluations = result.scalars().all()
+
+    return EvaluationsListResponse(
+        evaluations=list(evaluations),
+        total=total,
+        skip=skip,
+        limit=limit,
+    )

@@ -495,3 +495,337 @@ class TestCreateEvaluation:
                 assert risk_level == "medium"
             else:
                 assert risk_level == "high"
+
+
+async def create_test_evaluation(
+    db: AsyncSession,
+    child_id,
+    user_id,
+    evaluated_at: datetime | None = None,
+) -> Evaluation:
+    """Create a test evaluation and return it."""
+    from app.models.evaluation import Diagnosis, RiskLevel
+
+    if evaluated_at is None:
+        evaluated_at = datetime.now(UTC)
+
+    evaluation = Evaluation(
+        child_id=child_id,
+        user_id=user_id,
+        image_path="evaluations/test.jpg",
+        diagnosis=Diagnosis.negative,
+        probability=25.0,
+        risk_level=RiskLevel.very_low,
+        is_simulation=True,
+        evaluated_at=evaluated_at,
+    )
+    db.add(evaluation)
+    await db.commit()
+    await db.refresh(evaluation)
+    return evaluation
+
+
+class TestListEvaluations:
+    """Tests for GET /api/v1/evaluations endpoint."""
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful listing of evaluations."""
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        # Create some evaluations
+        await create_test_evaluation(test_db, child.id, user.id)
+        await create_test_evaluation(test_db, child.id, user.id)
+
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "evaluations" in data
+        assert "total" in data
+        assert "skip" in data
+        assert "limit" in data
+        assert data["total"] == 2
+        assert len(data["evaluations"]) == 2
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_empty(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test listing evaluations when none exist."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["evaluations"] == []
+        assert data["total"] == 0
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_ordered_by_date_descending(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that evaluations are ordered by evaluated_at descending."""
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        # Create evaluations with specific dates
+        old_eval = await create_test_evaluation(
+            test_db, child.id, user.id,
+            evaluated_at=datetime.now(UTC) - timedelta(days=2)
+        )
+        new_eval = await create_test_evaluation(
+            test_db, child.id, user.id,
+            evaluated_at=datetime.now(UTC) - timedelta(days=1)
+        )
+
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["evaluations"]) == 2
+        # Newest should be first
+        assert data["evaluations"][0]["id"] == str(new_eval.id)
+        assert data["evaluations"][1]["id"] == str(old_eval.id)
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_filter_by_child_id(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering evaluations by child_id."""
+        user = await create_test_user(test_db)
+        child1 = await create_test_child(test_db, user.id, name="Child1")
+        child2 = await create_test_child(test_db, user.id, name="Child2")
+
+        # Create evaluations for both children
+        await create_test_evaluation(test_db, child1.id, user.id)
+        await create_test_evaluation(test_db, child1.id, user.id)
+        await create_test_evaluation(test_db, child2.id, user.id)
+
+        response = await client.get(
+            f"/api/v1/evaluations?child_id={child1.id}",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+        assert len(data["evaluations"]) == 2
+        for eval_data in data["evaluations"]:
+            assert eval_data["child_id"] == str(child1.id)
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_filter_child_not_found(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering by non-existent child_id."""
+        user = await create_test_user(test_db)
+        fake_child_id = "00000000-0000-0000-0000-000000000000"
+
+        response = await client.get(
+            f"/api/v1/evaluations?child_id={fake_child_id}",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 404
+        data = response.json()
+        assert "Child not found" in data["detail"]
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_filter_child_belongs_to_other_user(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering by child_id belonging to another user."""
+        user1 = await create_test_user(test_db, email="user1@example.com")
+        user2 = await create_test_user(test_db, email="user2@example.com")
+        child = await create_test_child(test_db, user1.id)
+
+        response = await client.get(
+            f"/api/v1/evaluations?child_id={child.id}",
+            headers=get_auth_header(user2),
+        )
+
+        assert response.status_code == 403
+        data = response.json()
+        assert "permission" in data["detail"].lower()
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_only_returns_own_children(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that only evaluations for user's own children are returned."""
+        user1 = await create_test_user(test_db, email="user1@example.com")
+        user2 = await create_test_user(test_db, email="user2@example.com")
+        child1 = await create_test_child(test_db, user1.id, name="Child1")
+        child2 = await create_test_child(test_db, user2.id, name="Child2")
+
+        # Create evaluations for both children
+        await create_test_evaluation(test_db, child1.id, user1.id)
+        await create_test_evaluation(test_db, child2.id, user2.id)
+
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers=get_auth_header(user1),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["evaluations"]) == 1
+        assert data["evaluations"][0]["child_id"] == str(child1.id)
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_pagination(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test pagination with skip and limit."""
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        # Create 5 evaluations
+        for i in range(5):
+            await create_test_evaluation(
+                test_db, child.id, user.id,
+                evaluated_at=datetime.now(UTC) - timedelta(days=i)
+            )
+
+        # Get first page
+        response = await client.get(
+            "/api/v1/evaluations?skip=0&limit=2",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 5
+        assert len(data["evaluations"]) == 2
+        assert data["skip"] == 0
+        assert data["limit"] == 2
+
+        # Get second page
+        response = await client.get(
+            "/api/v1/evaluations?skip=2&limit=2",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 5
+        assert len(data["evaluations"]) == 2
+        assert data["skip"] == 2
+        assert data["limit"] == 2
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_unauthenticated(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test listing evaluations without authentication."""
+        response = await client.get("/api/v1/evaluations")
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_invalid_token(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test listing evaluations with invalid token."""
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers={"Authorization": "Bearer invalid_token"},
+        )
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_excludes_deleted(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that soft-deleted evaluations are excluded."""
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        # Create evaluations
+        eval1 = await create_test_evaluation(test_db, child.id, user.id)
+        eval2 = await create_test_evaluation(test_db, child.id, user.id)
+
+        # Soft delete one
+        eval1.deleted_at = datetime.now(UTC)
+        await test_db.commit()
+
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["evaluations"]) == 1
+        assert data["evaluations"][0]["id"] == str(eval2.id)
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_excludes_deleted_children(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that evaluations for deleted children are excluded."""
+        user = await create_test_user(test_db)
+        child1 = await create_test_child(test_db, user.id, name="Child1")
+        child2 = await create_test_child(test_db, user.id, name="Child2")
+
+        # Create evaluations
+        await create_test_evaluation(test_db, child1.id, user.id)
+        eval2 = await create_test_evaluation(test_db, child2.id, user.id)
+
+        # Soft delete child1
+        child1.deleted_at = datetime.now(UTC)
+        await test_db.commit()
+
+        response = await client.get(
+            "/api/v1/evaluations",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["evaluations"]) == 1
+        assert data["evaluations"][0]["id"] == str(eval2.id)
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_limit_validation(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that limit is validated (max 100)."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/evaluations?limit=200",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_list_evaluations_skip_validation(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that skip cannot be negative."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/evaluations?skip=-1",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
