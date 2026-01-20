@@ -183,7 +183,7 @@ export default function ChildrenScreen() {
   }, [fetchChildren]);
 
   const handleAddChild = useCallback(() => {
-    router.push('/(app)/(tabs)/children/add');
+    router.push('/(app)/(tabs)/children/new');
   }, []);
 
   const handleChildPress = useCallback((childId: string) => {
