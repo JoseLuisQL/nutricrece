@@ -15,6 +15,7 @@ from app.shared.security import create_access_token, hash_password
 async def create_test_user(
     db: AsyncSession,
     email: str = "parent@example.com",
+    consent_given: bool = True,
 ) -> User:
     """Create a test user and return it."""
     user = User(
@@ -22,6 +23,8 @@ async def create_test_user(
         password_hash=hash_password("testpassword123"),
         first_name="Test",
         last_name="Parent",
+        consent_given=consent_given,
+        consent_date=datetime.now(UTC) if consent_given else None,
     )
     db.add(user)
     await db.commit()
@@ -377,6 +380,52 @@ class TestCreateChild:
         )
 
         assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_create_child_user_consent_required(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that user must have given consent before registering children."""
+        user = await create_test_user(test_db, consent_given=False)
+
+        birth_date = date.today() - timedelta(days=5 * 365)
+
+        response = await client.post(
+            "/api/v1/children",
+            json={
+                "name": "NoUserConsent",
+                "birth_date": birth_date.isoformat(),
+                "gender": "male",
+                "consent_given": True,
+            },
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 403
+        data = response.json()
+        assert "User must give consent" in data["detail"]
+
+    @pytest.mark.asyncio
+    async def test_create_child_user_with_consent_succeeds(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that user with consent can register children."""
+        user = await create_test_user(test_db, consent_given=True)
+
+        birth_date = date.today() - timedelta(days=5 * 365)
+
+        response = await client.post(
+            "/api/v1/children",
+            json={
+                "name": "WithUserConsent",
+                "birth_date": birth_date.isoformat(),
+                "gender": "male",
+                "consent_given": True,
+            },
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 201
 
 
 async def create_test_child(

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,7 +35,17 @@ async def create_child(
 
     Returns:
         The created child data.
+
+    Raises:
+        HTTPException: If user has not given consent.
     """
+    # Validate user consent before creating a child
+    if not current_user.consent_given:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User must give consent before registering children",
+        )
+
     # Create new child associated with the current user
     child = Child(
         parent_id=current_user.id,
