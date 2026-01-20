@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
 
+    # Encryption (AES-256) - key must be 32 bytes
+    encryption_key: str = "your-32-byte-encryption-key-here"
+
     # App
     debug: bool = True
     simulation_mode: bool = True
