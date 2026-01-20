@@ -10,9 +10,12 @@ from alembic import context
 # Import models for autogenerate support
 from app.config import settings
 from app.models import (
+    AuditLog,  # noqa: F401
     Base,  # noqa: F401
     Child,  # noqa: F401
     Evaluation,  # noqa: F401
+    RefreshToken,  # noqa: F401
+    SystemConfig,  # noqa: F401
     User,  # noqa: F401
 )
 
