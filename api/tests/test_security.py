@@ -1,13 +1,20 @@
 """Tests for security utilities."""
 
-import pytest
+from datetime import timedelta
 
+import pytest
+from fastapi import HTTPException
+
+from app.config import settings
 from app.shared.security import (
+    create_access_token,
+    create_refresh_token,
     decrypt_data,
     encrypt_data,
     get_password_hash,
     hash_password,
     verify_password,
+    verify_token,
 )
 
 
@@ -161,3 +168,141 @@ class TestEncryption:
 
         with pytest.raises(Exception):
             decrypt_data(short_data)
+
+
+class TestJWT:
+    """Tests for JWT token functions."""
+
+    def test_create_access_token_returns_valid_jwt(self):
+        """Test that create_access_token returns a valid JWT string."""
+        data = {"sub": "user-123"}
+        token = create_access_token(data)
+
+        assert token is not None
+        assert isinstance(token, str)
+        assert len(token.split(".")) == 3  # JWT has 3 parts
+
+    def test_create_access_token_with_custom_expiration(self):
+        """Test that create_access_token respects custom expiration."""
+        data = {"sub": "user-123"}
+        custom_expiry = timedelta(hours=2)
+        token = create_access_token(data, expires_delta=custom_expiry)
+
+        payload = verify_token(token, token_type="access")
+        assert payload["sub"] == "user-123"
+        assert payload["type"] == "access"
+
+    def test_create_access_token_includes_type(self):
+        """Test that access tokens include type=access."""
+        data = {"sub": "user-456"}
+        token = create_access_token(data)
+
+        payload = verify_token(token, token_type="access")
+        assert payload["type"] == "access"
+
+    def test_create_refresh_token_returns_valid_jwt(self):
+        """Test that create_refresh_token returns a valid JWT string."""
+        data = {"sub": "user-789"}
+        token = create_refresh_token(data)
+
+        assert token is not None
+        assert isinstance(token, str)
+        assert len(token.split(".")) == 3  # JWT has 3 parts
+
+    def test_create_refresh_token_includes_jti(self):
+        """Test that refresh tokens include a unique jti."""
+        data = {"sub": "user-123"}
+        token1 = create_refresh_token(data)
+        token2 = create_refresh_token(data)
+
+        payload1 = verify_token(token1, token_type="refresh")
+        payload2 = verify_token(token2, token_type="refresh")
+
+        assert "jti" in payload1
+        assert "jti" in payload2
+        assert payload1["jti"] != payload2["jti"]  # Different jti for each token
+
+    def test_create_refresh_token_includes_type(self):
+        """Test that refresh tokens include type=refresh."""
+        data = {"sub": "user-123"}
+        token = create_refresh_token(data)
+
+        payload = verify_token(token, token_type="refresh")
+        assert payload["type"] == "refresh"
+
+    def test_verify_token_access_success(self):
+        """Test that verify_token correctly validates access tokens."""
+        data = {"sub": "user-123", "extra": "data"}
+        token = create_access_token(data)
+
+        payload = verify_token(token, token_type="access")
+
+        assert payload["sub"] == "user-123"
+        assert payload["extra"] == "data"
+        assert "exp" in payload
+
+    def test_verify_token_refresh_success(self):
+        """Test that verify_token correctly validates refresh tokens."""
+        data = {"sub": "user-456"}
+        token = create_refresh_token(data)
+
+        payload = verify_token(token, token_type="refresh")
+
+        assert payload["sub"] == "user-456"
+        assert payload["type"] == "refresh"
+
+    def test_verify_token_wrong_type_raises_error(self):
+        """Test that verify_token raises error for wrong token type."""
+        data = {"sub": "user-123"}
+        access_token = create_access_token(data)
+        refresh_token = create_refresh_token(data)
+
+        # Access token verified as refresh should fail
+        with pytest.raises(HTTPException) as exc_info:
+            verify_token(access_token, token_type="refresh")
+        assert exc_info.value.status_code == 401
+
+        # Refresh token verified as access should fail
+        with pytest.raises(HTTPException) as exc_info:
+            verify_token(refresh_token, token_type="access")
+        assert exc_info.value.status_code == 401
+
+    def test_verify_token_invalid_token_raises_error(self):
+        """Test that verify_token raises error for invalid tokens."""
+        with pytest.raises(HTTPException) as exc_info:
+            verify_token("invalid.token.here", token_type="access")
+        assert exc_info.value.status_code == 401
+
+    def test_verify_token_missing_sub_raises_error(self):
+        """Test that verify_token raises error if sub is missing."""
+        from jose import jwt as jose_jwt
+
+        # Create a token without sub
+        token = jose_jwt.encode(
+            {"type": "access", "exp": 9999999999},
+            settings.jwt_secret_key,
+            algorithm=settings.jwt_algorithm,
+        )
+
+        with pytest.raises(HTTPException) as exc_info:
+            verify_token(token, token_type="access")
+        assert exc_info.value.status_code == 401
+
+    def test_verify_token_expired_raises_error(self):
+        """Test that verify_token raises error for expired tokens."""
+        # Create an already-expired token
+        data = {"sub": "user-123"}
+        expired_delta = timedelta(seconds=-1)
+        token = create_access_token(data, expires_delta=expired_delta)
+
+        with pytest.raises(HTTPException) as exc_info:
+            verify_token(token, token_type="access")
+        assert exc_info.value.status_code == 401
+
+    def test_access_and_refresh_tokens_are_different(self):
+        """Test that access and refresh tokens are different for same data."""
+        data = {"sub": "user-123"}
+        access_token = create_access_token(data)
+        refresh_token = create_refresh_token(data)
+
+        assert access_token != refresh_token

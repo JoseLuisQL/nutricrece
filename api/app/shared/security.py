@@ -2,14 +2,20 @@
 
 import base64
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from jose import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
 from passlib.context import CryptContext
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
+from ..database import get_db
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -32,10 +38,21 @@ def hash_password(password: str) -> str:
     return get_password_hash(password)
 
 
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+
 def create_access_token(
     data: dict[str, Any], expires_delta: timedelta | None = None
 ) -> str:
-    """Create a JWT access token."""
+    """Create a JWT access token.
+
+    Args:
+        data: The data to encode in the token. Should include "sub" with user ID.
+        expires_delta: Optional custom expiration time.
+
+    Returns:
+        The encoded JWT access token.
+    """
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta
@@ -43,11 +60,118 @@ def create_access_token(
         expire = datetime.now(UTC) + timedelta(
             minutes=settings.access_token_expire_minutes
         )
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire, "type": "access"})
     encoded_jwt = jwt.encode(
         to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm
     )
     return encoded_jwt
+
+
+def create_refresh_token(
+    data: dict[str, Any], expires_delta: timedelta | None = None
+) -> str:
+    """Create a JWT refresh token.
+
+    Args:
+        data: The data to encode in the token. Should include "sub" with user ID.
+        expires_delta: Optional custom expiration time.
+
+    Returns:
+        The encoded JWT refresh token.
+    """
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(UTC) + expires_delta
+    else:
+        expire = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
+    # Add a unique jti (JWT ID) for refresh token tracking and revocation
+    to_encode.update({"exp": expire, "type": "refresh", "jti": str(uuid.uuid4())})
+    encoded_jwt = jwt.encode(
+        to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm
+    )
+    return encoded_jwt
+
+
+def verify_token(token: str, token_type: str = "access") -> dict[str, Any]:
+    """Verify and decode a JWT token.
+
+    Args:
+        token: The JWT token to verify.
+        token_type: Expected token type ("access" or "refresh").
+
+    Returns:
+        The decoded token payload.
+
+    Raises:
+        HTTPException: If the token is invalid, expired, or wrong type.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(
+            token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
+        )
+        # Verify token type
+        if payload.get("type") != token_type:
+            raise credentials_exception
+        # Verify subject exists
+        if payload.get("sub") is None:
+            raise credentials_exception
+        return payload
+    except JWTError:
+        raise credentials_exception
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Any:
+    """Dependency to get the current authenticated user.
+
+    Args:
+        token: The JWT access token from the Authorization header.
+        db: Database session.
+
+    Returns:
+        The User model instance for the authenticated user.
+
+    Raises:
+        HTTPException: If the token is invalid or user doesn't exist.
+    """
+    # Import here to avoid circular imports
+    from ..models.user import User
+
+    payload = verify_token(token, token_type="access")
+    user_id = payload.get("sub")
+
+    result = await db.execute(select(User).where(User.id == uuid.UUID(user_id)))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Inactive user",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if user.deleted_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User has been deleted",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return user
 
 
 def _get_encryption_key() -> bytes:
