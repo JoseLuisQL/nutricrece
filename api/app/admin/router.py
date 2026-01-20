@@ -4,13 +4,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..models.system_config import SystemConfig
 from ..models.user import User, UserRole
+from ..shared.audit import log_action
 from ..shared.security import hash_password, require_admin
 from .schemas import (
     AdminUserResponse,
@@ -31,18 +32,20 @@ router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
     status_code=status.HTTP_201_CREATED,
 )
 async def create_user(
-    request: CreateUserRequest,
+    http_request: Request,
+    user_data: CreateUserRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[User, Depends(require_admin)],
+    admin: Annotated[User, Depends(require_admin)],
 ) -> User:
     """Create a new technical user (health_tech, nutritionist, researcher).
 
     This endpoint is only accessible by admin users.
 
     Args:
-        request: User creation data with email, password, names, and role.
+        http_request: The FastAPI request object.
+        user_data: User creation data with email, password, names, and role.
         db: Database session.
-        _admin: The authenticated admin user (validated by require_admin dependency).
+        admin: The authenticated admin user (validated by require_admin dependency).
 
     Returns:
         The created user data.
@@ -51,7 +54,7 @@ async def create_user(
         HTTPException: If email is already registered.
     """
     # Check if email already exists
-    result = await db.execute(select(User).where(User.email == request.email))
+    result = await db.execute(select(User).where(User.email == user_data.email))
     existing_user = result.scalar_one_or_none()
 
     if existing_user is not None:
@@ -62,14 +65,31 @@ async def create_user(
 
     # Create new user with the specified role
     user = User(
-        email=request.email,
-        password_hash=hash_password(request.password),
-        first_name=request.first_name,
-        last_name=request.last_name,
-        role=UserRole(request.role.value),  # Convert TechnicalUserRole to UserRole
+        email=user_data.email,
+        password_hash=hash_password(user_data.password),
+        first_name=user_data.first_name,
+        last_name=user_data.last_name,
+        role=UserRole(user_data.role.value),  # Convert TechnicalUserRole to UserRole
     )
 
     db.add(user)
+
+    # Log the create action for audit
+    await log_action(
+        db=db,
+        request=http_request,
+        action="create",
+        user_id=admin.id,
+        entity_type="user",
+        entity_id=user.id,
+        new_values={
+            "email": user_data.email,
+            "first_name": user_data.first_name,
+            "last_name": user_data.last_name,
+            "role": user_data.role.value,
+        },
+    )
+
     await db.commit()
     await db.refresh(user)
 
@@ -195,8 +215,9 @@ async def get_user(
     response_model=AdminUserResponse,
 )
 async def update_user(
+    http_request: Request,
     user_id: uuid.UUID,
-    request: UpdateUserRequest,
+    update_data: UpdateUserRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[User, Depends(require_admin)],
 ) -> User:
@@ -205,8 +226,9 @@ async def update_user(
     This endpoint is only accessible by admin users.
 
     Args:
+        http_request: The FastAPI request object.
         user_id: The UUID of the user to update.
-        request: The update data.
+        update_data: The update data.
         db: Database session.
         admin: The authenticated admin user.
 
@@ -225,17 +247,29 @@ async def update_user(
             detail="User not found",
         )
 
+    # Capture old values for audit log
+    old_values: dict[str, object] = {
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "role": user.role.value if user.role else None,
+        "is_active": user.is_active,
+    }
+
     # Prevent admin from deactivating themselves
-    if request.is_active is False and user.id == admin.id:
+    if update_data.is_active is False and user.id == admin.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot deactivate your own account",
         )
 
+    # Track new values for audit
+    new_values: dict[str, object] = {}
+
     # Check if email is being changed and if it's already taken
-    if request.email is not None and request.email != user.email:
+    if update_data.email is not None and update_data.email != user.email:
         existing_result = await db.execute(
-            select(User).where(User.email == request.email)
+            select(User).where(User.email == update_data.email)
         )
         existing_user = existing_result.scalar_one_or_none()
         if existing_user is not None:
@@ -243,20 +277,37 @@ async def update_user(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Email already registered",
             )
-        user.email = request.email
+        user.email = update_data.email
+        new_values["email"] = update_data.email
 
     # Update other fields if provided
-    if request.first_name is not None:
-        user.first_name = request.first_name
+    if update_data.first_name is not None:
+        user.first_name = update_data.first_name
+        new_values["first_name"] = update_data.first_name
 
-    if request.last_name is not None:
-        user.last_name = request.last_name
+    if update_data.last_name is not None:
+        user.last_name = update_data.last_name
+        new_values["last_name"] = update_data.last_name
 
-    if request.role is not None:
-        user.role = request.role
+    if update_data.role is not None:
+        user.role = update_data.role
+        new_values["role"] = update_data.role.value
 
-    if request.is_active is not None:
-        user.is_active = request.is_active
+    if update_data.is_active is not None:
+        user.is_active = update_data.is_active
+        new_values["is_active"] = update_data.is_active
+
+    # Log the update action for audit
+    await log_action(
+        db=db,
+        request=http_request,
+        action="update",
+        user_id=admin.id,
+        entity_type="user",
+        entity_id=user_id,
+        old_values=old_values,
+        new_values=new_values,
+    )
 
     await db.commit()
     await db.refresh(user)
@@ -269,6 +320,7 @@ async def update_user(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_user(
+    http_request: Request,
     user_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[User, Depends(require_admin)],
@@ -279,6 +331,7 @@ async def delete_user(
     Sets deleted_at timestamp instead of actually deleting the user.
 
     Args:
+        http_request: The FastAPI request object.
         user_id: The UUID of the user to delete.
         db: Database session.
         admin: The authenticated admin user.
@@ -305,6 +358,16 @@ async def delete_user(
     # Soft delete by setting deleted_at
     user.deleted_at = datetime.now(UTC)
     user.is_active = False
+
+    # Log the delete action for audit
+    await log_action(
+        db=db,
+        request=http_request,
+        action="delete",
+        user_id=admin.id,
+        entity_type="user",
+        entity_id=user_id,
+    )
 
     await db.commit()
 
@@ -409,8 +472,9 @@ async def list_configs(
     response_model=SystemConfigResponse,
 )
 async def update_config(
+    http_request: Request,
     key: str,
-    request: UpdateConfigRequest,
+    config_data: UpdateConfigRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[User, Depends(require_admin)],
 ) -> SystemConfig:
@@ -419,8 +483,9 @@ async def update_config(
     This endpoint is only accessible by admin users.
 
     Args:
+        http_request: The FastAPI request object.
         key: The configuration key to update.
-        request: The update request with new value and optional description.
+        config_data: The update request with new value and optional description.
         db: Database session.
         admin: The authenticated admin user.
 
@@ -431,7 +496,7 @@ async def update_config(
         HTTPException: If the value is invalid for the key.
     """
     # Validate the value
-    is_valid, error_message = validate_config_value(key, request.value)
+    is_valid, error_message = validate_config_value(key, config_data.value)
     if not is_valid:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -442,15 +507,16 @@ async def update_config(
     result = await db.execute(select(SystemConfig).where(SystemConfig.key == key))
     config = result.scalar_one_or_none()
 
+    old_value = None
     if config is None:
         # Create new config
-        description = request.description
+        description = config_data.description
         if description is None and key in VALID_CONFIG_KEYS:
             description = VALID_CONFIG_KEYS[key]["description"]
 
         config = SystemConfig(
             key=key,
-            value=request.value,
+            value=config_data.value,
             description=description,
             updated_by=admin.id,
             updated_at=datetime.now(UTC),
@@ -458,11 +524,23 @@ async def update_config(
         db.add(config)
     else:
         # Update existing config
-        config.value = request.value
-        if request.description is not None:
-            config.description = request.description
+        old_value = config.value
+        config.value = config_data.value
+        if config_data.description is not None:
+            config.description = config_data.description
         config.updated_by = admin.id
         config.updated_at = datetime.now(UTC)
+
+    # Log the update action for audit
+    await log_action(
+        db=db,
+        request=http_request,
+        action="update",
+        user_id=admin.id,
+        entity_type="system_config",
+        old_values={"value": old_value} if old_value is not None else None,
+        new_values={"key": key, "value": config_data.value},
+    )
 
     await db.commit()
     await db.refresh(config)

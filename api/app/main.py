@@ -10,6 +10,7 @@ from .admin.router import router as admin_router
 from .auth.router import router as auth_router
 from .children.router import router as children_router
 from .evaluations.router import router as evaluations_router
+from .shared.middleware import AuditMiddleware
 from .users.router import router as users_router
 
 app = FastAPI(
@@ -17,6 +18,9 @@ app = FastAPI(
     description="API para evaluacion preventiva no invasiva de anemia en pediatria",
     version="1.0.0",
 )
+
+# Audit middleware (must be added before CORS to capture all requests)
+app.add_middleware(AuditMiddleware)
 
 # CORS middleware
 app.add_middleware(

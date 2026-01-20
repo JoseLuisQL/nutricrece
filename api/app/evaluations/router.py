@@ -11,6 +11,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
 )
@@ -23,6 +24,7 @@ from ..ml import simulate_evaluation
 from ..models.child import Child
 from ..models.evaluation import Evaluation
 from ..models.user import User
+from ..shared.audit import log_action
 from ..shared.security import get_current_user
 from .schemas import (
     BatchSyncRequest,
@@ -149,6 +151,7 @@ def validate_image_file(file: UploadFile) -> None:
     status_code=status.HTTP_201_CREATED,
 )
 async def create_evaluation(
+    http_request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
     child_id: uuid.UUID = Form(...),
@@ -161,6 +164,7 @@ async def create_evaluation(
     returns the evaluation result.
 
     Args:
+        http_request: The FastAPI request object.
         db: Database session.
         current_user: The authenticated user.
         child_id: UUID of the child to evaluate (form field).
@@ -232,6 +236,22 @@ async def create_evaluation(
         )
 
     db.add(evaluation)
+
+    # Log the create action for audit
+    await log_action(
+        db=db,
+        request=http_request,
+        action="create",
+        user_id=current_user.id,
+        entity_type="evaluation",
+        entity_id=evaluation.id,
+        new_values={
+            "child_id": str(child_id),
+            "diagnosis": evaluation.diagnosis.value,
+            "risk_level": evaluation.risk_level.value,
+        },
+    )
+
     await db.commit()
     await db.refresh(evaluation)
 
