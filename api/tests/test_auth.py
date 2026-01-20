@@ -2,10 +2,14 @@
 
 import pytest
 from httpx import AsyncClient
+from jose import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
+from app.shared.security import hash_password
 
 
 class TestRegister:
@@ -215,3 +219,289 @@ class TestRegister:
         assert response.status_code == 201
         data = response.json()
         assert data["role"] == "parent"
+
+
+class TestLogin:
+    """Tests for POST /api/v1/auth/login endpoint."""
+
+    @pytest.mark.asyncio
+    async def test_login_success(self, client: AsyncClient, test_db: AsyncSession):
+        """Test successful user login."""
+        # First register a user
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "logintest@example.com",
+                "password": "securepassword123",
+                "first_name": "Login",
+                "last_name": "Test",
+            },
+        )
+
+        # Then login
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "logintest@example.com",
+                "password": "securepassword123",
+            },
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "access_token" in data
+        assert "refresh_token" in data
+        assert data["token_type"] == "bearer"
+
+    @pytest.mark.asyncio
+    async def test_login_returns_valid_jwt_tokens(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that login returns valid JWT tokens."""
+        # Register a user
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "jwttest@example.com",
+                "password": "securepassword123",
+                "first_name": "JWT",
+                "last_name": "Test",
+            },
+        )
+
+        # Login
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "jwttest@example.com",
+                "password": "securepassword123",
+            },
+        )
+
+        data = response.json()
+
+        # Verify access token is valid JWT
+        access_payload = jwt.decode(
+            data["access_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        assert "sub" in access_payload
+        assert access_payload["type"] == "access"
+
+        # Verify refresh token is valid JWT
+        refresh_payload = jwt.decode(
+            data["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        assert "sub" in refresh_payload
+        assert refresh_payload["type"] == "refresh"
+        assert "jti" in refresh_payload
+
+    @pytest.mark.asyncio
+    async def test_login_stores_refresh_token_in_database(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that login stores the refresh token in the database."""
+        # Register a user
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "refreshdb@example.com",
+                "password": "securepassword123",
+                "first_name": "Refresh",
+                "last_name": "DB",
+            },
+        )
+
+        # Login
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "refreshdb@example.com",
+                "password": "securepassword123",
+            },
+        )
+
+        data = response.json()
+
+        # Decode refresh token to get jti
+        refresh_payload = jwt.decode(
+            data["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        jti = refresh_payload.get("jti")
+
+        # Check that refresh token is stored in database
+        result = await test_db.execute(
+            select(RefreshToken).where(RefreshToken.token_hash == jti)
+        )
+        db_token = result.scalar_one_or_none()
+
+        assert db_token is not None
+        assert db_token.revoked_at is None
+
+    @pytest.mark.asyncio
+    async def test_login_updates_last_login(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that login updates the user's last_login field."""
+        # Register a user
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "lastlogin@example.com",
+                "password": "securepassword123",
+                "first_name": "Last",
+                "last_name": "Login",
+            },
+        )
+
+        # Verify last_login is initially None
+        result = await test_db.execute(
+            select(User).where(User.email == "lastlogin@example.com")
+        )
+        user_before = result.scalar_one_or_none()
+        assert user_before.last_login is None
+
+        # Login
+        await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "lastlogin@example.com",
+                "password": "securepassword123",
+            },
+        )
+
+        # Refresh the session to get updated user
+        await test_db.refresh(user_before)
+
+        # Verify last_login is now set
+        assert user_before.last_login is not None
+
+    @pytest.mark.asyncio
+    async def test_login_wrong_email_fails(self, client: AsyncClient):
+        """Test that login with non-existent email fails."""
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "nonexistent@example.com",
+                "password": "password123",
+            },
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Invalid email or password"
+
+    @pytest.mark.asyncio
+    async def test_login_wrong_password_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that login with wrong password fails."""
+        # Register a user
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "wrongpass@example.com",
+                "password": "correctpassword",
+                "first_name": "Wrong",
+                "last_name": "Pass",
+            },
+        )
+
+        # Try to login with wrong password
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "wrongpass@example.com",
+                "password": "incorrectpassword",
+            },
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Invalid email or password"
+
+    @pytest.mark.asyncio
+    async def test_login_inactive_user_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that login with inactive user fails."""
+        # Create an inactive user directly in the database
+        user = User(
+            email="inactive@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Inactive",
+            last_name="User",
+            is_active=False,
+        )
+        test_db.add(user)
+        await test_db.commit()
+
+        # Try to login
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "inactive@example.com",
+                "password": "password123",
+            },
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "User account is inactive"
+
+    @pytest.mark.asyncio
+    async def test_login_deleted_user_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that login with soft-deleted user fails."""
+        from datetime import UTC, datetime
+
+        # Create a deleted user directly in the database
+        user = User(
+            email="deleted@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Deleted",
+            last_name="User",
+            deleted_at=datetime.now(UTC),
+        )
+        test_db.add(user)
+        await test_db.commit()
+
+        # Try to login
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "deleted@example.com",
+                "password": "password123",
+            },
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "User account has been deleted"
+
+    @pytest.mark.asyncio
+    async def test_login_invalid_email_format_fails(self, client: AsyncClient):
+        """Test that login with invalid email format fails."""
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "not-an-email",
+                "password": "password123",
+            },
+        )
+
+        assert response.status_code == 422  # Validation error
+
+    @pytest.mark.asyncio
+    async def test_login_missing_fields_fails(self, client: AsyncClient):
+        """Test that login with missing fields fails."""
+        response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "test@example.com",
+            },
+        )
+
+        assert response.status_code == 422  # Validation error
