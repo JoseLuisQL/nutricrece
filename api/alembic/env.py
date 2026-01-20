@@ -11,6 +11,7 @@ from alembic import context
 from app.config import settings
 from app.models import (
     Base,  # noqa: F401
+    Child,  # noqa: F401
     User,  # noqa: F401
 )
 
