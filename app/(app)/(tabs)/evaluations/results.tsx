@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { YStack, XStack, Text, ScrollView } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
 import { Button } from '@components/ui/Button';
+import { RecommendationCard } from '@components/results';
 import type { Diagnosis, RiskLevel } from '@/types';
 
 /**
@@ -272,6 +273,9 @@ export default function ResultsScreen() {
         <YStack backgroundColor="$backgroundSecondary" padding="$4" borderRadius="$3">
           <DiagnosisDisplay diagnosis={diagnosis} />
         </YStack>
+
+        {/* Recommendations based on risk level */}
+        <RecommendationCard riskLevel={riskLevel} />
 
         {/* Medical Disclaimer */}
         <MedicalDisclaimer />

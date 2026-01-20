@@ -1,2 +1,2 @@
-// Results visualization components will be added here
-export {};
+export { RecommendationCard, getRecommendations } from './RecommendationCard';
+export type { RecommendationCardProps } from './RecommendationCard';
