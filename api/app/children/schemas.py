@@ -55,3 +55,12 @@ class ChildResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class ChildrenListResponse(BaseModel):
+    """Response schema for list of children with pagination metadata."""
+
+    children: list[ChildResponse]
+    total: int
+    skip: int
+    limit: int

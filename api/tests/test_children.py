@@ -1,6 +1,6 @@
 """Tests for children endpoints."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
@@ -373,6 +373,244 @@ class TestCreateChild:
                 "gender": "male",
                 "consent_given": True,
             },
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
+
+
+async def create_test_child(
+    db: AsyncSession,
+    parent_id,
+    name: str = "TestChild",
+    is_active: bool = True,
+    deleted_at: datetime | None = None,
+) -> Child:
+    """Create a test child and return it."""
+    birth_date = date.today() - timedelta(days=5 * 365)
+    child = Child(
+        parent_id=parent_id,
+        created_by=parent_id,
+        name=name,
+        birth_date=birth_date,
+        gender=Gender.male,
+        is_active=is_active,
+        consent_given=True,
+        consent_date=datetime.now(UTC),
+        deleted_at=deleted_at,
+    )
+    db.add(child)
+    await db.commit()
+    await db.refresh(child)
+    return child
+
+
+class TestListChildren:
+    """Tests for GET /api/v1/children endpoint."""
+
+    @pytest.mark.asyncio
+    async def test_list_children_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test listing children returns user's children."""
+        user = await create_test_user(test_db)
+        await create_test_child(test_db, user.id, name="Child1")
+        await create_test_child(test_db, user.id, name="Child2")
+
+        response = await client.get(
+            "/api/v1/children",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+        assert data["skip"] == 0
+        assert data["limit"] == 10
+        assert len(data["children"]) == 2
+        names = [c["name"] for c in data["children"]]
+        assert "Child1" in names
+        assert "Child2" in names
+
+    @pytest.mark.asyncio
+    async def test_list_children_empty(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test listing children when user has no children."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/children",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 0
+        assert data["children"] == []
+
+    @pytest.mark.asyncio
+    async def test_list_children_filters_by_parent(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that users only see their own children."""
+        user1 = await create_test_user(test_db, email="parent1@example.com")
+        user2 = await create_test_user(test_db, email="parent2@example.com")
+        await create_test_child(test_db, user1.id, name="User1Child")
+        await create_test_child(test_db, user2.id, name="User2Child")
+
+        response = await client.get(
+            "/api/v1/children",
+            headers=get_auth_header(user1),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["children"]) == 1
+        assert data["children"][0]["name"] == "User1Child"
+
+    @pytest.mark.asyncio
+    async def test_list_children_excludes_inactive(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that inactive children are excluded."""
+        user = await create_test_user(test_db)
+        await create_test_child(test_db, user.id, name="ActiveChild", is_active=True)
+        await create_test_child(test_db, user.id, name="InactiveChild", is_active=False)
+
+        response = await client.get(
+            "/api/v1/children",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["children"]) == 1
+        assert data["children"][0]["name"] == "ActiveChild"
+
+    @pytest.mark.asyncio
+    async def test_list_children_excludes_deleted(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that soft-deleted children are excluded."""
+        user = await create_test_user(test_db)
+        await create_test_child(test_db, user.id, name="NotDeleted")
+        await create_test_child(
+            test_db, user.id, name="Deleted", deleted_at=datetime.now(UTC)
+        )
+
+        response = await client.get(
+            "/api/v1/children",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["children"]) == 1
+        assert data["children"][0]["name"] == "NotDeleted"
+
+    @pytest.mark.asyncio
+    async def test_list_children_pagination_skip(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test pagination with skip parameter."""
+        user = await create_test_user(test_db)
+        for i in range(5):
+            await create_test_child(test_db, user.id, name=f"Child{i}")
+
+        response = await client.get(
+            "/api/v1/children?skip=2&limit=2",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 5
+        assert data["skip"] == 2
+        assert data["limit"] == 2
+        assert len(data["children"]) == 2
+
+    @pytest.mark.asyncio
+    async def test_list_children_pagination_limit(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test pagination with limit parameter."""
+        user = await create_test_user(test_db)
+        for i in range(5):
+            await create_test_child(test_db, user.id, name=f"Child{i}")
+
+        response = await client.get(
+            "/api/v1/children?limit=3",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 5
+        assert data["limit"] == 3
+        assert len(data["children"]) == 3
+
+    @pytest.mark.asyncio
+    async def test_list_children_unauthenticated_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that listing children without authentication fails."""
+        response = await client.get("/api/v1/children")
+
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_list_children_invalid_token_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that listing children with invalid token fails."""
+        response = await client.get(
+            "/api/v1/children",
+            headers={"Authorization": "Bearer invalid_token"},
+        )
+
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_list_children_invalid_skip_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that negative skip value fails validation."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/children?skip=-1",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_list_children_invalid_limit_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that limit > 100 fails validation."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/children?limit=101",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_list_children_limit_zero_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that limit=0 fails validation."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/children?limit=0",
             headers=get_auth_header(user),
         )
 

@@ -3,14 +3,15 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..models.child import Child
 from ..models.user import User
 from ..shared.security import get_current_user
-from .schemas import ChildResponse, CreateChildRequest
+from .schemas import ChildrenListResponse, ChildResponse, CreateChildRequest
 
 router = APIRouter(prefix="/api/v1/children", tags=["children"])
 
@@ -51,3 +52,55 @@ async def create_child(
     await db.refresh(child)
 
     return child
+
+
+@router.get(
+    "",
+    response_model=ChildrenListResponse,
+)
+async def list_children(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    limit: int = Query(
+        default=10, ge=1, le=100, description="Max number of records to return"
+    ),
+) -> ChildrenListResponse:
+    """List all children (patients) for the authenticated user.
+
+    Only returns active children (is_active=True, deleted_at=None).
+
+    Args:
+        db: Database session.
+        current_user: The authenticated parent user.
+        skip: Number of records to skip (for pagination).
+        limit: Maximum number of records to return (1-100).
+
+    Returns:
+        List of children with pagination metadata.
+    """
+    # Base query: filter by parent_id, active, and not deleted
+    base_query = select(Child).where(
+        Child.parent_id == current_user.id,
+        Child.is_active == True,  # noqa: E712
+        Child.deleted_at.is_(None),
+    )
+
+    # Get total count
+    count_query = select(func.count()).select_from(base_query.subquery())
+    total_result = await db.execute(count_query)
+    total = total_result.scalar() or 0
+
+    # Get paginated results ordered by creation date (newest first)
+    children_query = (
+        base_query.order_by(Child.created_at.desc()).offset(skip).limit(limit)
+    )
+    result = await db.execute(children_query)
+    children = result.scalars().all()
+
+    return ChildrenListResponse(
+        children=list(children),
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
