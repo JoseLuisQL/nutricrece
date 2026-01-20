@@ -39,9 +39,10 @@ yarn-error.*
 .env.*.local
 
 # Python/API
-api/__pycache__/
+api/**/__pycache__/
 api/.venv/
 api/*.pyc
+api/**/*.pyc
 api/.env
 
 # Testing
