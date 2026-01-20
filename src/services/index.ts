@@ -1,2 +1,6 @@
-// API service clients will be added here
-export {};
+export { syncService, getAuthToken } from './syncService';
+export type {
+  SyncRequestItem,
+  SyncResponseItem,
+  BatchSyncResponse,
+} from './syncService';

@@ -2,8 +2,9 @@
 
 import uuid
 from datetime import datetime
+from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..models.evaluation import Diagnosis, RiskLevel
 
@@ -43,3 +44,55 @@ class EvaluationsListResponse(BaseModel):
     total: int
     skip: int
     limit: int
+
+
+# Sync schemas for offline synchronization
+
+
+class SyncEvaluationItem(BaseModel):
+    """A single evaluation item in a sync request."""
+
+    local_id: str = Field(..., description="Client-side unique identifier")
+    child_id: uuid.UUID
+    diagnosis: Diagnosis
+    probability: float = Field(..., ge=0, le=100)
+    risk_level: RiskLevel
+    is_simulation: bool
+    notes: str | None = None
+    evaluated_at: datetime
+    image_base64: str = Field(..., description="Base64-encoded image data")
+
+
+class BatchSyncRequest(BaseModel):
+    """Request schema for batch synchronization of offline evaluations."""
+
+    evaluations: list[SyncEvaluationItem] = Field(
+        ..., min_length=1, max_length=50
+    )
+
+
+class SyncStatus(str, Enum):
+    """Status of a sync operation for a single evaluation."""
+
+    created = "created"
+    conflict = "conflict"
+    error = "error"
+
+
+class SyncResultItem(BaseModel):
+    """Result of syncing a single evaluation."""
+
+    local_id: str
+    server_id: str | None = None
+    status: SyncStatus
+    server_data: EvaluationResponse | None = None
+    error: str | None = None
+
+
+class BatchSyncResponse(BaseModel):
+    """Response schema for batch synchronization."""
+
+    results: list[SyncResultItem]
+    synced_count: int
+    conflict_count: int
+    error_count: int

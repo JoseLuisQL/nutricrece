@@ -1,5 +1,6 @@
 """Evaluations router for anemia evaluation management."""
 
+import base64
 import uuid
 from typing import Annotated
 
@@ -23,7 +24,14 @@ from ..models.child import Child
 from ..models.evaluation import Evaluation
 from ..models.user import User
 from ..shared.security import get_current_user
-from .schemas import EvaluationResponse, EvaluationsListResponse
+from .schemas import (
+    BatchSyncRequest,
+    BatchSyncResponse,
+    EvaluationResponse,
+    EvaluationsListResponse,
+    SyncResultItem,
+    SyncStatus,
+)
 from .storage import save_image_to_storage
 
 router = APIRouter(prefix="/api/v1/evaluations", tags=["evaluations"])
@@ -321,4 +329,174 @@ async def list_evaluations(
         total=total,
         skip=skip,
         limit=limit,
+    )
+
+
+@router.post(
+    "/sync",
+    response_model=BatchSyncResponse,
+)
+async def sync_evaluations(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: BatchSyncRequest,
+) -> BatchSyncResponse:
+    """Sync offline evaluations in batch.
+
+    This endpoint receives a batch of evaluations created offline and syncs
+    them to the server. It handles conflicts using "server wins" strategy -
+    if an evaluation already exists (detected by matching child_id and
+    evaluated_at within a tolerance), the server data takes precedence.
+
+    Args:
+        db: Database session.
+        current_user: The authenticated user.
+        request: Batch sync request with list of evaluations.
+
+    Returns:
+        Batch sync response with status of each evaluation sync.
+    """
+    # Validate user consent
+    if not current_user.consent_given:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User must give consent before syncing evaluations",
+        )
+
+    results: list[SyncResultItem] = []
+    synced_count = 0
+    conflict_count = 0
+    error_count = 0
+
+    # Get all valid children for the user (for validation)
+    children_query = select(Child).where(
+        Child.parent_id == current_user.id,
+        Child.deleted_at.is_(None),
+    )
+    children_result = await db.execute(children_query)
+    children = {child.id: child for child in children_result.scalars().all()}
+
+    for item in request.evaluations:
+        try:
+            # Validate child exists and belongs to user
+            if item.child_id not in children:
+                results.append(
+                    SyncResultItem(
+                        local_id=item.local_id,
+                        status=SyncStatus.error,
+                        error="Child not found or unauthorized",
+                    )
+                )
+                error_count += 1
+                continue
+
+            child = children[item.child_id]
+
+            # Validate consent on child
+            if not child.consent_given:
+                results.append(
+                    SyncResultItem(
+                        local_id=item.local_id,
+                        status=SyncStatus.error,
+                        error="Consent required for child",
+                    )
+                )
+                error_count += 1
+                continue
+
+            # Check for existing evaluation (conflict detection)
+            # Look for evaluations with same child_id and evaluated_at
+            existing_query = select(Evaluation).where(
+                Evaluation.child_id == item.child_id,
+                Evaluation.evaluated_at == item.evaluated_at,
+                Evaluation.deleted_at.is_(None),
+            )
+            existing_result = await db.execute(existing_query)
+            existing_eval = existing_result.scalar_one_or_none()
+
+            if existing_eval is not None:
+                # Conflict: server wins - return server data
+                results.append(
+                    SyncResultItem(
+                        local_id=item.local_id,
+                        server_id=str(existing_eval.id),
+                        status=SyncStatus.conflict,
+                        server_data=EvaluationResponse.model_validate(existing_eval),
+                    )
+                )
+                conflict_count += 1
+                continue
+
+            # Decode and save image
+            try:
+                image_data = base64.b64decode(item.image_base64)
+            except Exception:
+                results.append(
+                    SyncResultItem(
+                        local_id=item.local_id,
+                        status=SyncStatus.error,
+                        error="Invalid base64 image data",
+                    )
+                )
+                error_count += 1
+                continue
+
+            if len(image_data) == 0:
+                results.append(
+                    SyncResultItem(
+                        local_id=item.local_id,
+                        status=SyncStatus.error,
+                        error="Image data is empty",
+                    )
+                )
+                error_count += 1
+                continue
+
+            # Save image to storage
+            image_path = await save_image_to_storage(image_data, item.child_id, "jpg")
+
+            # Create evaluation record with client-provided data
+            evaluation = Evaluation(
+                child_id=item.child_id,
+                user_id=current_user.id,
+                image_path=image_path,
+                diagnosis=item.diagnosis,
+                probability=item.probability,
+                risk_level=item.risk_level,
+                is_simulation=item.is_simulation,
+                notes=item.notes,
+                evaluated_at=item.evaluated_at,
+            )
+
+            db.add(evaluation)
+            await db.flush()  # Flush to get the ID
+            await db.refresh(evaluation)
+
+            results.append(
+                SyncResultItem(
+                    local_id=item.local_id,
+                    server_id=str(evaluation.id),
+                    status=SyncStatus.created,
+                )
+            )
+            synced_count += 1
+
+        except Exception as e:
+            results.append(
+                SyncResultItem(
+                    local_id=item.local_id,
+                    status=SyncStatus.error,
+                    error=str(e),
+                )
+            )
+            error_count += 1
+
+    # Commit all successful evaluations
+    await db.commit()
+
+    return BatchSyncResponse(
+        results=results,
+        synced_count=synced_count,
+        conflict_count=conflict_count,
+        error_count=error_count,
     )

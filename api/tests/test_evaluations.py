@@ -829,3 +829,385 @@ class TestListEvaluations:
         )
 
         assert response.status_code == 422
+
+
+class TestSyncEvaluations:
+    """Tests for POST /api/v1/evaluations/sync endpoint."""
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful batch sync of evaluations."""
+        import base64
+
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        # Create test image as base64
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-123",
+                    "child_id": str(child.id),
+                    "diagnosis": "positive",
+                    "probability": 75.5,
+                    "risk_level": "high",
+                    "is_simulation": True,
+                    "notes": "Test note",
+                    "evaluated_at": datetime.now(UTC).isoformat(),
+                    "image_base64": image_base64,
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["synced_count"] == 1
+        assert data["conflict_count"] == 0
+        assert data["error_count"] == 0
+        assert len(data["results"]) == 1
+        assert data["results"][0]["local_id"] == "local-123"
+        assert data["results"][0]["status"] == "created"
+        assert data["results"][0]["server_id"] is not None
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_multiple_items(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test syncing multiple evaluations in one batch."""
+        import base64
+
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": f"local-{i}",
+                    "child_id": str(child.id),
+                    "diagnosis": "negative",
+                    "probability": 25.0 + i,
+                    "risk_level": "low",
+                    "is_simulation": True,
+                    "notes": None,
+                    "evaluated_at": (
+                        datetime.now(UTC) - timedelta(hours=i)
+                    ).isoformat(),
+                    "image_base64": image_base64,
+                }
+                for i in range(3)
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["synced_count"] == 3
+        assert data["conflict_count"] == 0
+        assert data["error_count"] == 0
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_conflict_server_wins(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that conflicts are detected and server data wins."""
+        import base64
+
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        # Create an existing evaluation with a specific timestamp
+        eval_time = datetime.now(UTC)
+        existing_eval = await create_test_evaluation(
+            test_db, child.id, user.id, evaluated_at=eval_time
+        )
+
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        # Try to sync with the same timestamp (conflict)
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-conflict",
+                    "child_id": str(child.id),
+                    "diagnosis": "positive",
+                    "probability": 80.0,
+                    "risk_level": "high",
+                    "is_simulation": True,
+                    "notes": None,
+                    "evaluated_at": eval_time.isoformat(),
+                    "image_base64": image_base64,
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["synced_count"] == 0
+        assert data["conflict_count"] == 1
+        assert data["error_count"] == 0
+        assert data["results"][0]["status"] == "conflict"
+        assert data["results"][0]["server_id"] == str(existing_eval.id)
+        assert data["results"][0]["server_data"] is not None
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_child_not_found(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test sync with non-existent child returns error."""
+        import base64
+
+        user = await create_test_user(test_db)
+        fake_child_id = "00000000-0000-0000-0000-000000000000"
+
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-fake",
+                    "child_id": fake_child_id,
+                    "diagnosis": "negative",
+                    "probability": 20.0,
+                    "risk_level": "low",
+                    "is_simulation": True,
+                    "notes": None,
+                    "evaluated_at": datetime.now(UTC).isoformat(),
+                    "image_base64": image_base64,
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["synced_count"] == 0
+        assert data["error_count"] == 1
+        assert data["results"][0]["status"] == "error"
+        assert "not found" in data["results"][0]["error"].lower()
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_child_without_consent(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test sync for child without consent returns error."""
+        import base64
+
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id, consent_given=False)
+
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-no-consent",
+                    "child_id": str(child.id),
+                    "diagnosis": "negative",
+                    "probability": 20.0,
+                    "risk_level": "low",
+                    "is_simulation": True,
+                    "notes": None,
+                    "evaluated_at": datetime.now(UTC).isoformat(),
+                    "image_base64": image_base64,
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["error_count"] == 1
+        assert data["results"][0]["status"] == "error"
+        assert "consent" in data["results"][0]["error"].lower()
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_user_without_consent(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that user without consent cannot sync."""
+        import base64
+
+        user = await create_test_user(test_db, consent_given=False)
+
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-test",
+                    "child_id": str(uuid.uuid4()),
+                    "diagnosis": "negative",
+                    "probability": 20.0,
+                    "risk_level": "low",
+                    "is_simulation": True,
+                    "notes": None,
+                    "evaluated_at": datetime.now(UTC).isoformat(),
+                    "image_base64": image_base64,
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_invalid_base64(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test sync with invalid base64 image returns error."""
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-bad-image",
+                    "child_id": str(child.id),
+                    "diagnosis": "negative",
+                    "probability": 20.0,
+                    "risk_level": "low",
+                    "is_simulation": True,
+                    "notes": None,
+                    "evaluated_at": datetime.now(UTC).isoformat(),
+                    "image_base64": "not-valid-base64!!!",
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["error_count"] == 1
+        assert data["results"][0]["status"] == "error"
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_unauthenticated(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test sync without authentication fails."""
+        sync_data = {"evaluations": []}
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+        )
+
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_empty_list(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test sync with empty list returns validation error."""
+        user = await create_test_user(test_db)
+
+        sync_data = {"evaluations": []}
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_sync_evaluations_preserves_client_data(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that client-provided diagnosis/probability are preserved."""
+        import base64
+
+        user = await create_test_user(test_db)
+        child = await create_test_child(test_db, user.id)
+
+        image_bytes = create_test_image_bytes()
+        image_base64 = base64.b64encode(image_bytes).decode()
+
+        sync_data = {
+            "evaluations": [
+                {
+                    "local_id": "local-preserve",
+                    "child_id": str(child.id),
+                    "diagnosis": "positive",
+                    "probability": 88.5,
+                    "risk_level": "high",
+                    "is_simulation": False,
+                    "notes": "Important note",
+                    "evaluated_at": datetime.now(UTC).isoformat(),
+                    "image_base64": image_base64,
+                }
+            ]
+        }
+
+        response = await client.post(
+            "/api/v1/evaluations/sync",
+            json=sync_data,
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        server_id = data["results"][0]["server_id"]
+
+        # Verify data in database
+        result = await test_db.execute(
+            select(Evaluation).where(Evaluation.id == uuid.UUID(server_id))
+        )
+        evaluation = result.scalar_one_or_none()
+
+        assert evaluation is not None
+        assert evaluation.diagnosis.value == "positive"
+        assert evaluation.probability == 88.5
+        assert evaluation.risk_level.value == "high"
+        assert evaluation.is_simulation is False
+        assert evaluation.notes == "Important note"
