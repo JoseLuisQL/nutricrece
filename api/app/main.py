@@ -6,6 +6,7 @@ Evaluacion Preventiva No Invasiva de Anemia en Pediatria
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .admin.router import router as admin_router
 from .auth.router import router as auth_router
 from .children.router import router as children_router
 from .evaluations.router import router as evaluations_router
@@ -40,6 +41,7 @@ async def health_check() -> dict[str, str]:
 
 
 # Include routers
+app.include_router(admin_router)
 app.include_router(auth_router)
 app.include_router(children_router)
 app.include_router(evaluations_router)

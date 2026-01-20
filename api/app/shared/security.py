@@ -242,3 +242,29 @@ def decrypt_data(encrypted_text: str) -> str:
         return plaintext.decode("utf-8")
     except Exception as e:
         raise ValueError(f"Decryption failed: {e}") from e
+
+
+async def require_admin(
+    current_user: Annotated[Any, Depends(get_current_user)],
+) -> Any:
+    """Dependency that requires the current user to be an admin.
+
+    Args:
+        current_user: The authenticated user from get_current_user.
+
+    Returns:
+        The User model instance if the user is an admin.
+
+    Raises:
+        HTTPException: If the user is not an admin.
+    """
+    # Import here to avoid circular imports
+    from ..models.user import UserRole
+
+    if current_user.role != UserRole.admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+
+    return current_user
