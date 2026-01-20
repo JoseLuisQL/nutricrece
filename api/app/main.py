@@ -1,0 +1,34 @@
+"""
+NutriCrece API - FastAPI Backend
+Evaluacion Preventiva No Invasiva de Anemia en Pediatria
+"""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+app = FastAPI(
+    title="NutriCrece API",
+    description="API para evaluacion preventiva no invasiva de anemia en pediatria",
+    version="1.0.0",
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Configure appropriately in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+async def root() -> dict[str, str]:
+    """Root endpoint."""
+    return {"message": "NutriCrece API", "version": "1.0.0"}
+
+
+@app.get("/health")
+async def health_check() -> dict[str, str]:
+    """Health check endpoint."""
+    return {"status": "healthy"}

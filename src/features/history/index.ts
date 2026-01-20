@@ -1,0 +1,2 @@
+// History feature module
+export {};

@@ -1,0 +1,923 @@
+{
+  "name": "NutriCrece - Evaluacion Preventiva No Invasiva de Anemia en Pediatria",
+  "description": "Aplicacion movil (iOS/Android) con panel administrativo web que permite realizar evaluaciones preventivas no invasivas de anemia en ninos de 2 a 18 anos mediante analisis de imagenes con inteligencia artificial.",
+  "branchName": "ralph/nutricrece-anemia-eval",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Configuracion proyecto base - Monorepo y estructura",
+      "description": "Como desarrollador, necesito configurar el proyecto base con la estructura de monorepo definida en el PRD.",
+      "acceptanceCriteria": [
+        "Estructura de carpetas creada segun seccion 2.2 del PRD (app/, src/, api/, assets/, etc.)",
+        "package.json configurado con scripts basicos (start, android, ios, web)",
+        "tsconfig.json configurado para TypeScript 5.x",
+        "app.json configurado para Expo",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-002",
+      "title": "Configuracion proyecto base - Linting y formato",
+      "description": "Como desarrollador, necesito configurar ESLint, Prettier y las herramientas de calidad de codigo.",
+      "acceptanceCriteria": [
+        "ESLint configurado con reglas para TypeScript/React",
+        "Prettier configurado con formato consistente",
+        ".eslintrc.js o eslint.config.js creado",
+        ".prettierrc creado",
+        "Scripts lint y format funcionando en package.json",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Configuracion backend Python - Estructura base",
+      "description": "Como desarrollador, necesito configurar el proyecto backend con FastAPI segun la estructura del PRD.",
+      "acceptanceCriteria": [
+        "Carpeta api/ con estructura definida (app/, alembic/, tests/)",
+        "pyproject.toml configurado con ruff, black, mypy, pytest",
+        "requirements.txt con dependencias base (fastapi, uvicorn, sqlalchemy, pydantic)",
+        "api/app/main.py con FastAPI app basica",
+        "api/app/config.py con configuracion Pydantic Settings",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Configuracion base de datos - Conexion y modelos base",
+      "description": "Como desarrollador, necesito configurar la conexion a PostgreSQL con SQLAlchemy async.",
+      "acceptanceCriteria": [
+        "api/app/database.py con engine async y session factory",
+        "Modelo base SQLAlchemy con campos comunes (id, created_at, updated_at)",
+        "Conexion a PostgreSQL funcionando con asyncpg",
+        ".env.example con DATABASE_URL de ejemplo",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Configuracion Alembic - Migraciones",
+      "description": "Como desarrollador, necesito configurar Alembic para manejar migraciones de base de datos.",
+      "acceptanceCriteria": [
+        "Alembic inicializado en api/alembic/",
+        "alembic.ini configurado",
+        "env.py configurado para async y importar modelos",
+        "Script db:migrate funcionando",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Modelo Users - Esquema y migracion",
+      "description": "Como desarrollador, necesito crear el modelo de usuarios segun el esquema del PRD.",
+      "acceptanceCriteria": [
+        "Modelo User con todos los campos definidos en seccion 3.2 (id, email, password_hash, role, etc.)",
+        "Enum UserRole con valores: parent, health_tech, nutritionist, researcher, admin",
+        "Migracion Alembic creada y aplicable",
+        "Campos de soft delete (deleted_at) incluidos",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "Modelo Children - Esquema y migracion",
+      "description": "Como desarrollador, necesito crear el modelo de ninos (pacientes) segun el PRD.",
+      "acceptanceCriteria": [
+        "Modelo Child con campos: id, parent_id, created_by, name, birth_date, gender, etc.",
+        "Enum Gender con valores: male, female, other",
+        "Foreign keys a users configuradas",
+        "Migracion Alembic creada y aplicable",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-006"
+      ]
+    },
+    {
+      "id": "US-008",
+      "title": "Modelo Evaluations - Esquema y migracion",
+      "description": "Como desarrollador, necesito crear el modelo de evaluaciones segun el PRD.",
+      "acceptanceCriteria": [
+        "Modelo Evaluation con campos: id, child_id, user_id, image_path, diagnosis, probability, etc.",
+        "Enum Diagnosis con valores: positive, negative",
+        "Enum RiskLevel con valores: very_low, low, medium, high",
+        "Foreign keys a children y users configuradas",
+        "Migracion Alembic creada y aplicable",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-007"
+      ]
+    },
+    {
+      "id": "US-009",
+      "title": "Modelos de soporte - AuditLog, SystemConfig, RefreshToken",
+      "description": "Como desarrollador, necesito crear los modelos de soporte del sistema.",
+      "acceptanceCriteria": [
+        "Modelo AuditLog con campos segun PRD seccion 3.2",
+        "Modelo SystemConfig con campos segun PRD",
+        "Modelo RefreshToken con campos segun PRD",
+        "Migraciones Alembic creadas y aplicables",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-010",
+      "title": "Configuracion Tamagui - Tema base",
+      "description": "Como desarrollador, necesito configurar Tamagui con el tema base de la aplicacion.",
+      "acceptanceCriteria": [
+        "tamagui.config.ts creado con tokens de colores, espaciado, tipografia",
+        "Paleta de colores definida (primary, secondary, success, warning, danger, etc.)",
+        "Tema claro configurado",
+        "Integracion con Expo funcionando",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ]
+    },
+    {
+      "id": "US-011",
+      "title": "Componentes UI base - Button, Input, Card",
+      "description": "Como desarrollador, necesito crear los componentes UI base con Tamagui.",
+      "acceptanceCriteria": [
+        "Componente Button con variantes: primary, secondary, outline, danger",
+        "Componente Input con tipos: text, email, password",
+        "Componente Card con props de elevation y border",
+        "Componentes exportados desde src/components/ui/",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-010"
+      ]
+    },
+    {
+      "id": "US-012",
+      "title": "Utilidades de seguridad - Hashing y encriptacion",
+      "description": "Como desarrollador, necesito implementar utilidades de encriptacion para datos sensibles.",
+      "acceptanceCriteria": [
+        "Funcion hash_password usando bcrypt",
+        "Funcion verify_password para validar hashes",
+        "Funcion encrypt_data para encriptar datos sensibles (AES-256)",
+        "Funcion decrypt_data para desencriptar",
+        "api/app/shared/security.py implementado",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ]
+    },
+    {
+      "id": "US-013",
+      "title": "Autenticacion JWT - Generacion y validacion de tokens",
+      "description": "Como desarrollador, necesito implementar la logica de tokens JWT.",
+      "acceptanceCriteria": [
+        "Funcion create_access_token con expiracion configurable",
+        "Funcion create_refresh_token",
+        "Funcion verify_token para validar tokens",
+        "Dependency get_current_user para proteger endpoints",
+        "Configuracion JWT en config.py (secret, algorithm, expiration)",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-012"
+      ]
+    },
+    {
+      "id": "US-014",
+      "title": "API Registro de usuario - Endpoint POST /auth/register",
+      "description": "Como padre/madre, quiero registrarme en la aplicacion para poder usar el sistema.",
+      "acceptanceCriteria": [
+        "Endpoint POST /api/v1/auth/register implementado",
+        "Schema RegisterRequest con email, password, first_name, last_name",
+        "Validacion de email unico",
+        "Password hasheado con bcrypt antes de guardar",
+        "Respuesta con datos del usuario (sin password)",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-013",
+        "US-006"
+      ]
+    },
+    {
+      "id": "US-015",
+      "title": "API Login - Endpoint POST /auth/login",
+      "description": "Como usuario registrado, quiero iniciar sesion para acceder al sistema.",
+      "acceptanceCriteria": [
+        "Endpoint POST /api/v1/auth/login implementado",
+        "Schema LoginRequest con email y password",
+        "Validacion de credenciales",
+        "Respuesta con access_token y refresh_token",
+        "Refresh token guardado en base de datos",
+        "Actualizacion de last_login en usuario",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-014"
+      ]
+    },
+    {
+      "id": "US-016",
+      "title": "API Refresh Token - Endpoint POST /auth/refresh",
+      "description": "Como usuario, quiero renovar mi sesion sin volver a iniciar sesion.",
+      "acceptanceCriteria": [
+        "Endpoint POST /api/v1/auth/refresh implementado",
+        "Validacion de refresh token",
+        "Generacion de nuevo access_token",
+        "Rotacion de refresh_token (token rotation)",
+        "Revocacion del token anterior",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-015"
+      ]
+    },
+    {
+      "id": "US-017",
+      "title": "UI Pantalla de Login",
+      "description": "Como usuario, quiero ver una pantalla de login para ingresar mis credenciales.",
+      "acceptanceCriteria": [
+        "Pantalla app/(auth)/login.tsx implementada",
+        "Formulario con campos email y password",
+        "Boton de login que llama al endpoint",
+        "Link para ir a registro",
+        "Manejo de errores con mensajes claros",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-011",
+        "US-015"
+      ]
+    },
+    {
+      "id": "US-018",
+      "title": "UI Pantalla de Registro",
+      "description": "Como padre/madre, quiero ver una pantalla de registro para crear mi cuenta.",
+      "acceptanceCriteria": [
+        "Pantalla app/(auth)/register.tsx implementada",
+        "Formulario con campos: email, password, confirmar password, nombre, apellido",
+        "Validacion de campos en frontend",
+        "Checkbox de consentimiento GDPR",
+        "Boton de registro que llama al endpoint",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 18,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-011",
+        "US-014"
+      ]
+    },
+    {
+      "id": "US-019",
+      "title": "Estado global de autenticacion - Zustand store",
+      "description": "Como desarrollador, necesito manejar el estado de autenticacion globalmente.",
+      "acceptanceCriteria": [
+        "Store de auth con Zustand en src/stores/authStore.ts",
+        "Estado: user, token, isAuthenticated, isLoading",
+        "Acciones: login, logout, setUser, refreshToken",
+        "Persistencia de token en SecureStore (Expo)",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 19,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-010"
+      ]
+    },
+    {
+      "id": "US-020",
+      "title": "Navegacion autenticada - Layout y guards",
+      "description": "Como desarrollador, necesito proteger las rutas que requieren autenticacion.",
+      "acceptanceCriteria": [
+        "app/_layout.tsx con logica de auth",
+        "Redireccion a login si no autenticado",
+        "Redireccion a home si autenticado",
+        "Layout para rutas (auth) y (app) separados",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 20,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-019",
+        "US-017"
+      ]
+    },
+    {
+      "id": "US-021",
+      "title": "API Registrar nino - Endpoint POST /children",
+      "description": "Como padre/madre, quiero registrar a mi hijo para poder realizar evaluaciones.",
+      "acceptanceCriteria": [
+        "Endpoint POST /api/v1/children implementado",
+        "Schema CreateChildRequest con name, birth_date, gender",
+        "Validacion de edad (2-18 anos)",
+        "Asociacion automatica con parent_id del usuario autenticado",
+        "Campo consent_given requerido",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 21,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-007",
+        "US-013"
+      ]
+    },
+    {
+      "id": "US-022",
+      "title": "API Listar ninos - Endpoint GET /children",
+      "description": "Como padre/madre, quiero ver la lista de mis hijos registrados.",
+      "acceptanceCriteria": [
+        "Endpoint GET /api/v1/children implementado",
+        "Filtrado por parent_id del usuario autenticado",
+        "Solo ninos activos (is_active=true, deleted_at=null)",
+        "Paginacion opcional",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 22,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-021"
+      ]
+    },
+    {
+      "id": "US-023",
+      "title": "UI Pantalla de lista de ninos",
+      "description": "Como padre/madre, quiero ver una lista de mis hijos registrados.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/children/index.tsx implementada",
+        "Lista de ninos con nombre, edad, foto (si existe)",
+        "Boton para agregar nuevo nino",
+        "Tap en nino navega a detalle",
+        "Estado vacio cuando no hay ninos",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 23,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-022",
+        "US-011"
+      ]
+    },
+    {
+      "id": "US-024",
+      "title": "UI Formulario registrar nino",
+      "description": "Como padre/madre, quiero un formulario para registrar a mi hijo.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/children/new.tsx implementada",
+        "Formulario con campos: nombre, fecha nacimiento, genero",
+        "Selector de fecha apropiado para edad",
+        "Checkbox de consentimiento para evaluacion",
+        "Validacion de campos",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 24,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-023"
+      ]
+    },
+    {
+      "id": "US-025",
+      "title": "Control de consentimiento - API y validaciones",
+      "description": "Como sistema, necesito validar consentimiento antes de operaciones sensibles.",
+      "acceptanceCriteria": [
+        "Validacion de consent_given en usuario antes de crear ninos",
+        "Validacion de consent_given en nino antes de crear evaluaciones",
+        "Endpoint PUT /api/v1/users/me/consent para actualizar consentimiento",
+        "Registro de consent_date automatico",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 25,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-021"
+      ]
+    },
+    {
+      "id": "US-026",
+      "title": "Simulador de evaluacion - Logica de resultados aleatorios",
+      "description": "Como desarrollador, necesito un modo simulacion para pruebas sin modelo ML.",
+      "acceptanceCriteria": [
+        "Funcion simulate_evaluation que genera resultados aleatorios",
+        "Probabilidad aleatoria entre 0-100",
+        "Diagnosis basado en umbral (>50 = positive)",
+        "Risk level calculado segun probabilidad",
+        "Flag is_simulation=true en evaluaciones simuladas",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 26,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-027",
+      "title": "UI Seleccionar nino para evaluacion",
+      "description": "Como usuario, quiero seleccionar un nino antes de iniciar una evaluacion.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/evaluations/select-child.tsx",
+        "Lista de ninos del usuario",
+        "Solo ninos con consentimiento activo",
+        "Al seleccionar, navega a captura de imagen",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 27,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-023"
+      ]
+    },
+    {
+      "id": "US-028",
+      "title": "Componente camara base",
+      "description": "Como desarrollador, necesito un componente de camara base usando expo-camera.",
+      "acceptanceCriteria": [
+        "Componente CameraView en src/components/camera/",
+        "Solicitud de permisos de camara",
+        "Preview de camara funcionando",
+        "Boton para capturar foto",
+        "Callback onCapture con uri de imagen",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 28,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-010"
+      ]
+    },
+    {
+      "id": "US-029",
+      "title": "Overlay de guia de captura",
+      "description": "Como usuario, quiero ver guias visuales para capturar la imagen correctamente.",
+      "acceptanceCriteria": [
+        "Componente CaptureGuide con overlay sobre camara",
+        "Marco visual indicando area de captura (conjuntiva ocular)",
+        "Instrucciones de texto en pantalla",
+        "Indicador de iluminacion adecuada (opcional)",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 29,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-028"
+      ]
+    },
+    {
+      "id": "US-030",
+      "title": "UI Pantalla de captura guiada",
+      "description": "Como usuario, quiero una pantalla de captura con instrucciones claras.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/evaluations/capture.tsx",
+        "Integracion de CameraView y CaptureGuide",
+        "Instrucciones paso a paso",
+        "Preview de imagen capturada",
+        "Botones: recapturar, confirmar",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 30,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-029",
+        "US-027"
+      ]
+    },
+    {
+      "id": "US-031",
+      "title": "Preprocesamiento de imagen - Utilidades",
+      "description": "Como desarrollador, necesito utilidades para preprocesar imagenes antes del analisis.",
+      "acceptanceCriteria": [
+        "Funcion resize_image para redimensionar a tamano del modelo",
+        "Funcion crop_roi para extraer region de interes",
+        "Funcion normalize_image para normalizar valores",
+        "Utilidades en api/app/ml/ o src/ml/",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 31,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ]
+    },
+    {
+      "id": "US-032",
+      "title": "API Crear evaluacion - Endpoint POST /evaluations",
+      "description": "Como usuario, quiero enviar una imagen para obtener una evaluacion.",
+      "acceptanceCriteria": [
+        "Endpoint POST /api/v1/evaluations implementado",
+        "Recibe child_id y archivo de imagen",
+        "Guarda imagen en storage local",
+        "Ejecuta simulacion (por ahora)",
+        "Retorna resultado con diagnosis, probability, risk_level",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 32,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-026",
+        "US-031",
+        "US-025"
+      ]
+    },
+    {
+      "id": "US-033",
+      "title": "UI Pantalla de resultados",
+      "description": "Como usuario, quiero ver los resultados de la evaluacion de forma clara.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/evaluations/results.tsx",
+        "Indicador visual de riesgo (color segun nivel)",
+        "Probabilidad mostrada con barra de progreso",
+        "Diagnosis mostrado claramente",
+        "Disclaimer de que no es diagnostico medico",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 33,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-032",
+        "US-011"
+      ]
+    },
+    {
+      "id": "US-034",
+      "title": "Recomendaciones segun resultado",
+      "description": "Como usuario, quiero ver recomendaciones basadas en el resultado.",
+      "acceptanceCriteria": [
+        "Logica para generar recomendacion segun risk_level",
+        "very_low/low: continuar alimentacion saludable",
+        "medium: consultar nutricionista",
+        "high: consultar medico para examen de sangre",
+        "Componente RecommendationCard en src/components/results/",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 34,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-033"
+      ]
+    },
+    {
+      "id": "US-035",
+      "title": "API Usuarios tecnicos - Creacion por admin",
+      "description": "Como administrador, quiero crear usuarios tecnicos de salud.",
+      "acceptanceCriteria": [
+        "Endpoint POST /api/v1/admin/users para crear usuarios",
+        "Solo accesible por rol admin",
+        "Permite asignar rol health_tech, nutritionist, researcher",
+        "Validacion de permisos con dependency",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 35,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-014"
+      ]
+    },
+    {
+      "id": "US-036",
+      "title": "API Historial de evaluaciones - GET /evaluations",
+      "description": "Como usuario, quiero ver el historial de evaluaciones de mis hijos.",
+      "acceptanceCriteria": [
+        "Endpoint GET /api/v1/evaluations implementado",
+        "Filtrado por child_id opcional",
+        "Solo evaluaciones de ninos del usuario autenticado",
+        "Ordenado por fecha descendente",
+        "Paginacion implementada",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 36,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-032"
+      ]
+    },
+    {
+      "id": "US-037",
+      "title": "UI Pantalla de historial",
+      "description": "Como usuario, quiero ver el historial de evaluaciones en la app.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/history/index.tsx",
+        "Lista de evaluaciones con fecha, nino, resultado",
+        "Filtro por nino",
+        "Tap para ver detalle de evaluacion",
+        "Grafico de tendencia (opcional)",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 37,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-036",
+        "US-011"
+      ]
+    },
+    {
+      "id": "US-038",
+      "title": "Store offline - Zustand con persistencia",
+      "description": "Como desarrollador, necesito persistir datos localmente para modo offline.",
+      "acceptanceCriteria": [
+        "Store de evaluaciones con Zustand",
+        "Persistencia con AsyncStorage",
+        "Cola de sincronizacion para evaluaciones pendientes",
+        "Flag synced para cada evaluacion local",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 38,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-019"
+      ]
+    },
+    {
+      "id": "US-039",
+      "title": "Sincronizacion de datos offline",
+      "description": "Como usuario, quiero que mis evaluaciones offline se sincronicen cuando tenga conexion.",
+      "acceptanceCriteria": [
+        "Deteccion de estado de conexion con NetInfo",
+        "Sincronizacion automatica cuando hay conexion",
+        "Endpoint POST /api/v1/evaluations/sync para batch sync",
+        "Manejo de conflictos (server wins)",
+        "Indicador de sincronizacion en UI",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 39,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-038",
+        "US-032"
+      ]
+    },
+    {
+      "id": "US-040",
+      "title": "API Gestion de usuarios - CRUD completo",
+      "description": "Como administrador, quiero gestionar todos los usuarios del sistema.",
+      "acceptanceCriteria": [
+        "Endpoint GET /api/v1/admin/users con paginacion y filtros",
+        "Endpoint GET /api/v1/admin/users/{id}",
+        "Endpoint PUT /api/v1/admin/users/{id}",
+        "Endpoint DELETE /api/v1/admin/users/{id} (soft delete)",
+        "Solo accesible por rol admin",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 40,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-035"
+      ]
+    },
+    {
+      "id": "US-041",
+      "title": "API Configuracion del sistema",
+      "description": "Como administrador, quiero configurar parametros del sistema.",
+      "acceptanceCriteria": [
+        "Endpoint GET /api/v1/admin/config",
+        "Endpoint PUT /api/v1/admin/config/{key}",
+        "Parametros: simulation_mode, ml_threshold, etc.",
+        "Validacion de valores",
+        "Solo accesible por rol admin",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 41,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-009"
+      ]
+    },
+    {
+      "id": "US-042",
+      "title": "Middleware de auditoria",
+      "description": "Como sistema, necesito registrar acciones sensibles para auditoria.",
+      "acceptanceCriteria": [
+        "Middleware que registra acciones en audit_logs",
+        "Captura: user_id, action, entity_type, entity_id, ip, user_agent",
+        "Acciones a registrar: login, logout, create, update, delete",
+        "No registrar datos sensibles en old_values/new_values",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 42,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-009"
+      ]
+    },
+    {
+      "id": "US-043",
+      "title": "API Consulta de logs de auditoria",
+      "description": "Como administrador, quiero consultar los logs de auditoria.",
+      "acceptanceCriteria": [
+        "Endpoint GET /api/v1/admin/audit-logs",
+        "Filtros: user_id, action, entity_type, fecha",
+        "Paginacion implementada",
+        "Solo accesible por rol admin",
+        "cd api && ruff check . pasa sin errores",
+        "cd api && pytest pasa sin errores"
+      ],
+      "priority": 43,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-042"
+      ]
+    },
+    {
+      "id": "US-044",
+      "title": "Pantalla de informacion educativa",
+      "description": "Como usuario, quiero acceder a informacion educativa sobre anemia.",
+      "acceptanceCriteria": [
+        "Pantalla con contenido educativo estatico",
+        "Secciones: Que es anemia, Sintomas, Prevencion, Alimentacion",
+        "Contenido apropiado para padres",
+        "Disclaimer de consultar profesional",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 44,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-011"
+      ]
+    },
+    {
+      "id": "US-045",
+      "title": "Pantalla Home - Dashboard principal",
+      "description": "Como usuario, quiero ver un dashboard con resumen de mis hijos y evaluaciones.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/home/index.tsx",
+        "Resumen de ninos registrados",
+        "Ultima evaluacion por nino",
+        "Acceso rapido a nueva evaluacion",
+        "Indicadores visuales de estado",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 45,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-037",
+        "US-023"
+      ]
+    },
+    {
+      "id": "US-046",
+      "title": "Pantalla Perfil de usuario",
+      "description": "Como usuario, quiero ver y editar mi perfil.",
+      "acceptanceCriteria": [
+        "Pantalla app/(app)/(tabs)/profile/index.tsx",
+        "Mostrar nombre, email, rol",
+        "Opcion para editar nombre",
+        "Opcion para cambiar contrasena",
+        "Boton de cerrar sesion",
+        "npm run typecheck pasa sin errores",
+        "npm run lint pasa sin errores"
+      ],
+      "priority": 46,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-020",
+        "US-011"
+      ]
+    }
+  ],
+  "metadata": {
+    "updatedAt": "2026-01-20T09:00:09.479Z"
+  }
+}
