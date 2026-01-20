@@ -1,2 +1,4 @@
-// UI Components - Base Tamagui components will be added here
-export {};
+// UI Components - Base Tamagui components
+export { Button, type ButtonProps } from './Button';
+export { Input, type InputProps, type InputType } from './Input';
+export { Card, type CardProps } from './Card';
