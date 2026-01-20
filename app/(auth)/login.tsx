@@ -4,6 +4,7 @@ import { Link, router } from 'expo-router';
 import { YStack, Text, XStack, Spinner } from 'tamagui';
 import { Input } from '@components/ui/Input';
 import { Button } from '@components/ui/Button';
+import { useAuthStore } from '@stores/authStore';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -17,6 +18,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<LoginError | null>(null);
+  const { login } = useAuthStore();
 
   const validateForm = (): boolean => {
     if (!email.trim()) {
@@ -79,8 +81,13 @@ export default function LoginScreen() {
         return;
       }
 
-      // TODO: Store tokens securely and navigate to app
-      // For now, just navigate to home
+      // Store tokens and navigate to app
+      await login({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+        token_type: data.token_type,
+      });
+
       router.replace('/(app)/(tabs)/home');
     } catch (_err) {
       setError({
