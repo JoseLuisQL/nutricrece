@@ -505,3 +505,386 @@ class TestLogin:
         )
 
         assert response.status_code == 422  # Validation error
+
+
+class TestRefresh:
+    """Tests for POST /api/v1/auth/refresh endpoint."""
+
+    @pytest.mark.asyncio
+    async def test_refresh_success(self, client: AsyncClient, test_db: AsyncSession):
+        """Test successful token refresh."""
+        # Register and login a user
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "refresh@example.com",
+                "password": "securepassword123",
+                "first_name": "Refresh",
+                "last_name": "Test",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "refresh@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Refresh tokens
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "access_token" in data
+        assert "refresh_token" in data
+        assert data["token_type"] == "bearer"
+        # New refresh token should have a different JTI (even if created in same second)
+        old_payload = jwt.decode(
+            tokens["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        new_payload = jwt.decode(
+            data["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        assert new_payload["jti"] != old_payload["jti"]
+
+    @pytest.mark.asyncio
+    async def test_refresh_returns_valid_jwt_tokens(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that refresh returns valid JWT tokens."""
+        # Register and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "refreshjwt@example.com",
+                "password": "securepassword123",
+                "first_name": "Refresh",
+                "last_name": "JWT",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "refreshjwt@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Refresh tokens
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        )
+
+        data = response.json()
+
+        # Verify access token is valid JWT
+        access_payload = jwt.decode(
+            data["access_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        assert "sub" in access_payload
+        assert access_payload["type"] == "access"
+
+        # Verify refresh token is valid JWT
+        refresh_payload = jwt.decode(
+            data["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        assert "sub" in refresh_payload
+        assert refresh_payload["type"] == "refresh"
+        assert "jti" in refresh_payload
+
+    @pytest.mark.asyncio
+    async def test_refresh_revokes_old_token(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that refresh revokes the old refresh token."""
+        # Register and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "revoketest@example.com",
+                "password": "securepassword123",
+                "first_name": "Revoke",
+                "last_name": "Test",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "revoketest@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Decode to get jti
+        old_payload = jwt.decode(
+            tokens["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        old_jti = old_payload.get("jti")
+
+        # Refresh tokens
+        await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        )
+
+        # Check that old token is revoked in database
+        result = await test_db.execute(
+            select(RefreshToken).where(RefreshToken.token_hash == old_jti)
+        )
+        old_db_token = result.scalar_one_or_none()
+
+        assert old_db_token is not None
+        assert old_db_token.revoked_at is not None
+
+    @pytest.mark.asyncio
+    async def test_refresh_stores_new_token_in_database(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that refresh stores the new refresh token in the database."""
+        # Register and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "newtoken@example.com",
+                "password": "securepassword123",
+                "first_name": "New",
+                "last_name": "Token",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "newtoken@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Refresh tokens
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        )
+
+        new_tokens = response.json()
+
+        # Decode to get new jti
+        new_payload = jwt.decode(
+            new_tokens["refresh_token"],
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+        new_jti = new_payload.get("jti")
+
+        # Check new token exists in database
+        result = await test_db.execute(
+            select(RefreshToken).where(RefreshToken.token_hash == new_jti)
+        )
+        new_db_token = result.scalar_one_or_none()
+
+        assert new_db_token is not None
+        assert new_db_token.revoked_at is None
+
+    @pytest.mark.asyncio
+    async def test_refresh_with_revoked_token_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that using a revoked refresh token fails."""
+        # Register and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "revokedtoken@example.com",
+                "password": "securepassword123",
+                "first_name": "Revoked",
+                "last_name": "Token",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "revokedtoken@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+        old_refresh_token = tokens["refresh_token"]
+
+        # Refresh tokens once (revokes old token)
+        await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": old_refresh_token},
+        )
+
+        # Try to use the old (now revoked) token again
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": old_refresh_token},
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Refresh token not found or already revoked"
+
+    @pytest.mark.asyncio
+    async def test_refresh_with_invalid_token_fails(self, client: AsyncClient):
+        """Test that refresh with invalid token fails."""
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": "invalid.token.here"},
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Invalid or expired refresh token"
+
+    @pytest.mark.asyncio
+    async def test_refresh_with_access_token_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that using an access token for refresh fails."""
+        # Register and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "accesstoken@example.com",
+                "password": "securepassword123",
+                "first_name": "Access",
+                "last_name": "Token",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "accesstoken@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Try to use access token as refresh token
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["access_token"]},
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Invalid or expired refresh token"
+
+    @pytest.mark.asyncio
+    async def test_refresh_with_inactive_user_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that refresh fails if user is now inactive."""
+        # Create user and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "inactiverefresh@example.com",
+                "password": "securepassword123",
+                "first_name": "Inactive",
+                "last_name": "Refresh",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "inactiverefresh@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Deactivate the user
+        result = await test_db.execute(
+            select(User).where(User.email == "inactiverefresh@example.com")
+        )
+        user = result.scalar_one_or_none()
+        user.is_active = False
+        await test_db.commit()
+
+        # Try to refresh
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "User account is inactive"
+
+    @pytest.mark.asyncio
+    async def test_refresh_with_deleted_user_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that refresh fails if user is now deleted."""
+        from datetime import UTC, datetime
+
+        # Create user and login
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "deletedrefresh@example.com",
+                "password": "securepassword123",
+                "first_name": "Deleted",
+                "last_name": "Refresh",
+            },
+        )
+
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "deletedrefresh@example.com",
+                "password": "securepassword123",
+            },
+        )
+        tokens = login_response.json()
+
+        # Soft-delete the user
+        result = await test_db.execute(
+            select(User).where(User.email == "deletedrefresh@example.com")
+        )
+        user = result.scalar_one_or_none()
+        user.deleted_at = datetime.now(UTC)
+        await test_db.commit()
+
+        # Try to refresh
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
+        )
+
+        assert response.status_code == 401
+        assert response.json()["detail"] == "User account has been deleted"
+
+    @pytest.mark.asyncio
+    async def test_refresh_missing_refresh_token_fails(self, client: AsyncClient):
+        """Test that refresh with missing token fails."""
+        response = await client.post(
+            "/api/v1/auth/refresh",
+            json={},
+        )
+
+        assert response.status_code == 422  # Validation error

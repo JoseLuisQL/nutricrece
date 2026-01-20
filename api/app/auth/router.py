@@ -17,8 +17,15 @@ from ..shared.security import (
     create_refresh_token,
     hash_password,
     verify_password,
+    verify_token,
 )
-from .schemas import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from .schemas import (
+    LoginRequest,
+    RefreshRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -143,4 +150,132 @@ async def login(
     return TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
+    )
+
+
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+)
+async def refresh(
+    request: RefreshRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> TokenResponse:
+    """Refresh authentication tokens using a valid refresh token.
+
+    This endpoint implements token rotation: the old refresh token is revoked
+    and a new one is issued along with a new access token.
+
+    Args:
+        request: Refresh token data.
+        db: Database session.
+
+    Returns:
+        TokenResponse with new access_token and refresh_token.
+
+    Raises:
+        HTTPException: If the refresh token is invalid, expired, or revoked.
+    """
+    # Verify and decode the refresh token
+    try:
+        payload = verify_token(request.refresh_token, token_type="refresh")
+    except HTTPException:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user_id = payload.get("sub")
+    jti = payload.get("jti")
+
+    if not user_id or not jti:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Find the refresh token in the database
+    result = await db.execute(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == jti,
+            RefreshToken.revoked_at.is_(None),
+        )
+    )
+    db_token = result.scalar_one_or_none()
+
+    if db_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token not found or already revoked",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Check if token has expired
+    # Replace timezone for comparison (database may return naive datetime)
+    expires_at = db_token.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at < datetime.now(UTC):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Verify user still exists and is active
+    user_result = await db.execute(
+        select(User).where(User.id == db_token.user_id)
+    )
+    user = user_result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if user.deleted_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account has been deleted",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Revoke the old refresh token (token rotation)
+    db_token.revoked_at = datetime.now(UTC)
+
+    # Create new tokens
+    new_access_token = create_access_token(data={"sub": str(user.id)})
+    new_refresh_token = create_refresh_token(data={"sub": str(user.id)})
+
+    # Decode new refresh token to get jti and expiration
+    new_refresh_payload = jwt.decode(
+        new_refresh_token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
+    )
+    new_jti = new_refresh_payload.get("jti")
+    new_exp = datetime.fromtimestamp(new_refresh_payload.get("exp"), tz=UTC)
+
+    # Store new refresh token in database
+    new_db_token = RefreshToken(
+        user_id=user.id,
+        token_hash=new_jti,
+        expires_at=new_exp,
+    )
+    db.add(new_db_token)
+
+    await db.commit()
+
+    return TokenResponse(
+        access_token=new_access_token,
+        refresh_token=new_refresh_token,
     )
