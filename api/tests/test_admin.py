@@ -493,3 +493,693 @@ class TestAdminCreateUser:
 
         assert response.status_code == 403
         assert response.json()["detail"] == "Admin access required"
+
+
+class TestAdminListUsers:
+    """Tests for GET /api/v1/admin/users endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    async def _create_test_users(self, test_db: AsyncSession) -> list[User]:
+        """Helper to create multiple test users."""
+        users = []
+        roles = [UserRole.parent, UserRole.health_tech, UserRole.nutritionist]
+        for i, role in enumerate(roles):
+            user = User(
+                email=f"user{i}@example.com",
+                password_hash=hash_password("password123"),
+                first_name=f"User{i}",
+                last_name="Test",
+                role=role,
+            )
+            test_db.add(user)
+            users.append(user)
+        await test_db.commit()
+        for user in users:
+            await test_db.refresh(user)
+        return users
+
+    @pytest.mark.asyncio
+    async def test_list_users_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful listing of users by admin."""
+        _admin, token = await self._create_admin_user(test_db)
+        await self._create_test_users(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/users",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "users" in data
+        assert "total" in data
+        assert "skip" in data
+        assert "limit" in data
+        assert data["total"] == 4  # admin + 3 test users
+
+    @pytest.mark.asyncio
+    async def test_list_users_pagination(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test pagination works correctly."""
+        _admin, token = await self._create_admin_user(test_db)
+        await self._create_test_users(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/users?skip=0&limit=2",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["users"]) == 2
+        assert data["total"] == 4
+        assert data["skip"] == 0
+        assert data["limit"] == 2
+
+    @pytest.mark.asyncio
+    async def test_list_users_filter_by_role(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering users by role."""
+        _admin, token = await self._create_admin_user(test_db)
+        await self._create_test_users(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/users?role=health_tech",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert data["users"][0]["role"] == "health_tech"
+
+    @pytest.mark.asyncio
+    async def test_list_users_filter_by_active_status(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering users by active status."""
+        _admin, token = await self._create_admin_user(test_db)
+        users = await self._create_test_users(test_db)
+
+        # Deactivate one user
+        users[0].is_active = False
+        await test_db.commit()
+
+        response = await client.get(
+            "/api/v1/admin/users?is_active=false",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert data["users"][0]["is_active"] is False
+
+    @pytest.mark.asyncio
+    async def test_list_users_search(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test searching users by name or email."""
+        _admin, token = await self._create_admin_user(test_db)
+        await self._create_test_users(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/users?search=User1",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert data["users"][0]["first_name"] == "User1"
+
+    @pytest.mark.asyncio
+    async def test_list_users_excludes_deleted_by_default(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that deleted users are excluded by default."""
+        from datetime import UTC, datetime
+
+        _admin, token = await self._create_admin_user(test_db)
+        users = await self._create_test_users(test_db)
+
+        # Soft delete one user
+        users[0].deleted_at = datetime.now(UTC)
+        await test_db.commit()
+
+        response = await client.get(
+            "/api/v1/admin/users",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 3  # admin + 2 non-deleted users
+
+    @pytest.mark.asyncio
+    async def test_list_users_include_deleted(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test including deleted users when flag is set."""
+        from datetime import UTC, datetime
+
+        _admin, token = await self._create_admin_user(test_db)
+        users = await self._create_test_users(test_db)
+
+        # Soft delete one user
+        users[0].deleted_at = datetime.now(UTC)
+        await test_db.commit()
+
+        response = await client.get(
+            "/api/v1/admin/users?include_deleted=true",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 4  # admin + 3 test users (including deleted)
+
+    @pytest.mark.asyncio
+    async def test_list_users_requires_admin(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot list users."""
+        from app.shared.security import create_access_token
+
+        parent = User(
+            email="parent@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(parent)
+        await test_db.commit()
+        await test_db.refresh(parent)
+
+        token = create_access_token(data={"sub": str(parent.id)})
+
+        response = await client.get(
+            "/api/v1/admin/users",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+
+class TestAdminGetUser:
+    """Tests for GET /api/v1/admin/users/{id} endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    @pytest.mark.asyncio
+    async def test_get_user_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful retrieval of a user by ID."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        response = await client.get(
+            f"/api/v1/admin/users/{target_user.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["email"] == "target@example.com"
+        assert data["first_name"] == "Target"
+        assert data["role"] == "health_tech"
+
+    @pytest.mark.asyncio
+    async def test_get_user_not_found(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test getting a non-existent user returns 404."""
+        import uuid
+
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.get(
+            f"/api/v1/admin/users/{uuid.uuid4()}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "User not found"
+
+    @pytest.mark.asyncio
+    async def test_get_user_requires_admin(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot get user details."""
+        from app.shared.security import create_access_token
+
+        parent = User(
+            email="parent@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(parent)
+        await test_db.commit()
+        await test_db.refresh(parent)
+
+        token = create_access_token(data={"sub": str(parent.id)})
+
+        response = await client.get(
+            f"/api/v1/admin/users/{parent.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+
+class TestAdminUpdateUser:
+    """Tests for PUT /api/v1/admin/users/{id} endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    @pytest.mark.asyncio
+    async def test_update_user_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful update of a user."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{target_user.id}",
+            json={
+                "first_name": "Updated",
+                "last_name": "Name",
+            },
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["first_name"] == "Updated"
+        assert data["last_name"] == "Name"
+
+    @pytest.mark.asyncio
+    async def test_update_user_email(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating user email."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{target_user.id}",
+            json={"email": "newemail@example.com"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["email"] == "newemail@example.com"
+
+    @pytest.mark.asyncio
+    async def test_update_user_duplicate_email_fails(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating user with an existing email fails."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        user1 = User(
+            email="user1@example.com",
+            password_hash=hash_password("password123"),
+            first_name="User1",
+            last_name="Test",
+            role=UserRole.health_tech,
+        )
+        user2 = User(
+            email="user2@example.com",
+            password_hash=hash_password("password123"),
+            first_name="User2",
+            last_name="Test",
+            role=UserRole.health_tech,
+        )
+        test_db.add(user1)
+        test_db.add(user2)
+        await test_db.commit()
+        await test_db.refresh(user1)
+        await test_db.refresh(user2)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{user1.id}",
+            json={"email": "user2@example.com"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Email already registered"
+
+    @pytest.mark.asyncio
+    async def test_update_user_role(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating user role."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{target_user.id}",
+            json={"role": "nutritionist"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["role"] == "nutritionist"
+
+    @pytest.mark.asyncio
+    async def test_update_user_deactivate(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test deactivating a user."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{target_user.id}",
+            json={"is_active": False},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["is_active"] is False
+
+    @pytest.mark.asyncio
+    async def test_update_user_cannot_deactivate_self(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that admin cannot deactivate themselves."""
+        admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{admin.id}",
+            json={"is_active": False},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Cannot deactivate your own account"
+
+    @pytest.mark.asyncio
+    async def test_update_user_not_found(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test updating a non-existent user returns 404."""
+        import uuid
+
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.put(
+            f"/api/v1/admin/users/{uuid.uuid4()}",
+            json={"first_name": "Updated"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "User not found"
+
+    @pytest.mark.asyncio
+    async def test_update_user_requires_admin(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot update users."""
+        from app.shared.security import create_access_token
+
+        parent = User(
+            email="parent@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(parent)
+        await test_db.commit()
+        await test_db.refresh(parent)
+
+        token = create_access_token(data={"sub": str(parent.id)})
+
+        response = await client.put(
+            f"/api/v1/admin/users/{parent.id}",
+            json={"first_name": "Updated"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+
+class TestAdminDeleteUser:
+    """Tests for DELETE /api/v1/admin/users/{id} endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    @pytest.mark.asyncio
+    async def test_delete_user_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful soft deletion of a user."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        response = await client.delete(
+            f"/api/v1/admin/users/{target_user.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 204
+
+        # Verify user is soft deleted
+        await test_db.refresh(target_user)
+        assert target_user.deleted_at is not None
+        assert target_user.is_active is False
+
+    @pytest.mark.asyncio
+    async def test_delete_user_cannot_delete_self(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that admin cannot delete themselves."""
+        admin, token = await self._create_admin_user(test_db)
+
+        response = await client.delete(
+            f"/api/v1/admin/users/{admin.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Cannot delete your own account"
+
+    @pytest.mark.asyncio
+    async def test_delete_user_not_found(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test deleting a non-existent user returns 404."""
+        import uuid
+
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.delete(
+            f"/api/v1/admin/users/{uuid.uuid4()}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "User not found"
+
+    @pytest.mark.asyncio
+    async def test_delete_user_requires_admin(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot delete users."""
+        from app.shared.security import create_access_token
+
+        parent = User(
+            email="parent@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(parent)
+        await test_db.commit()
+        await test_db.refresh(parent)
+
+        token = create_access_token(data={"sub": str(parent.id)})
+
+        response = await client.delete(
+            f"/api/v1/admin/users/{parent.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_delete_user_is_soft_delete(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that delete is a soft delete, not hard delete."""
+        from sqlalchemy import select
+
+        _admin, token = await self._create_admin_user(test_db)
+
+        target_user = User(
+            email="target@example.com",
+            password_hash=hash_password("password123"),
+            first_name="Target",
+            last_name="User",
+            role=UserRole.health_tech,
+        )
+        test_db.add(target_user)
+        await test_db.commit()
+        await test_db.refresh(target_user)
+
+        user_id = target_user.id
+
+        response = await client.delete(
+            f"/api/v1/admin/users/{user_id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 204
+
+        # Verify user still exists in database with deleted_at set
+        result = await test_db.execute(select(User).where(User.id == user_id))
+        user = result.scalar_one_or_none()
+        assert user is not None
+        assert user.deleted_at is not None

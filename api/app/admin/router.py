@@ -1,15 +1,22 @@
 """Admin router for user management by administrators."""
 
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..models.user import User, UserRole
 from ..shared.security import hash_password, require_admin
-from .schemas import AdminUserResponse, CreateUserRequest
+from .schemas import (
+    AdminUserResponse,
+    CreateUserRequest,
+    UpdateUserRequest,
+    UsersListResponse,
+)
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 
@@ -63,3 +70,236 @@ async def create_user(
     await db.refresh(user)
 
     return user
+
+
+@router.get(
+    "/users",
+    response_model=UsersListResponse,
+)
+async def list_users(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[User, Depends(require_admin)],
+    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    limit: int = Query(
+        default=10, ge=1, le=100, description="Max number of records to return"
+    ),
+    role: UserRole | None = Query(default=None, description="Filter by user role"),
+    is_active: bool | None = Query(default=None, description="Filter by active status"),
+    include_deleted: bool = Query(
+        default=False, description="Include soft-deleted users"
+    ),
+    search: str | None = Query(
+        default=None, description="Search by email, first name, or last name"
+    ),
+) -> UsersListResponse:
+    """List all users with pagination and filters.
+
+    This endpoint is only accessible by admin users.
+
+    Args:
+        db: Database session.
+        _admin: The authenticated admin user.
+        skip: Number of records to skip (for pagination).
+        limit: Maximum number of records to return (1-100).
+        role: Optional filter by user role.
+        is_active: Optional filter by active status.
+        include_deleted: Whether to include soft-deleted users.
+        search: Optional search term for email, first name, or last name.
+
+    Returns:
+        List of users with pagination metadata.
+    """
+    # Build base query
+    base_query = select(User)
+
+    # Apply filters
+    if not include_deleted:
+        base_query = base_query.where(User.deleted_at.is_(None))
+
+    if role is not None:
+        base_query = base_query.where(User.role == role)
+
+    if is_active is not None:
+        base_query = base_query.where(User.is_active == is_active)
+
+    if search:
+        search_term = f"%{search}%"
+        base_query = base_query.where(
+            or_(
+                User.email.ilike(search_term),
+                User.first_name.ilike(search_term),
+                User.last_name.ilike(search_term),
+            )
+        )
+
+    # Get total count
+    count_query = select(func.count()).select_from(base_query.subquery())
+    total_result = await db.execute(count_query)
+    total = total_result.scalar() or 0
+
+    # Get paginated results ordered by creation date (newest first)
+    users_query = base_query.order_by(User.created_at.desc()).offset(skip).limit(limit)
+    result = await db.execute(users_query)
+    users = result.scalars().all()
+
+    return UsersListResponse(
+        users=list(users),
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
+
+
+@router.get(
+    "/users/{user_id}",
+    response_model=AdminUserResponse,
+)
+async def get_user(
+    user_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[User, Depends(require_admin)],
+) -> User:
+    """Get a specific user by ID.
+
+    This endpoint is only accessible by admin users.
+
+    Args:
+        user_id: The UUID of the user to retrieve.
+        db: Database session.
+        _admin: The authenticated admin user.
+
+    Returns:
+        The user data.
+
+    Raises:
+        HTTPException: If user is not found.
+    """
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    return user
+
+
+@router.put(
+    "/users/{user_id}",
+    response_model=AdminUserResponse,
+)
+async def update_user(
+    user_id: uuid.UUID,
+    request: UpdateUserRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[User, Depends(require_admin)],
+) -> User:
+    """Update a user's information.
+
+    This endpoint is only accessible by admin users.
+
+    Args:
+        user_id: The UUID of the user to update.
+        request: The update data.
+        db: Database session.
+        admin: The authenticated admin user.
+
+    Returns:
+        The updated user data.
+
+    Raises:
+        HTTPException: If user is not found or email is already taken.
+    """
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    # Prevent admin from deactivating themselves
+    if request.is_active is False and user.id == admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot deactivate your own account",
+        )
+
+    # Check if email is being changed and if it's already taken
+    if request.email is not None and request.email != user.email:
+        existing_result = await db.execute(
+            select(User).where(User.email == request.email)
+        )
+        existing_user = existing_result.scalar_one_or_none()
+        if existing_user is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already registered",
+            )
+        user.email = request.email
+
+    # Update other fields if provided
+    if request.first_name is not None:
+        user.first_name = request.first_name
+
+    if request.last_name is not None:
+        user.last_name = request.last_name
+
+    if request.role is not None:
+        user.role = request.role
+
+    if request.is_active is not None:
+        user.is_active = request.is_active
+
+    await db.commit()
+    await db.refresh(user)
+
+    return user
+
+
+@router.delete(
+    "/users/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_user(
+    user_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[User, Depends(require_admin)],
+) -> None:
+    """Soft delete a user.
+
+    This endpoint is only accessible by admin users.
+    Sets deleted_at timestamp instead of actually deleting the user.
+
+    Args:
+        user_id: The UUID of the user to delete.
+        db: Database session.
+        admin: The authenticated admin user.
+
+    Raises:
+        HTTPException: If user is not found or trying to delete self.
+    """
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    # Prevent admin from deleting themselves
+    if user.id == admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete your own account",
+        )
+
+    # Soft delete by setting deleted_at
+    user.deleted_at = datetime.now(UTC)
+    user.is_active = False
+
+    await db.commit()
