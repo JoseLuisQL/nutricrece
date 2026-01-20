@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .auth.router import router as auth_router
+from .children.router import router as children_router
 
 app = FastAPI(
     title="NutriCrece API",
@@ -38,4 +39,5 @@ async def health_check() -> dict[str, str]:
 
 # Include routers
 app.include_router(auth_router)
+app.include_router(children_router)
 
