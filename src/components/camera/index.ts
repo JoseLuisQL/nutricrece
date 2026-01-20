@@ -1,2 +1,1 @@
-// Camera components will be added here
-export {};
+export { CameraView, type CameraViewProps } from './CameraView';
