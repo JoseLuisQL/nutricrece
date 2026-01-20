@@ -92,3 +92,13 @@ export interface EvaluationResult {
   created_at: string;
   updated_at: string;
 }
+
+/**
+ * Response from GET /api/v1/evaluations endpoint.
+ */
+export interface EvaluationsListResponse {
+  evaluations: EvaluationResult[];
+  total: number;
+  skip: number;
+  limit: number;
+}
