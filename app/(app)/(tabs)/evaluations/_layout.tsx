@@ -28,6 +28,14 @@ export default function EvaluationsLayout() {
           presentation: 'card',
         }}
       />
+      <Stack.Screen
+        name="capture"
+        options={{
+          title: 'Captura de Imagen',
+          headerShown: false,
+          presentation: 'fullScreenModal',
+        }}
+      />
     </Stack>
   );
 }
