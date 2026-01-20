@@ -3,8 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -16,7 +15,7 @@ class SystemConfig(Base):
     __tablename__ = "system_config"
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid,
         primary_key=True,
         default=uuid.uuid4,
     )
@@ -27,7 +26,7 @@ class SystemConfig(Base):
         index=True,
     )
     value: Mapped[dict] = mapped_column(
-        JSONB,
+        JSON,
         nullable=False,
     )
     description: Mapped[str | None] = mapped_column(
@@ -35,7 +34,7 @@ class SystemConfig(Base):
         nullable=True,
     )
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid,
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )

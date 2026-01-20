@@ -6,6 +6,8 @@ Evaluacion Preventiva No Invasiva de Anemia en Pediatria
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .auth.router import router as auth_router
+
 app = FastAPI(
     title="NutriCrece API",
     description="API para evaluacion preventiva no invasiva de anemia en pediatria",
@@ -32,3 +34,8 @@ async def root() -> dict[str, str]:
 async def health_check() -> dict[str, str]:
     """Health check endpoint."""
     return {"status": "healthy"}
+
+
+# Include routers
+app.include_router(auth_router)
+
