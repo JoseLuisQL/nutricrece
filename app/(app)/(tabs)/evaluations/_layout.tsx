@@ -36,6 +36,14 @@ export default function EvaluationsLayout() {
           presentation: 'fullScreenModal',
         }}
       />
+      <Stack.Screen
+        name="results"
+        options={{
+          title: 'Resultado',
+          presentation: 'card',
+          headerBackTitle: 'Volver',
+        }}
+      />
     </Stack>
   );
 }

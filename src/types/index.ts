@@ -64,3 +64,31 @@ export interface ChildrenListResponse {
   skip: number;
   limit: number;
 }
+
+/**
+ * Diagnosis enumeration matching backend Diagnosis enum.
+ */
+export type Diagnosis = 'positive' | 'negative';
+
+/**
+ * Risk level enumeration matching backend RiskLevel enum.
+ */
+export type RiskLevel = 'very_low' | 'low' | 'medium' | 'high';
+
+/**
+ * Evaluation result type matching backend EvaluationResponse schema.
+ */
+export interface EvaluationResult {
+  id: string;
+  child_id: string;
+  user_id: string | null;
+  image_path: string;
+  diagnosis: Diagnosis;
+  probability: number;
+  risk_level: RiskLevel;
+  is_simulation: boolean;
+  notes: string | null;
+  evaluated_at: string;
+  created_at: string;
+  updated_at: string;
+}
