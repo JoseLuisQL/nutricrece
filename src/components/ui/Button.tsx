@@ -69,6 +69,32 @@ export const Button = styled(TamaguiButton, {
           scale: 0.98,
         },
       },
+      brandPrimary: {
+        backgroundColor: '$brandTeal',
+        color: '$white',
+        hoverStyle: {
+          backgroundColor: '$brandTealHover',
+        },
+        pressStyle: {
+          backgroundColor: '$brandTealPress',
+          opacity: 0.85,
+          scale: 0.98,
+        },
+      },
+      brandOutline: {
+        backgroundColor: '$white',
+        borderWidth: 2,
+        borderColor: '$brandTeal',
+        color: '$brandTeal',
+        hoverStyle: {
+          backgroundColor: '$brandBackground',
+        },
+        pressStyle: {
+          backgroundColor: '$brandBackground',
+          opacity: 0.85,
+          scale: 0.98,
+        },
+      },
     },
     size: {
       small: {
@@ -93,6 +119,11 @@ export const Button = styled(TamaguiButton, {
     fullWidth: {
       true: {
         width: '100%',
+      },
+    },
+    pill: {
+      true: {
+        borderRadius: 25,
       },
     },
   } as const,

@@ -1,28 +1,31 @@
 import { useState } from 'react';
 import { styled, Input as TamaguiInput, GetProps, XStack, YStack, Text } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+
+type FeatherIconName = ComponentProps<typeof Feather>['name'];
 
 // Base styled Input
 const StyledInput = styled(TamaguiInput, {
   name: 'Input',
   backgroundColor: '$background',
   borderWidth: 1,
-  borderColor: '$borderColor',
-  borderRadius: '$2',
+  borderColor: '#E5E7EB',
+  borderRadius: 12,
   paddingHorizontal: '$3',
   paddingVertical: '$2',
   fontSize: '$3',
   color: '$color',
-  placeholderTextColor: '$placeholderColor',
-  minHeight: '$5',
+  placeholderTextColor: '#9CA3AF',
+  minHeight: 48,
 
   focusStyle: {
-    borderColor: '$primary',
+    borderColor: '#2B8B7B',
     outlineWidth: 0,
   },
 
   hoverStyle: {
-    borderColor: '$borderColorHover',
+    borderColor: '#D1D5DB',
   },
 
   disabledStyle: {
@@ -92,6 +95,7 @@ export interface InputProps extends Omit<GetProps<typeof StyledInput>, 'secureTe
   type?: InputType;
   label?: string;
   errorMessage?: string;
+  leftIcon?: FeatherIconName;
 }
 
 export function Input({
@@ -99,6 +103,7 @@ export function Input({
   label,
   errorMessage,
   error,
+  leftIcon,
   ...props
 }: InputProps) {
   const [showPassword, setShowPassword] = useState(false);
@@ -133,13 +138,27 @@ export function Input({
           {label}
         </Text>
       )}
-      <XStack position="relative" width="100%">
+      <XStack position="relative" width="100%" alignItems="center">
+        {leftIcon && (
+          <XStack
+            position="absolute"
+            left={12}
+            top={0}
+            bottom={0}
+            alignItems="center"
+            justifyContent="center"
+            zIndex={1}
+          >
+            <Feather name={leftIcon} size={20} color="#9CA3AF" />
+          </XStack>
+        )}
         <StyledInput
           {...props}
           error={hasError}
           keyboardType={getKeyboardType()}
           autoCapitalize={getAutoCapitalize()}
           secureTextEntry={isPassword && !showPassword}
+          paddingLeft={leftIcon ? '$8' : '$3'}
           paddingRight={isPassword ? '$8' : undefined}
           width="100%"
         />
@@ -148,7 +167,7 @@ export function Input({
             <Feather
               name={showPassword ? 'eye-off' : 'eye'}
               size={20}
-              color="#757575"
+              color="#9CA3AF"
             />
           </IconButton>
         )}

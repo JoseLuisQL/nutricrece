@@ -269,6 +269,13 @@ const color = {
   riskLow: '#8BC34A', // Light Green
   riskMedium: '#FFC107', // Amber
   riskHigh: '#F44336', // Red
+
+  // NutriCrece Brand Colors
+  brandTeal: '#2B8B7B',
+  brandTealHover: '#247A6B',
+  brandTealPress: '#1D695C',
+  brandBackground: '#E8F5F0',
+  brandBackgroundGradient: '#D4EDE5',
 };
 
 // Create tokens
@@ -382,6 +389,13 @@ const lightTheme = {
   cardHover: color.gray50,
   surface: color.gray50,
   surfaceHover: color.gray100,
+
+  // Brand colors
+  brandTeal: color.brandTeal,
+  brandTealHover: color.brandTealHover,
+  brandTealPress: color.brandTealPress,
+  brandBackground: color.brandBackground,
+  brandBackgroundGradient: color.brandBackgroundGradient,
 };
 
 // Create Tamagui configuration
