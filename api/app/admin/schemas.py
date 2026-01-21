@@ -97,3 +97,32 @@ class UpdateConfigRequest(BaseModel):
         max_length=500,
         description="Optional description for the configuration",
     )
+
+
+# Audit Log Schemas
+
+
+class AuditLogResponse(BaseModel):
+    """Response schema for a single audit log entry."""
+
+    id: uuid.UUID
+    user_id: uuid.UUID | None
+    action: str
+    entity_type: str | None
+    entity_id: uuid.UUID | None
+    old_values: dict[str, Any] | None
+    new_values: dict[str, Any] | None
+    ip_address: str | None
+    user_agent: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AuditLogsListResponse(BaseModel):
+    """Response schema for paginated audit logs list."""
+
+    logs: list[AuditLogResponse]
+    total: int
+    skip: int
+    limit: int

@@ -1588,3 +1588,467 @@ class TestAdminUpdateConfig:
         data = response.json()
         assert data["key"] == "unknown_custom_key"
         assert data["value"] == {"anything": "goes", "nested": [1, 2, 3]}
+
+
+class TestAdminAuditLogs:
+    """Tests for GET /api/v1/admin/audit-logs endpoint."""
+
+    async def _create_admin_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create an admin user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        admin = User(
+            email="admin@example.com",
+            password_hash=hash_password("adminpassword"),
+            first_name="Admin",
+            last_name="User",
+            role=UserRole.admin,
+        )
+        test_db.add(admin)
+        await test_db.commit()
+        await test_db.refresh(admin)
+
+        token = create_access_token(data={"sub": str(admin.id)})
+        return admin, token
+
+    async def _create_regular_user(self, test_db: AsyncSession) -> tuple[User, str]:
+        """Helper to create a regular (parent) user and get their auth token."""
+        from app.shared.security import create_access_token
+
+        user = User(
+            email="parent@example.com",
+            password_hash=hash_password("parentpassword"),
+            first_name="Parent",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(user)
+        await test_db.commit()
+        await test_db.refresh(user)
+
+        token = create_access_token(data={"sub": str(user.id)})
+        return user, token
+
+    async def _create_audit_log(
+        self,
+        test_db: AsyncSession,
+        action: str,
+        user_id=None,
+        entity_type: str | None = None,
+        entity_id=None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        old_values: dict | None = None,
+        new_values: dict | None = None,
+    ):
+        """Helper to create an audit log entry directly in the database."""
+        from app.models.audit_log import AuditLog
+
+        audit_log = AuditLog(
+            action=action,
+            user_id=user_id,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            old_values=old_values,
+            new_values=new_values,
+        )
+        test_db.add(audit_log)
+        await test_db.commit()
+        await test_db.refresh(audit_log)
+        return audit_log
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_success(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test successful listing of audit logs by admin."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create some audit logs
+        await self._create_audit_log(
+            test_db,
+            action="login",
+            user_id=admin.id,
+            ip_address="192.168.1.1",
+        )
+        await self._create_audit_log(
+            test_db,
+            action="create",
+            user_id=admin.id,
+            entity_type="user",
+            new_values={"email": "test@example.com"},
+        )
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "logs" in data
+        assert "total" in data
+        assert "skip" in data
+        assert "limit" in data
+        assert data["total"] >= 2
+        assert len(data["logs"]) >= 2
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_unauthorized(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that non-admin users cannot access audit logs."""
+        _user, token = await self._create_regular_user(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_no_auth(
+        self, client: AsyncClient
+    ):
+        """Test that unauthenticated users cannot access audit logs."""
+        response = await client.get("/api/v1/admin/audit-logs")
+
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_filter_by_user_id(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering audit logs by user_id."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create another user
+        other_user = User(
+            email="other@example.com",
+            password_hash=hash_password("otherpassword"),
+            first_name="Other",
+            last_name="User",
+            role=UserRole.parent,
+        )
+        test_db.add(other_user)
+        await test_db.commit()
+        await test_db.refresh(other_user)
+
+        # Create audit logs for different users
+        await self._create_audit_log(
+            test_db, action="login", user_id=admin.id
+        )
+        await self._create_audit_log(
+            test_db, action="login", user_id=other_user.id
+        )
+
+        response = await client.get(
+            f"/api/v1/admin/audit-logs?user_id={admin.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        # All logs should be for the admin user
+        for log in data["logs"]:
+            assert log["user_id"] == str(admin.id)
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_filter_by_action(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering audit logs by action type."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create audit logs with different actions
+        await self._create_audit_log(
+            test_db, action="login", user_id=admin.id
+        )
+        await self._create_audit_log(
+            test_db, action="create", user_id=admin.id
+        )
+        await self._create_audit_log(
+            test_db, action="update", user_id=admin.id
+        )
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs?action=login",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        # All logs should have action "login"
+        for log in data["logs"]:
+            assert log["action"] == "login"
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_filter_by_entity_type(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering audit logs by entity_type."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create audit logs with different entity types
+        await self._create_audit_log(
+            test_db, action="create", user_id=admin.id, entity_type="user"
+        )
+        await self._create_audit_log(
+            test_db, action="create", user_id=admin.id, entity_type="child"
+        )
+        await self._create_audit_log(
+            test_db, action="create", user_id=admin.id, entity_type="evaluation"
+        )
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs?entity_type=user",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        # All logs should have entity_type "user"
+        for log in data["logs"]:
+            assert log["entity_type"] == "user"
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_filter_by_date_range(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test filtering audit logs by date range."""
+        from datetime import UTC, datetime, timedelta
+        from urllib.parse import quote
+
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create an audit log
+        await self._create_audit_log(
+            test_db, action="login", user_id=admin.id
+        )
+
+        # Get logs from the last hour (use UTC for consistency)
+        date_from = quote((datetime.now(UTC) - timedelta(hours=1)).isoformat())
+        date_to = quote((datetime.now(UTC) + timedelta(hours=1)).isoformat())
+
+        response = await client.get(
+            f"/api/v1/admin/audit-logs?date_from={date_from}&date_to={date_to}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] >= 1
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_pagination(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test pagination of audit logs."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create 5 audit logs
+        for i in range(5):
+            await self._create_audit_log(
+                test_db, action=f"action_{i}", user_id=admin.id
+            )
+
+        # Get first page with limit 2
+        response = await client.get(
+            "/api/v1/admin/audit-logs?skip=0&limit=2",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["logs"]) == 2
+        assert data["skip"] == 0
+        assert data["limit"] == 2
+        assert data["total"] >= 5
+
+        # Get second page
+        response = await client.get(
+            "/api/v1/admin/audit-logs?skip=2&limit=2",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["logs"]) == 2
+        assert data["skip"] == 2
+        assert data["limit"] == 2
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_response_fields(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that audit log response contains all expected fields."""
+        import uuid
+
+        admin, token = await self._create_admin_user(test_db)
+        entity_id = uuid.uuid4()
+
+        await self._create_audit_log(
+            test_db,
+            action="update",
+            user_id=admin.id,
+            entity_type="user",
+            entity_id=entity_id,
+            ip_address="10.0.0.1",
+            user_agent="TestAgent/1.0",
+            old_values={"email": "old@example.com"},
+            new_values={"email": "new@example.com"},
+        )
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["logs"]) >= 1
+
+        # Find our specific log
+        log = next(
+            (entry for entry in data["logs"] if entry["entity_id"] == str(entity_id)),
+            None,
+        )
+        assert log is not None
+        assert "id" in log
+        assert log["user_id"] == str(admin.id)
+        assert log["action"] == "update"
+        assert log["entity_type"] == "user"
+        assert log["entity_id"] == str(entity_id)
+        assert log["ip_address"] == "10.0.0.1"
+        assert log["user_agent"] == "TestAgent/1.0"
+        assert log["old_values"] == {"email": "old@example.com"}
+        assert log["new_values"] == {"email": "new@example.com"}
+        assert "created_at" in log
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_ordered_by_newest_first(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that audit logs are ordered by created_at descending."""
+        from datetime import datetime
+
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create logs
+        await self._create_audit_log(
+            test_db, action="test_order_1", user_id=admin.id
+        )
+        await self._create_audit_log(
+            test_db, action="test_order_2", user_id=admin.id
+        )
+        await self._create_audit_log(
+            test_db, action="test_order_3", user_id=admin.id
+        )
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Find our test logs
+        our_logs = [
+            entry for entry in data["logs"]
+            if entry["action"] in ("test_order_1", "test_order_2", "test_order_3")
+        ]
+
+        assert len(our_logs) == 3
+
+        # Verify that logs are sorted by created_at descending
+        parsed_dates = [
+            datetime.fromisoformat(log["created_at"].replace("Z", "+00:00"))
+            for log in our_logs
+        ]
+        assert parsed_dates == sorted(parsed_dates, reverse=True)
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_multiple_filters(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test combining multiple filters."""
+        admin, token = await self._create_admin_user(test_db)
+
+        # Create various audit logs
+        await self._create_audit_log(
+            test_db, action="create", user_id=admin.id, entity_type="user"
+        )
+        await self._create_audit_log(
+            test_db, action="update", user_id=admin.id, entity_type="user"
+        )
+        await self._create_audit_log(
+            test_db, action="create", user_id=admin.id, entity_type="child"
+        )
+
+        response = await client.get(
+            f"/api/v1/admin/audit-logs?action=create&entity_type=user&user_id={admin.id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        # Should only get logs that match ALL filters
+        for log in data["logs"]:
+            assert log["action"] == "create"
+            assert log["entity_type"] == "user"
+            assert log["user_id"] == str(admin.id)
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_empty_result(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test response when no audit logs match the filters."""
+        admin, token = await self._create_admin_user(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs?action=nonexistent_action",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["logs"] == []
+        assert data["total"] == 0
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_limit_validation(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that limit is validated (1-100)."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        # Test limit > 100
+        response = await client.get(
+            "/api/v1/admin/audit-logs?limit=101",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 422
+
+        # Test limit < 1
+        response = await client.get(
+            "/api/v1/admin/audit-logs?limit=0",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_list_audit_logs_skip_validation(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that skip is validated (>= 0)."""
+        _admin, token = await self._create_admin_user(test_db)
+
+        response = await client.get(
+            "/api/v1/admin/audit-logs?skip=-1",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 422

@@ -9,12 +9,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
+from ..models.audit_log import AuditLog
 from ..models.system_config import SystemConfig
 from ..models.user import User, UserRole
 from ..shared.audit import log_action
 from ..shared.security import hash_password, require_admin
 from .schemas import (
     AdminUserResponse,
+    AuditLogsListResponse,
     CreateUserRequest,
     SystemConfigListResponse,
     SystemConfigResponse,
@@ -546,3 +548,90 @@ async def update_config(
     await db.refresh(config)
 
     return config
+
+
+# Audit Log Endpoints
+
+
+@router.get(
+    "/audit-logs",
+    response_model=AuditLogsListResponse,
+)
+async def list_audit_logs(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[User, Depends(require_admin)],
+    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    limit: int = Query(
+        default=10, ge=1, le=100, description="Max number of records to return"
+    ),
+    user_id: uuid.UUID | None = Query(
+        default=None, description="Filter by user ID who performed the action"
+    ),
+    action: str | None = Query(
+        default=None, description="Filter by action type (login, logout, create, etc.)"
+    ),
+    entity_type: str | None = Query(
+        default=None, description="Filter by entity type (user, child, etc.)"
+    ),
+    date_from: datetime | None = Query(
+        default=None, description="Filter logs from this date (inclusive)"
+    ),
+    date_to: datetime | None = Query(
+        default=None, description="Filter logs until this date (inclusive)"
+    ),
+) -> AuditLogsListResponse:
+    """List audit logs with filters and pagination.
+
+    This endpoint is only accessible by admin users.
+
+    Args:
+        db: Database session.
+        _admin: The authenticated admin user.
+        skip: Number of records to skip (for pagination).
+        limit: Maximum number of records to return (1-100).
+        user_id: Optional filter by user who performed the action.
+        action: Optional filter by action type.
+        entity_type: Optional filter by entity type.
+        date_from: Optional filter for logs from this date.
+        date_to: Optional filter for logs until this date.
+
+    Returns:
+        List of audit logs with pagination metadata.
+    """
+    # Build base query
+    base_query = select(AuditLog)
+
+    # Apply filters
+    if user_id is not None:
+        base_query = base_query.where(AuditLog.user_id == user_id)
+
+    if action is not None:
+        base_query = base_query.where(AuditLog.action == action)
+
+    if entity_type is not None:
+        base_query = base_query.where(AuditLog.entity_type == entity_type)
+
+    if date_from is not None:
+        base_query = base_query.where(AuditLog.created_at >= date_from)
+
+    if date_to is not None:
+        base_query = base_query.where(AuditLog.created_at <= date_to)
+
+    # Get total count
+    count_query = select(func.count()).select_from(base_query.subquery())
+    total_result = await db.execute(count_query)
+    total = total_result.scalar() or 0
+
+    # Get paginated results ordered by creation date (newest first)
+    logs_query = (
+        base_query.order_by(AuditLog.created_at.desc()).offset(skip).limit(limit)
+    )
+    result = await db.execute(logs_query)
+    logs = result.scalars().all()
+
+    return AuditLogsListResponse(
+        logs=list(logs),
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
