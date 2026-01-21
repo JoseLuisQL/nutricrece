@@ -1,355 +1,199 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ScrollView, RefreshControl } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { YStack, XStack, Text, Spinner } from 'tamagui';
-import { Feather } from '@expo/vector-icons';
-import { Card } from '@components/ui/Card';
-import { Button } from '@components/ui/Button';
+import { useState, useEffect, useCallback, memo } from 'react';
+import { ScrollView, RefreshControl, StyleSheet, View, Pressable, Platform, Image } from 'react-native';
+import { router, useFocusEffect, Href } from 'expo-router';
+import { Text, Spinner, isWeb, useMedia } from 'tamagui';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@stores/authStore';
 import type {
   Child,
   ChildrenListResponse,
-  EvaluationResult,
-  EvaluationsListResponse,
-  RiskLevel,
-  Diagnosis,
 } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-/**
- * Risk level configuration for display
- */
-const RISK_LEVEL_CONFIG: Record<RiskLevel, { color: string; label: string; bgColor: string }> = {
-  very_low: { color: '#059669', label: 'Muy Bajo', bgColor: 'rgba(5, 150, 105, 0.15)' },
-  low: { color: '#22c55e', label: 'Bajo', bgColor: 'rgba(34, 197, 94, 0.15)' },
-  medium: { color: '#f59e0b', label: 'Medio', bgColor: 'rgba(245, 158, 11, 0.15)' },
-  high: { color: '#ef4444', label: 'Alto', bgColor: 'rgba(239, 68, 68, 0.15)' },
+const COLORS = {
+  primary: '#2B8B7B',
+  primaryHover: '#247A6B',
+  primaryLight: '#B8E0D4',
+  background: '#E8F5F0',
+  backgroundGradient: '#D4EDE5',
+  white: '#FFFFFF',
+  textPrimary: '#1F2937',
+  textSecondary: '#6B7280',
+  textMuted: '#9CA3AF',
+  border: '#E5E7EB',
+  danger: '#EF4444',
 };
 
-/**
- * Diagnosis configuration for display
- */
-const DIAGNOSIS_CONFIG: Record<Diagnosis, { color: string; label: string }> = {
-  positive: { color: '#ef4444', label: 'Positivo' },
-  negative: { color: '#22c55e', label: 'Negativo' },
-};
+// Header con logo y saludo
+const HomeHeader = memo(function HomeHeader({ userName }: { userName: string }) {
+  return (
+    <View style={styles.header}>
+      <Image
+        source={require('../../../../assets/images/logo.png')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
+      <View style={styles.headerRight}>
+        <Text style={styles.greeting}>Hola, {userName}!</Text>
+        <View style={styles.avatarSmall}>
+          <Ionicons name="checkmark" size={16} color={COLORS.white} />
+        </View>
+      </View>
+    </View>
+  );
+});
 
-/**
- * Calculate age from birth date string.
- */
-function calculateAge(birthDate: string): number {
-  const today = new Date();
-  const birth = new Date(birthDate);
-  let age = today.getFullYear() - birth.getFullYear();
-  const monthDiff = today.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age;
-}
+// Banner motivacional
+const MotivationalBanner = memo(function MotivationalBanner() {
+  return (
+    <View style={styles.motivationalBanner}>
+      <Ionicons name="shield-checkmark" size={24} color={COLORS.primary} />
+      <Text style={styles.motivationalText}>
+        Prevencion es salud.{'\n'}Manten a tus hijos fuertes.
+      </Text>
+    </View>
+  );
+});
 
-/**
- * Format date for display in Spanish
- */
-function _formatDate(dateString: string): string {
-  const date = new Date(dateString);
-  return date.toLocaleDateString('es-ES', {
-    day: 'numeric',
-    month: 'short',
-  });
-}
-
-/**
- * Get time ago string
- */
-function getTimeAgo(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) {
-    return 'Hoy';
-  } else if (diffDays === 1) {
-    return 'Ayer';
-  } else if (diffDays < 7) {
-    return `Hace ${diffDays} dias`;
-  } else if (diffDays < 30) {
-    const weeks = Math.floor(diffDays / 7);
-    return `Hace ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`;
-  } else {
-    const months = Math.floor(diffDays / 30);
-    return `Hace ${months} ${months === 1 ? 'mes' : 'meses'}`;
-  }
-}
-
-interface ChildWithEvaluation {
-  child: Child;
-  lastEvaluation: EvaluationResult | null;
-}
-
-interface ChildDashboardCardProps {
-  item: ChildWithEvaluation;
+// Card de accion principal
+interface ActionCardProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle?: string;
   onPress: () => void;
-  onEvaluate: () => void;
 }
 
-function ChildDashboardCard({ item, onPress, onEvaluate }: ChildDashboardCardProps) {
-  const { child, lastEvaluation } = item;
-  const age = calculateAge(child.birth_date);
-
+const ActionCard = memo(function ActionCard({ icon, title, subtitle, onPress }: ActionCardProps) {
   return (
-    <Card
-      pressable
-      elevation="small"
-      fullWidth
-      marginBottom="$3"
+    <Pressable
       onPress={onPress}
+      style={({ pressed }) => [styles.actionCard, pressed && styles.actionCardPressed]}
     >
-      <YStack gap="$3">
-        {/* Header with child info */}
-        <XStack alignItems="center" gap="$3">
-          {/* Avatar */}
-          <YStack
-            width={56}
-            height={56}
-            backgroundColor="$primary"
-            borderRadius={28}
-            alignItems="center"
-            justifyContent="center"
-          >
-            <Feather name="user" size={28} color="white" />
-          </YStack>
-
-          {/* Child info */}
-          <YStack flex={1} gap="$1">
-            <Text fontSize="$4" fontWeight="600" color="$textPrimary">
-              {child.name}
-            </Text>
-            <Text fontSize="$2" color="$textSecondary">
-              {age} {age === 1 ? 'ano' : 'anos'}
-            </Text>
-          </YStack>
-
-          {/* Quick evaluate button */}
-          {child.consent_given && (
-            <Button
-              variant="primary"
-              size="small"
-              onPress={(e) => {
-                e.stopPropagation();
-                onEvaluate();
-              }}
-            >
-              <XStack gap="$1" alignItems="center">
-                <Feather name="camera" size={14} color="white" />
-                <Text color="white" fontSize="$1" fontWeight="600">Evaluar</Text>
-              </XStack>
-            </Button>
-          )}
-        </XStack>
-
-        {/* Last evaluation section */}
-        {lastEvaluation ? (
-          <YStack
-            backgroundColor="$backgroundSecondary"
-            padding="$3"
-            borderRadius="$2"
-            gap="$2"
-          >
-            <XStack justifyContent="space-between" alignItems="center">
-              <Text fontSize="$2" color="$textSecondary">
-                Ultima evaluacion
-              </Text>
-              <Text fontSize="$2" color="$textMuted">
-                {getTimeAgo(lastEvaluation.evaluated_at)}
-              </Text>
-            </XStack>
-
-            <XStack gap="$2" alignItems="center">
-              {/* Risk level badge */}
-              <XStack
-                backgroundColor={RISK_LEVEL_CONFIG[lastEvaluation.risk_level].bgColor}
-                paddingHorizontal="$2"
-                paddingVertical="$1"
-                borderRadius="$2"
-                alignItems="center"
-                gap="$1"
-              >
-                <Feather
-                  name={lastEvaluation.risk_level === 'high' ? 'alert-triangle' : 'activity'}
-                  size={12}
-                  color={RISK_LEVEL_CONFIG[lastEvaluation.risk_level].color}
-                />
-                <Text
-                  fontSize="$1"
-                  fontWeight="600"
-                  color={RISK_LEVEL_CONFIG[lastEvaluation.risk_level].color}
-                >
-                  {RISK_LEVEL_CONFIG[lastEvaluation.risk_level].label}
-                </Text>
-              </XStack>
-
-              {/* Diagnosis badge */}
-              <XStack
-                backgroundColor={`${DIAGNOSIS_CONFIG[lastEvaluation.diagnosis].color}20`}
-                paddingHorizontal="$2"
-                paddingVertical="$1"
-                borderRadius="$2"
-                alignItems="center"
-                gap="$1"
-              >
-                <Feather
-                  name={lastEvaluation.diagnosis === 'negative' ? 'check-circle' : 'alert-circle'}
-                  size={12}
-                  color={DIAGNOSIS_CONFIG[lastEvaluation.diagnosis].color}
-                />
-                <Text
-                  fontSize="$1"
-                  fontWeight="600"
-                  color={DIAGNOSIS_CONFIG[lastEvaluation.diagnosis].color}
-                >
-                  {DIAGNOSIS_CONFIG[lastEvaluation.diagnosis].label}
-                </Text>
-              </XStack>
-
-              {/* Probability */}
-              <Text fontSize="$1" color="$textSecondary">
-                {lastEvaluation.probability.toFixed(1)}%
-              </Text>
-            </XStack>
-          </YStack>
-        ) : (
-          <YStack
-            backgroundColor="$backgroundSecondary"
-            padding="$3"
-            borderRadius="$2"
-            alignItems="center"
-          >
-            <Text fontSize="$2" color="$textMuted" textAlign="center">
-              {child.consent_given
-                ? 'Sin evaluaciones - Realiza la primera evaluacion'
-                : 'Activa el consentimiento para evaluar'}
-            </Text>
-          </YStack>
-        )}
-      </YStack>
-    </Card>
+      <View style={styles.actionIconContainer}>
+        <Ionicons name={icon} size={28} color={COLORS.white} />
+      </View>
+      <View style={styles.actionTextContainer}>
+        <Text style={styles.actionTitle}>{title}</Text>
+        {subtitle && <Text style={styles.actionSubtitle}>{subtitle}</Text>}
+      </View>
+      <Ionicons name="chevron-forward" size={24} color={COLORS.white} style={styles.actionArrow} />
+    </Pressable>
   );
-}
+});
 
-function EmptyState({ onAddChild }: { onAddChild: () => void }) {
-  return (
-    <YStack
-      flex={1}
-      justifyContent="center"
-      alignItems="center"
-      padding="$4"
-      gap="$4"
-    >
-      <YStack
-        width={80}
-        height={80}
-        backgroundColor="$primary"
-        borderRadius={40}
-        alignItems="center"
-        justifyContent="center"
-        opacity={0.2}
-      >
-        <Feather name="users" size={40} color="#4CAF50" />
-      </YStack>
-      <YStack alignItems="center" gap="$2">
-        <Text fontSize="$5" fontWeight="600" color="$textPrimary" textAlign="center">
-          Bienvenido a NutriCrece
-        </Text>
-        <Text fontSize="$3" color="$textSecondary" textAlign="center">
-          Agrega a tus hijos para comenzar a realizar evaluaciones de anemia.
-        </Text>
-      </YStack>
-      <Button
-        variant="primary"
-        size="large"
-        onPress={onAddChild}
-        marginTop="$2"
-      >
-        <XStack gap="$2" alignItems="center">
-          <Feather name="plus" size={18} color="white" />
-          <Text color="white" fontWeight="600">Agregar Nino</Text>
-        </XStack>
-      </Button>
-    </YStack>
-  );
-}
-
-interface StatCardProps {
-  icon: 'users' | 'activity' | 'check-circle' | 'alert-circle';
+// Boton circular de acceso rapido
+interface QuickAccessButtonProps {
+  icon: keyof typeof Ionicons.glyphMap;
   label: string;
-  value: string | number;
-  color: string;
+  onPress: () => void;
 }
 
-function StatCard({ icon, label, value, color }: StatCardProps) {
+const QuickAccessButton = memo(function QuickAccessButton({ icon, label, onPress }: QuickAccessButtonProps) {
   return (
-    <YStack
-      flex={1}
-      backgroundColor="$backgroundSecondary"
-      padding="$3"
-      borderRadius="$3"
-      alignItems="center"
-      gap="$2"
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.quickAccessButton, pressed && styles.quickAccessButtonPressed]}
     >
-      <YStack
-        width={40}
-        height={40}
-        backgroundColor={`${color}15`}
-        borderRadius={20}
-        alignItems="center"
-        justifyContent="center"
-      >
-        <Feather name={icon} size={20} color={color} />
-      </YStack>
-      <Text fontSize="$6" fontWeight="700" color="$textPrimary">
-        {value}
-      </Text>
-      <Text fontSize="$1" color="$textSecondary" textAlign="center">
-        {label}
-      </Text>
-    </YStack>
+      <View style={styles.quickAccessIcon}>
+        <Ionicons name={icon} size={28} color={COLORS.primary} />
+      </View>
+      <Text style={styles.quickAccessLabel}>{label}</Text>
+    </Pressable>
   );
+});
+
+// Card de acceso rapido para web
+interface WebAccessCardProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  description: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary';
 }
+
+const WebAccessCard = memo(function WebAccessCard({ icon, title, description, onPress, variant = 'primary' }: WebAccessCardProps) {
+  const isPrimary = variant === 'primary';
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.webAccessCard,
+        isPrimary ? styles.webAccessCardPrimary : styles.webAccessCardSecondary,
+        pressed && styles.webAccessCardPressed,
+      ]}
+    >
+      <View style={[styles.webAccessIconContainer, isPrimary ? styles.webAccessIconPrimary : styles.webAccessIconSecondary]}>
+        <Ionicons name={icon} size={32} color={isPrimary ? COLORS.white : COLORS.primary} />
+      </View>
+      <Text style={[styles.webAccessTitle, isPrimary && styles.webAccessTitlePrimary]}>{title}</Text>
+      <Text style={[styles.webAccessDescription, isPrimary && styles.webAccessDescriptionPrimary]}>{description}</Text>
+    </Pressable>
+  );
+});
+
+// Sidebar de navegacion web
+const WebSidebar = memo(function WebSidebar() {
+  return (
+    <View style={styles.webSidebar}>
+      <Image
+        source={require('../../../../assets/images/logo.png')}
+        style={styles.webSidebarLogo}
+        resizeMode="contain"
+      />
+      <View style={styles.webNavItems}>
+        <Pressable style={[styles.webNavItem, styles.webNavItemActive]}>
+          <Ionicons name="home" size={20} color={COLORS.primary} />
+          <Text style={[styles.webNavLabel, styles.webNavLabelActive]}>Inicio</Text>
+        </Pressable>
+        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/children')}>
+          <Ionicons name="people-outline" size={20} color={COLORS.textSecondary} />
+          <Text style={styles.webNavLabel}>Mis Ninos</Text>
+        </Pressable>
+        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/history' as Href)}>
+          <Ionicons name="document-text-outline" size={20} color={COLORS.textSecondary} />
+          <Text style={styles.webNavLabel}>Resultados</Text>
+        </Pressable>
+        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/profile/education')}>
+          <Ionicons name="book-outline" size={20} color={COLORS.textSecondary} />
+          <Text style={styles.webNavLabel}>Educacion</Text>
+        </Pressable>
+        <Pressable style={styles.webNavItem}>
+          <Ionicons name="restaurant-outline" size={20} color={COLORS.textSecondary} />
+          <Text style={styles.webNavLabel}>Recetas</Text>
+        </Pressable>
+        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/profile')}>
+          <Ionicons name="settings-outline" size={20} color={COLORS.textSecondary} />
+          <Text style={styles.webNavLabel}>Configuracion</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+});
+
+// Banner hero para web
+const WebHeroBanner = memo(function WebHeroBanner() {
+  return (
+    <View style={styles.webHeroBanner}>
+      <Image
+        source={require('../../../../assets/images/ilustracion_familia.png')}
+        style={styles.webHeroImage}
+        resizeMode="cover"
+      />
+      <View style={styles.webHeroOverlay}>
+        <Text style={styles.webHeroTitle}>NutriCrece: Tu aliado{'\n'}para un futuro saludable.</Text>
+      </View>
+    </View>
+  );
+});
 
 export default function HomeScreen() {
   const [children, setChildren] = useState<Child[]>([]);
-  const [evaluations, setEvaluations] = useState<EvaluationResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { token, user } = useAuthStore();
-
-  // Get children with their last evaluation
-  const childrenWithEvaluations: ChildWithEvaluation[] = useMemo(() => {
-    return children.map((child) => {
-      const childEvaluations = evaluations
-        .filter((e) => e.child_id === child.id)
-        .sort((a, b) => new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime());
-
-      return {
-        child,
-        lastEvaluation: childEvaluations[0] || null,
-      };
-    });
-  }, [children, evaluations]);
-
-  // Calculate stats
-  const stats = useMemo(() => {
-    const totalChildren = children.length;
-    const totalEvaluations = evaluations.length;
-    const highRiskCount = evaluations.filter((e) => e.risk_level === 'high').length;
-    const negativeCount = evaluations.filter((e) => e.diagnosis === 'negative').length;
-
-    return { totalChildren, totalEvaluations, highRiskCount, negativeCount };
-  }, [children, evaluations]);
+  const media = useMedia();
 
   const fetchData = useCallback(async (showLoading = true) => {
     if (showLoading) {
@@ -358,25 +202,16 @@ export default function HomeScreen() {
     setError(null);
 
     try {
-      const [childrenResponse, evaluationsResponse] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/v1/children`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }),
-        fetch(`${API_BASE_URL}/api/v1/evaluations?limit=100`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }),
-      ]);
+      const childrenResponse = await fetch(`${API_BASE_URL}/api/v1/children`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
 
-      if (!childrenResponse.ok || !evaluationsResponse.ok) {
-        if (childrenResponse.status === 401 || evaluationsResponse.status === 401) {
+      if (!childrenResponse.ok) {
+        if (childrenResponse.status === 401) {
           setError('Tu sesion ha expirado. Por favor, inicia sesion nuevamente.');
           return;
         }
@@ -384,10 +219,7 @@ export default function HomeScreen() {
       }
 
       const childrenData: ChildrenListResponse = await childrenResponse.json();
-      const evaluationsData: EvaluationsListResponse = await evaluationsResponse.json();
-
       setChildren(childrenData.children);
-      setEvaluations(evaluationsData.evaluations);
     } catch (_err) {
       setError('No se pudo cargar el dashboard. Por favor, intenta de nuevo.');
     } finally {
@@ -396,12 +228,10 @@ export default function HomeScreen() {
     }
   }, [token]);
 
-  // Fetch data on mount
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  // Refetch data when screen comes into focus
   useFocusEffect(
     useCallback(() => {
       fetchData(false);
@@ -417,159 +247,521 @@ export default function HomeScreen() {
     router.push('/(app)/(tabs)/children/new');
   }, []);
 
-  const handleChildPress = useCallback((childId: string) => {
-    router.push(`/(app)/(tabs)/children/${childId}`);
-  }, []);
-
-  const handleEvaluateChild = useCallback((childId: string) => {
-    router.push({
-      pathname: '/(app)/(tabs)/evaluations/capture',
-      params: { childId },
-    });
-  }, []);
-
   const handleNewEvaluation = useCallback(() => {
-    router.push('/(app)/(tabs)/evaluations/select-child');
+    if (children.length === 0) {
+      router.push('/(app)/(tabs)/children/new');
+    } else {
+      router.push('/(app)/(tabs)/evaluations/select-child');
+    }
+  }, [children.length]);
+
+  const handleHistory = useCallback(() => {
+    router.push('/(app)/(tabs)/history' as Href);
   }, []);
 
-  // Loading state
+  const handleEducation = useCallback(() => {
+    router.push('/(app)/(tabs)/profile/education');
+  }, []);
+
+  const userName = user?.first_name || 'Familia';
+
   if (isLoading) {
     return (
-      <YStack flex={1} backgroundColor="$background" justifyContent="center" alignItems="center">
-        <Spinner size="large" color="$primary" />
-        <Text marginTop="$3" color="$textSecondary">Cargando...</Text>
-      </YStack>
+      <View style={styles.loadingContainer}>
+        <Spinner size="large" color={COLORS.primary} />
+        <Text style={styles.loadingText}>Cargando...</Text>
+      </View>
     );
   }
 
-  // Error state
   if (error) {
     return (
-      <YStack
-        flex={1}
-        backgroundColor="$background"
-        justifyContent="center"
-        alignItems="center"
-        padding="$4"
-        gap="$4"
-      >
-        <Feather name="alert-circle" size={48} color="#F44336" />
-        <Text fontSize="$4" color="$danger" textAlign="center">
-          {error}
-        </Text>
-        <Button variant="outline" onPress={() => fetchData()}>
-          Reintentar
-        </Button>
-      </YStack>
+      <View style={styles.errorContainer}>
+        <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable
+          onPress={() => fetchData()}
+          style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+        >
+          <Text style={styles.retryButtonText}>Reintentar</Text>
+        </Pressable>
+      </View>
     );
   }
 
-  // Empty state (no children)
-  if (children.length === 0) {
+  // Web layout
+  if (isWeb && media.gtMd) {
     return (
-      <YStack flex={1} backgroundColor="$background">
-        <EmptyState onAddChild={handleAddChild} />
-      </YStack>
+      <View style={styles.webContainer}>
+        <WebSidebar />
+        <ScrollView
+          style={styles.webMainContent}
+          contentContainerStyle={styles.webMainContentInner}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              colors={[COLORS.primary]}
+              tintColor={COLORS.primary}
+            />
+          }
+        >
+          <View style={styles.webHeader}>
+            <Text style={styles.webWelcome}>Bienvenido a NutriCrece</Text>
+            <View style={styles.webHeaderRight}>
+              <Ionicons name="notifications-outline" size={24} color={COLORS.textSecondary} />
+              <View style={styles.webAvatar}>
+                <Ionicons name="person" size={20} color={COLORS.white} />
+              </View>
+            </View>
+          </View>
+
+          <WebHeroBanner />
+
+          <Text style={styles.webSectionTitle}>Accesos Rapidos</Text>
+          <View style={styles.webAccessGrid}>
+            <WebAccessCard
+              icon="person-add"
+              title="Registrar Nuevo Nino/a"
+              description="Anade a tus hijos para su seguimiento."
+              onPress={handleAddChild}
+              variant="secondary"
+            />
+            <WebAccessCard
+              icon="eye"
+              title="Realizar Estudio Preventivo"
+              description="Facil, rapido y sin dolor. Desde casa."
+              onPress={handleNewEvaluation}
+              variant="primary"
+            />
+            <WebAccessCard
+              icon="document-text"
+              title="Consultar Historial"
+              description="Revisa los resultados de tus hijos."
+              onPress={handleHistory}
+              variant="secondary"
+            />
+          </View>
+
+          <Text style={styles.webSectionTitle}>Rincon Educativo</Text>
+          <View style={styles.webEducationGrid}>
+            <WebAccessCard
+              icon="nutrition"
+              title="Consejos para Prevenir la Anemia"
+              description="Aprende que alimentos son clave."
+              onPress={handleEducation}
+              variant="secondary"
+            />
+            <WebAccessCard
+              icon="medical"
+              title="Guia de Sintomas Tempranos"
+              description="Identifica las senales a tiempo."
+              onPress={handleEducation}
+              variant="secondary"
+            />
+          </View>
+        </ScrollView>
+      </View>
     );
   }
 
-  const userName = user?.first_name || 'Usuario';
-
+  // Mobile layout
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#ffffff' }}
-      contentContainerStyle={{ paddingBottom: 24 }}
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
           onRefresh={handleRefresh}
-          colors={['#4CAF50']}
-          tintColor="#4CAF50"
+          colors={[COLORS.primary]}
+          tintColor={COLORS.primary}
         />
       }
     >
-      {/* Welcome header */}
-      <YStack paddingHorizontal="$4" paddingTop="$4" paddingBottom="$3">
-        <Text fontSize="$3" color="$textSecondary">
-          Hola,
-        </Text>
-        <Text fontSize="$7" fontWeight="700" color="$textPrimary">
-          {userName}
-        </Text>
-      </YStack>
+      <HomeHeader userName={userName} />
+      
+      <MotivationalBanner />
 
-      {/* Quick action button */}
-      <YStack paddingHorizontal="$4" marginBottom="$4">
-        <Button
-          variant="primary"
-          size="large"
-          fullWidth
-          onPress={handleNewEvaluation}
-        >
-          <XStack gap="$2" alignItems="center" justifyContent="center">
-            <Feather name="camera" size={20} color="white" />
-            <Text color="white" fontWeight="600" fontSize="$4">Nueva Evaluacion</Text>
-          </XStack>
-        </Button>
-      </YStack>
+      <ActionCard
+        icon="person-add"
+        title="Registrar Nino/a"
+        onPress={handleAddChild}
+      />
 
-      {/* Stats cards */}
-      <YStack paddingHorizontal="$4" marginBottom="$4">
-        <XStack gap="$3">
-          <StatCard
-            icon="users"
-            label="Ninos"
-            value={stats.totalChildren}
-            color="#4CAF50"
-          />
-          <StatCard
-            icon="activity"
-            label="Evaluaciones"
-            value={stats.totalEvaluations}
-            color="#2196F3"
-          />
-          <StatCard
-            icon="check-circle"
-            label="Negativos"
-            value={stats.negativeCount}
-            color="#22c55e"
-          />
-        </XStack>
-      </YStack>
+      <ActionCard
+        icon="eye"
+        title="Nuevo Estudio Preventivo"
+        subtitle="(Sin Pinchazo)"
+        onPress={handleNewEvaluation}
+      />
 
-      {/* Children list header */}
-      <XStack
-        paddingHorizontal="$4"
-        paddingVertical="$2"
-        justifyContent="space-between"
-        alignItems="center"
-      >
-        <Text fontSize="$4" fontWeight="600" color="$textPrimary">
-          Mis Ninos
-        </Text>
-        <Button
-          variant="outline"
-          size="small"
-          onPress={handleAddChild}
-        >
-          <XStack gap="$1" alignItems="center">
-            <Feather name="plus" size={14} color="#4CAF50" />
-            <Text color="$primary" fontSize="$2" fontWeight="500">Agregar</Text>
-          </XStack>
-        </Button>
-      </XStack>
-
-      {/* Children cards */}
-      <YStack paddingHorizontal="$4" paddingTop="$2">
-        {childrenWithEvaluations.map((item) => (
-          <ChildDashboardCard
-            key={item.child.id}
-            item={item}
-            onPress={() => handleChildPress(item.child.id)}
-            onEvaluate={() => handleEvaluateChild(item.child.id)}
-          />
-        ))}
-      </YStack>
+      <View style={styles.quickAccessRow}>
+        <QuickAccessButton
+          icon="clipboard"
+          label="Historial de Estudios"
+          onPress={handleHistory}
+        />
+        <QuickAccessButton
+          icon="book"
+          label="Consejos Educativos"
+          onPress={handleEducation}
+        />
+        <QuickAccessButton
+          icon="nutrition"
+          label="Recetas Saludables"
+          onPress={handleEducation}
+        />
+      </View>
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 60 : 24,
+    paddingBottom: 32,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  errorContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 16,
+  },
+  errorText: {
+    fontSize: 16,
+    color: COLORS.danger,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.white,
+  },
+  retryButtonPressed: {
+    backgroundColor: COLORS.background,
+  },
+  retryButtonText: {
+    color: COLORS.primary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  logo: {
+    width: 120,
+    height: 50,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  greeting: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  avatarSmall: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Motivational Banner
+  motivationalBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    gap: 12,
+  },
+  motivationalText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '500',
+    color: COLORS.textPrimary,
+    lineHeight: 22,
+  },
+
+  // Action Cards
+  actionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  actionCardPressed: {
+    backgroundColor: COLORS.primaryHover,
+  },
+  actionIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionTextContainer: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  actionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  actionSubtitle: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.8)',
+    marginTop: 2,
+  },
+  actionArrow: {
+    opacity: 0.8,
+  },
+
+  // Quick Access
+  quickAccessRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    gap: 12,
+  },
+  quickAccessButton: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  quickAccessButtonPressed: {
+    backgroundColor: COLORS.background,
+  },
+  quickAccessIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  quickAccessLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+
+  // Web Layout
+  webContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: COLORS.background,
+  },
+  webSidebar: {
+    width: 240,
+    backgroundColor: COLORS.white,
+    borderRightWidth: 1,
+    borderRightColor: COLORS.border,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+  },
+  webSidebarLogo: {
+    width: 140,
+    height: 50,
+    marginBottom: 32,
+    alignSelf: 'center',
+  },
+  webNavItems: {
+    gap: 4,
+  },
+  webNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    gap: 12,
+  },
+  webNavItemActive: {
+    backgroundColor: COLORS.background,
+  },
+  webNavLabel: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  webNavLabelActive: {
+    color: COLORS.primary,
+    fontWeight: '600',
+  },
+  webMainContent: {
+    flex: 1,
+  },
+  webMainContentInner: {
+    padding: 32,
+  },
+  webHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  webWelcome: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  webHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  webAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Web Hero Banner
+  webHeroBanner: {
+    height: 200,
+    borderRadius: 20,
+    overflow: 'hidden',
+    marginBottom: 32,
+    backgroundColor: COLORS.primary,
+  },
+  webHeroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  webHeroOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(43, 139, 123, 0.7)',
+    justifyContent: 'center',
+    paddingLeft: 32,
+  },
+  webHeroTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.white,
+    lineHeight: 36,
+  },
+
+  // Web Section
+  webSectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 16,
+  },
+  webAccessGrid: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 32,
+  },
+  webEducationGrid: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+
+  // Web Access Cards
+  webAccessCard: {
+    flex: 1,
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+  },
+  webAccessCardPrimary: {
+    backgroundColor: COLORS.primary,
+  },
+  webAccessCardSecondary: {
+    backgroundColor: COLORS.white,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  webAccessCardPressed: {
+    opacity: 0.9,
+  },
+  webAccessIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  webAccessIconPrimary: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  webAccessIconSecondary: {
+    backgroundColor: COLORS.primaryLight,
+  },
+  webAccessTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  webAccessTitlePrimary: {
+    color: COLORS.white,
+  },
+  webAccessDescription: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  webAccessDescriptionPrimary: {
+    color: 'rgba(255,255,255,0.8)',
+  },
+});
