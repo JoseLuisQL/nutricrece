@@ -35,9 +35,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-001"]
+      "dependsOn": [
+        "US-001"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-003",
@@ -53,9 +56,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-001"]
+      "dependsOn": [
+        "US-001"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-004",
@@ -70,9 +76,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-003"]
+      "dependsOn": [
+        "US-003"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-005",
@@ -87,9 +96,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-004"]
+      "dependsOn": [
+        "US-004"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-006",
@@ -104,9 +116,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-005"]
+      "dependsOn": [
+        "US-005"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-007",
@@ -121,9 +136,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-006"]
+      "dependsOn": [
+        "US-006"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-008",
@@ -139,9 +157,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-007"]
+      "dependsOn": [
+        "US-007"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-009",
@@ -156,9 +177,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-008"]
+      "dependsOn": [
+        "US-008"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-010",
@@ -173,9 +197,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 10,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-002"]
+      "dependsOn": [
+        "US-002"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-011",
@@ -190,9 +217,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 11,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-010"]
+      "dependsOn": [
+        "US-010"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-012",
@@ -208,9 +238,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 12,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-003"]
+      "dependsOn": [
+        "US-003"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-013",
@@ -226,9 +259,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 13,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-012"]
+      "dependsOn": [
+        "US-012"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-014",
@@ -244,9 +280,13 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 14,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-013", "US-006"]
+      "dependsOn": [
+        "US-013",
+        "US-006"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-015",
@@ -263,9 +303,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 15,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-014"]
+      "dependsOn": [
+        "US-014"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-016",
@@ -281,9 +324,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 16,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-015"]
+      "dependsOn": [
+        "US-015"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-017",
@@ -299,9 +345,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 17,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-011", "US-015"]
+      "dependsOn": [
+        "US-011",
+        "US-015"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-018",
@@ -317,9 +367,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 18,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-011", "US-014"]
+      "dependsOn": [
+        "US-011",
+        "US-014"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-019",
@@ -334,9 +388,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 19,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-010"]
+      "dependsOn": [
+        "US-010"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-020",
@@ -351,9 +408,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 20,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-019", "US-017"]
+      "dependsOn": [
+        "US-019",
+        "US-017"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-021",
@@ -369,9 +430,13 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 21,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-007", "US-013"]
+      "dependsOn": [
+        "US-007",
+        "US-013"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-022",
@@ -386,9 +451,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 22,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-021"]
+      "dependsOn": [
+        "US-021"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-023",
@@ -404,9 +472,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 23,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-022", "US-011"]
+      "dependsOn": [
+        "US-022",
+        "US-011"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-024",
@@ -422,9 +494,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 24,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-023"]
+      "dependsOn": [
+        "US-023"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-025",
@@ -439,9 +514,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 25,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-021"]
+      "dependsOn": [
+        "US-021"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-026",
@@ -457,9 +535,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 26,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-008"]
+      "dependsOn": [
+        "US-008"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-027",
@@ -474,9 +555,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 27,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-023"]
+      "dependsOn": [
+        "US-023"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-028",
@@ -492,9 +576,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 28,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-010"]
+      "dependsOn": [
+        "US-010"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-029",
@@ -509,9 +596,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 29,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-028"]
+      "dependsOn": [
+        "US-028"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-030",
@@ -527,9 +617,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 30,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-029", "US-027"]
+      "dependsOn": [
+        "US-029",
+        "US-027"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-031",
@@ -544,9 +638,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 31,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-003"]
+      "dependsOn": [
+        "US-003"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-032",
@@ -562,9 +659,14 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 32,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-026", "US-031", "US-025"]
+      "dependsOn": [
+        "US-026",
+        "US-031",
+        "US-025"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-033",
@@ -580,9 +682,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 33,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-032", "US-011"]
+      "dependsOn": [
+        "US-032",
+        "US-011"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-034",
@@ -598,9 +704,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 34,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-033"]
+      "dependsOn": [
+        "US-033"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-035",
@@ -615,9 +724,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 35,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-014"]
+      "dependsOn": [
+        "US-014"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-036",
@@ -633,9 +745,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 36,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-032"]
+      "dependsOn": [
+        "US-032"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-037",
@@ -651,9 +766,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 37,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-036", "US-011"]
+      "dependsOn": [
+        "US-036",
+        "US-011"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-038",
@@ -668,9 +787,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 38,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-019"]
+      "dependsOn": [
+        "US-019"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-039",
@@ -686,9 +808,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 39,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-038", "US-032"]
+      "dependsOn": [
+        "US-038",
+        "US-032"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-040",
@@ -704,9 +830,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 40,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-035"]
+      "dependsOn": [
+        "US-035"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-041",
@@ -722,9 +851,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 41,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-009"]
+      "dependsOn": [
+        "US-009"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-042",
@@ -739,9 +871,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 42,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-009"]
+      "dependsOn": [
+        "US-009"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-043",
@@ -756,9 +891,12 @@
         "cd api && pytest pasa sin errores"
       ],
       "priority": 43,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-042"]
+      "dependsOn": [
+        "US-042"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-044",
@@ -773,9 +911,12 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 44,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-011"]
+      "dependsOn": [
+        "US-011"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-045",
@@ -791,9 +932,13 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 45,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-037", "US-023"]
+      "dependsOn": [
+        "US-037",
+        "US-023"
+      ],
+      "completionNotes": "Completed by agent"
     },
     {
       "id": "US-046",
@@ -809,12 +954,16 @@
         "npm run lint pasa sin errores"
       ],
       "priority": 46,
-      "passes": false,
+      "passes": true,
       "notes": "",
-      "dependsOn": ["US-020", "US-011"]
+      "dependsOn": [
+        "US-020",
+        "US-011"
+      ],
+      "completionNotes": "Completed by agent"
     }
   ],
   "metadata": {
-    "updatedAt": "2026-01-20T09:14:36.317Z"
+    "updatedAt": "2026-01-21T00:21:30.696Z"
   }
 }
