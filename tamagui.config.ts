@@ -1,6 +1,6 @@
 import { createFont, createTamagui, createTokens, isWeb } from 'tamagui';
 import { shorthands } from '@tamagui/shorthands';
-import { createAnimations } from '@tamagui/animations-react-native';
+import { createAnimations } from '@tamagui/animations-css';
 
 // Font configuration
 const bodyFont = createFont({
@@ -287,37 +287,13 @@ export const tokens = createTokens({
   color,
 });
 
-// Animations configuration
+// Animations configuration (CSS for web compatibility)
 const animations = createAnimations({
-  fast: {
-    type: 'spring',
-    damping: 20,
-    mass: 1.2,
-    stiffness: 250,
-  },
-  medium: {
-    type: 'spring',
-    damping: 15,
-    mass: 1,
-    stiffness: 150,
-  },
-  slow: {
-    type: 'spring',
-    damping: 20,
-    mass: 1.2,
-    stiffness: 100,
-  },
-  bouncy: {
-    type: 'spring',
-    damping: 10,
-    mass: 0.9,
-    stiffness: 100,
-  },
-  lazy: {
-    type: 'spring',
-    damping: 20,
-    stiffness: 60,
-  },
+  fast: 'ease-in 150ms',
+  medium: 'ease-in 300ms',
+  slow: 'ease-in 500ms',
+  bouncy: 'cubic-bezier(0.68, -0.6, 0.32, 1.6) 400ms',
+  lazy: 'ease-out 600ms',
 });
 
 // Light theme

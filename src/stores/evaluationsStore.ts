@@ -1,7 +1,44 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Diagnosis, RiskLevel } from '@/types';
+
+// Web storage using localStorage
+const webStorage: StateStorage = {
+  getItem: (name: string): string | null => {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage.getItem(name);
+  },
+  setItem: (name: string, value: string): void => {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(name, value);
+  },
+  removeItem: (name: string): void => {
+    if (typeof window === 'undefined') return;
+    window.localStorage.removeItem(name);
+  },
+};
+
+// Native storage using AsyncStorage
+const nativeStorage: StateStorage = {
+  getItem: async (name: string): Promise<string | null> => {
+    return await AsyncStorage.getItem(name);
+  },
+  setItem: async (name: string, value: string): Promise<void> => {
+    await AsyncStorage.setItem(name, value);
+  },
+  removeItem: async (name: string): Promise<void> => {
+    await AsyncStorage.removeItem(name);
+  },
+};
+
+const getStorage = (): StateStorage => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return webStorage;
+  }
+  return nativeStorage;
+};
 
 /**
  * Local evaluation interface with synced flag for offline support.
@@ -256,7 +293,7 @@ export const useEvaluationsStore = create<EvaluationsStore>()(
     }),
     {
       name: 'evaluations-storage',
-      storage: createJSONStorage<PersistedEvaluationsState>(() => AsyncStorage),
+      storage: createJSONStorage<PersistedEvaluationsState>(() => getStorage()),
       partialize: (state): PersistedEvaluationsState => ({
         evaluations: state.evaluations,
         syncQueue: state.syncQueue,

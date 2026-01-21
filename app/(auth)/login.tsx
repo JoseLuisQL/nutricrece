@@ -361,31 +361,141 @@ export default function LoginScreen() {
   if (isWeb && media.gtMd) {
     return (
       <XStack flex={1} backgroundColor="#E8F5F0">
+        {/* Left side - Illustration */}
         <YStack
           flex={1}
           backgroundColor="#E8F5F0"
           alignItems="center"
           justifyContent="center"
-          padding="$6"
+          padding="$8"
         >
+          {/* Logo for web left side */}
+          <YStack alignItems="center" marginBottom="$6">
+            <Image
+              source={require('../../assets/images/logo-nutricrece.png')}
+              width={200}
+              height={140}
+              resizeMode="contain"
+            />
+            <Text fontSize={16} color="#6B7280" marginTop="$2">
+              Salud y prevención para tu familia.
+            </Text>
+          </YStack>
+          
           <Image
             source={require('../../assets/images/login-illustration.png')}
-            width="100%"
-            height="80%"
-            maxWidth={600}
+            width={500}
+            height={400}
             resizeMode="contain"
           />
         </YStack>
 
+        {/* Right side - Form */}
         <YStack
-          width="45%"
-          minWidth={400}
-          maxWidth={500}
+          width={420}
           backgroundColor="#D4EDE5"
           justifyContent="center"
-          paddingHorizontal="$6"
+          paddingHorizontal="$5"
+          paddingVertical="$6"
         >
-          {renderForm()}
+          <YStack gap="$3" width="100%">
+            {errors.general && (
+              <YStack
+                backgroundColor="#FEF2F2"
+                padding="$3"
+                borderRadius={12}
+                borderWidth={1}
+                borderColor="#EF4444"
+              >
+                <XStack gap="$2" alignItems="center">
+                  <Feather name="alert-circle" size={18} color="#EF4444" />
+                  <Text color="#DC2626" fontSize={14} flex={1}>
+                    {errors.general}
+                  </Text>
+                </XStack>
+              </YStack>
+            )}
+
+            <YStack gap="$3">
+              <LoginInput
+                placeholder="Correo electrónico o Teléfono"
+                iconName="user"
+                keyboardType="email-address"
+                autoComplete="email"
+                error={errors.email}
+                onChangeText={handleEmailChange}
+                editable={!isLoading}
+                onSubmitEditing={focusPassword}
+                returnKeyType="next"
+              />
+
+              <LoginInput
+                placeholder="Contraseña"
+                iconName="lock"
+                secureTextEntry
+                autoComplete="password"
+                error={errors.password}
+                onChangeText={handlePasswordChange}
+                editable={!isLoading}
+                inputRef={passwordInputRef}
+                onSubmitEditing={handleLogin}
+                returnKeyType="go"
+              />
+            </YStack>
+
+            <Pressable 
+              onPress={handleLogin} 
+              disabled={isLoading} 
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed && styles.primaryButtonPressed,
+                isLoading && styles.buttonDisabled,
+              ]}
+            >
+              {isLoading ? (
+                <XStack gap="$2" alignItems="center">
+                  <Spinner size="small" color="white" />
+                  <Text color="white" fontWeight="600" fontSize={15}>
+                    Iniciando sesión...
+                  </Text>
+                </XStack>
+              ) : (
+                <Text color="white" fontWeight="700" fontSize={16} textTransform="uppercase">
+                  Iniciar Sesión
+                </Text>
+              )}
+            </Pressable>
+
+            <Link href="/(auth)/register" asChild>
+              <Pressable>
+                {({ pressed }) => (
+                  <View style={[
+                    styles.outlineButton,
+                    pressed && styles.outlineButtonPressed,
+                  ]}>
+                    <Text style={styles.outlineButtonText}>
+                      Crear mi cuenta
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            </Link>
+
+            {/* Disclaimer for web */}
+            <YStack
+              backgroundColor="#FFFFFF"
+              padding="$3"
+              borderRadius={12}
+              marginTop="$3"
+            >
+              <XStack gap="$2" alignItems="flex-start">
+                <Feather name="info" size={16} color="#2B8B7B" style={{ marginTop: 2 }} />
+                <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+                  <Text fontWeight="600" color="#1F2937">Importante:</Text> Esta aplicación es una herramienta preventiva y educativa. NO reemplaza un diagnóstico médico profesional. Consulta siempre a tu centro de salud.
+                </Text>
+              </XStack>
+            </YStack>
+          </YStack>
         </YStack>
       </XStack>
     );

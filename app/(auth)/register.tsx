@@ -1,88 +1,305 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { useState, useCallback, useRef, memo } from 'react';
+import { 
+  KeyboardAvoidingView, 
+  Platform, 
+  ScrollView, 
+  Pressable,
+  TextInput as RNTextInput,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Link, router } from 'expo-router';
-import { YStack, Text, XStack, Spinner, Checkbox, Label } from 'tamagui';
+import { YStack, Text, XStack, Spinner, Image, isWeb, useMedia } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
-import { Input } from '@components/ui/Input';
-import { Button } from '@components/ui/Button';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-type FieldName = 'email' | 'password' | 'confirmPassword' | 'firstName' | 'lastName' | 'consent' | 'general';
+// Validation utilities
+const validators = {
+  fullName: (value: string): string | null => {
+    if (!value.trim()) {
+      return 'El nombre completo es requerido';
+    }
+    const words = value.trim().split(/\s+/);
+    if (words.length < 2) {
+      return 'Ingresa nombre y apellido';
+    }
+    return null;
+  },
+  email: (value: string): string | null => {
+    if (!value.trim()) {
+      return 'El correo electrónico es requerido';
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(value.trim())) {
+      return 'Ingresa un correo electrónico válido';
+    }
+    return null;
+  },
+  password: (value: string): string | null => {
+    if (!value) {
+      return 'La contraseña es requerida';
+    }
+    if (value.length < 8) {
+      return 'Mínimo 8 caracteres';
+    }
+    return null;
+  },
+};
 
-interface RegisterError {
-  message: string;
-  field?: FieldName;
+interface FormErrors {
+  fullName?: string;
+  email?: string;
+  password?: string;
+  terms?: string;
+  general?: string;
 }
 
+// Memoized Input Component
+interface RegisterInputProps {
+  placeholder: string;
+  iconName: 'user' | 'mail' | 'lock';
+  secureTextEntry?: boolean;
+  keyboardType?: 'default' | 'email-address';
+  autoCapitalize?: 'none' | 'words' | 'sentences';
+  autoComplete?: 'name' | 'email' | 'password' | 'new-password';
+  error?: string;
+  onChangeText: (text: string) => void;
+  defaultValue?: string;
+  editable?: boolean;
+  inputRef?: React.RefObject<RNTextInput>;
+  onSubmitEditing?: () => void;
+  returnKeyType?: 'next' | 'done' | 'go';
+}
+
+const RegisterInput = memo(function RegisterInput({
+  placeholder,
+  iconName,
+  secureTextEntry: initialSecure = false,
+  keyboardType = 'default',
+  autoCapitalize = 'none',
+  autoComplete,
+  error,
+  onChangeText,
+  defaultValue = '',
+  editable = true,
+  inputRef,
+  onSubmitEditing,
+  returnKeyType,
+}: RegisterInputProps) {
+  const [isSecure, setIsSecure] = useState(initialSecure);
+  const [isFocused, setIsFocused] = useState(false);
+
+  const toggleSecure = useCallback(() => {
+    setIsSecure(prev => !prev);
+  }, []);
+
+  const handleFocus = useCallback(() => setIsFocused(true), []);
+  const handleBlur = useCallback(() => setIsFocused(false), []);
+
+  return (
+    <View style={styles.inputWrapper}>
+      <View 
+        style={[
+          styles.inputContainer,
+          isFocused && styles.inputContainerFocused,
+          error && styles.inputContainerError,
+        ]}
+      >
+        <View style={styles.iconContainer}>
+          <Feather name={iconName} size={20} color="#9CA3AF" />
+        </View>
+        <RNTextInput
+          ref={inputRef}
+          style={styles.textInput}
+          placeholder={placeholder}
+          placeholderTextColor="#9CA3AF"
+          defaultValue={defaultValue}
+          onChangeText={onChangeText}
+          secureTextEntry={isSecure}
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          autoComplete={autoComplete}
+          autoCorrect={false}
+          editable={editable}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onSubmitEditing={onSubmitEditing}
+          returnKeyType={returnKeyType}
+          blurOnSubmit={returnKeyType === 'done' || returnKeyType === 'go'}
+        />
+        {initialSecure && (
+          <Pressable onPress={toggleSecure} style={styles.eyeButton} hitSlop={8}>
+            <Feather 
+              name={isSecure ? 'eye' : 'eye-off'} 
+              size={20} 
+              color="#9CA3AF" 
+            />
+          </Pressable>
+        )}
+      </View>
+      {error && (
+        <Text style={styles.errorText}>{error}</Text>
+      )}
+    </View>
+  );
+});
+
+// Memoized Checkbox Component
+interface TermsCheckboxProps {
+  checked: boolean;
+  onToggle: () => void;
+  error?: string;
+  disabled?: boolean;
+}
+
+const TermsCheckbox = memo(function TermsCheckbox({ 
+  checked, 
+  onToggle, 
+  error,
+  disabled 
+}: TermsCheckboxProps) {
+  return (
+    <View style={styles.checkboxWrapper}>
+      <Pressable 
+        onPress={onToggle} 
+        disabled={disabled}
+        style={styles.checkboxRow}
+      >
+        <View style={[
+          styles.checkbox,
+          checked && styles.checkboxChecked,
+          error && styles.checkboxError,
+        ]}>
+          {checked && <Feather name="check" size={14} color="white" />}
+        </View>
+        <Text style={styles.checkboxLabel}>
+          Acepto los <Text style={styles.linkText}>Términos y Condiciones</Text> y{' '}
+          <Text style={styles.linkText}>Política de Privacidad</Text>
+        </Text>
+      </Pressable>
+      {error && <Text style={styles.errorText}>{error}</Text>}
+    </View>
+  );
+});
+
+// Memoized Info Notes Component
+const InfoNotes = memo(function InfoNotes() {
+  return (
+    <YStack gap="$2" marginTop="$3">
+      <XStack gap="$2" alignItems="center">
+        <Feather name="info" size={16} color="#6B7280" />
+        <Text fontSize={12} color="#6B7280" flex={1}>
+          <Text fontWeight="600">Aviso:</Text> Esta app es una herramienta preventiva y educativa, no reemplaza un diagnóstico médico.
+        </Text>
+      </XStack>
+      <XStack gap="$2" alignItems="center">
+        <Feather name="shield" size={16} color="#6B7280" />
+        <Text fontSize={12} color="#6B7280" flex={1}>
+          <Text fontWeight="600">Tus datos están seguros.</Text> Nos tomamos muy en serio tu privacidad.
+        </Text>
+      </XStack>
+    </YStack>
+  );
+});
+
+// Memoized Logo Component
+const LogoSection = memo(function LogoSection() {
+  return (
+    <YStack alignItems="center" marginBottom="$4">
+      <Image
+        source={require('../../assets/images/logo-nutricrece.png')}
+        width={160}
+        height={100}
+        resizeMode="contain"
+      />
+      <Text fontSize={18} fontWeight="600" color="#1F2937" marginTop="$2">
+        Registro para Padres y Madres
+      </Text>
+    </YStack>
+  );
+});
+
 export default function RegisterScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [consentGiven, setConsentGiven] = useState(false);
+  const fullNameRef = useRef('');
+  const emailRef = useRef('');
+  const passwordRef = useRef('');
+  const emailInputRef = useRef<RNTextInput>(null);
+  const passwordInputRef = useRef<RNTextInput>(null);
+  
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<RegisterError | null>(null);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const media = useMedia();
 
-  const validateForm = (): boolean => {
-    if (!firstName.trim()) {
-      setError({ message: 'El nombre es requerido', field: 'firstName' });
-      return false;
+  const handleFullNameChange = useCallback((text: string) => {
+    fullNameRef.current = text;
+    if (errors.fullName) {
+      setErrors(prev => ({ ...prev, fullName: undefined }));
     }
+  }, [errors.fullName]);
 
-    if (!lastName.trim()) {
-      setError({ message: 'El apellido es requerido', field: 'lastName' });
-      return false;
+  const handleEmailChange = useCallback((text: string) => {
+    emailRef.current = text;
+    if (errors.email) {
+      setErrors(prev => ({ ...prev, email: undefined }));
     }
+  }, [errors.email]);
 
-    if (!email.trim()) {
-      setError({ message: 'El correo electrónico es requerido', field: 'email' });
-      return false;
+  const handlePasswordChange = useCallback((text: string) => {
+    passwordRef.current = text;
+    if (errors.password) {
+      setErrors(prev => ({ ...prev, password: undefined }));
     }
+  }, [errors.password]);
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setError({ message: 'Por favor ingresa un correo electrónico válido', field: 'email' });
-      return false;
+  const handleTermsToggle = useCallback(() => {
+    setTermsAccepted(prev => !prev);
+    if (errors.terms) {
+      setErrors(prev => ({ ...prev, terms: undefined }));
     }
+  }, [errors.terms]);
 
-    if (!password) {
-      setError({ message: 'La contraseña es requerida', field: 'password' });
-      return false;
-    }
+  const focusEmail = useCallback(() => {
+    emailInputRef.current?.focus();
+  }, []);
 
-    if (password.length < 8) {
-      setError({ message: 'La contraseña debe tener al menos 8 caracteres', field: 'password' });
-      return false;
-    }
+  const focusPassword = useCallback(() => {
+    passwordInputRef.current?.focus();
+  }, []);
 
-    if (!confirmPassword) {
-      setError({ message: 'Por favor confirma tu contraseña', field: 'confirmPassword' });
-      return false;
-    }
+  const validateForm = useCallback((): boolean => {
+    const fullNameError = validators.fullName(fullNameRef.current);
+    const emailError = validators.email(emailRef.current);
+    const passwordError = validators.password(passwordRef.current);
+    const termsError = !termsAccepted ? 'Debes aceptar los términos' : undefined;
 
-    if (password !== confirmPassword) {
-      setError({ message: 'Las contraseñas no coinciden', field: 'confirmPassword' });
-      return false;
-    }
-
-    if (!consentGiven) {
-      setError({ message: 'Debes aceptar los términos y condiciones para continuar', field: 'consent' });
+    if (fullNameError || emailError || passwordError || termsError) {
+      setErrors({
+        fullName: fullNameError || undefined,
+        email: emailError || undefined,
+        password: passwordError || undefined,
+        terms: termsError,
+      });
       return false;
     }
 
     return true;
-  };
+  }, [termsAccepted]);
 
-  const handleRegister = async () => {
-    setError(null);
+  const handleRegister = useCallback(async () => {
+    setErrors({});
 
     if (!validateForm()) {
       return;
     }
 
     setIsLoading(true);
+
+    // Parse full name into first and last name
+    const nameParts = fullNameRef.current.trim().split(/\s+/);
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ');
 
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
@@ -91,10 +308,10 @@ export default function RegisterScreen() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          password,
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
+          email: emailRef.current.trim().toLowerCase(),
+          password: passwordRef.current,
+          first_name: firstName,
+          last_name: lastName,
         }),
       });
 
@@ -102,261 +319,300 @@ export default function RegisterScreen() {
 
       if (!response.ok) {
         if (response.status === 409) {
-          setError({ message: 'Este correo electrónico ya está registrado', field: 'email' });
+          setErrors({ email: 'Este correo ya está registrado' });
         } else if (response.status === 422) {
-          const detail = data.detail;
-          if (Array.isArray(detail) && detail.length > 0) {
-            const firstError = detail[0];
-            const loc = firstError.loc || [];
-            let field: FieldName = 'general';
-            if (loc.includes('email')) field = 'email';
-            else if (loc.includes('password')) field = 'password';
-            else if (loc.includes('first_name')) field = 'firstName';
-            else if (loc.includes('last_name')) field = 'lastName';
-            setError({ message: 'Por favor verifica los datos ingresados', field });
-          } else {
-            setError({ message: 'Por favor verifica los datos ingresados', field: 'general' });
-          }
+          setErrors({ general: 'Verifica los datos ingresados' });
+        } else if (response.status >= 500) {
+          setErrors({ general: 'Error del servidor. Intenta más tarde.' });
         } else {
-          setError({ message: 'Error al crear la cuenta. Por favor intenta de nuevo.', field: 'general' });
+          setErrors({ general: data.detail || 'Error al crear la cuenta' });
         }
         return;
       }
 
-      // Registration successful, navigate to login
       router.replace('/(auth)/login');
     } catch (_err) {
-      setError({
-        message: 'No se pudo conectar con el servidor. Por favor verifica tu conexión.',
-        field: 'general'
+      setErrors({
+        general: 'No se pudo conectar. Verifica tu conexión a internet.',
       });
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [validateForm]);
 
-  const clearFieldError = (field: FieldName) => {
-    if (error?.field === field) {
-      setError(null);
-    }
-  };
+  const renderForm = () => (
+    <YStack gap="$3" width="100%" maxWidth={400} alignSelf="center" padding="$5">
+      <LogoSection />
 
+      {errors.general && (
+        <YStack
+          backgroundColor="#FEF2F2"
+          padding="$3"
+          borderRadius={12}
+          borderWidth={1}
+          borderColor="#EF4444"
+        >
+          <XStack gap="$2" alignItems="center">
+            <Feather name="alert-circle" size={18} color="#EF4444" />
+            <Text color="#DC2626" fontSize={14} flex={1}>
+              {errors.general}
+            </Text>
+          </XStack>
+        </YStack>
+      )}
+
+      <YStack gap="$3">
+        <RegisterInput
+          placeholder="Nombre Completo"
+          iconName="user"
+          autoCapitalize="words"
+          autoComplete="name"
+          error={errors.fullName}
+          onChangeText={handleFullNameChange}
+          editable={!isLoading}
+          onSubmitEditing={focusEmail}
+          returnKeyType="next"
+        />
+
+        <RegisterInput
+          placeholder="Correo Electrónico o Teléfono"
+          iconName="mail"
+          keyboardType="email-address"
+          autoComplete="email"
+          error={errors.email}
+          onChangeText={handleEmailChange}
+          editable={!isLoading}
+          inputRef={emailInputRef}
+          onSubmitEditing={focusPassword}
+          returnKeyType="next"
+        />
+
+        <RegisterInput
+          placeholder="Crear Contraseña"
+          iconName="lock"
+          secureTextEntry
+          autoComplete="new-password"
+          error={errors.password}
+          onChangeText={handlePasswordChange}
+          editable={!isLoading}
+          inputRef={passwordInputRef}
+          onSubmitEditing={handleRegister}
+          returnKeyType="go"
+        />
+      </YStack>
+
+      <Pressable 
+        onPress={handleRegister} 
+        disabled={isLoading} 
+        style={({ pressed }) => [
+          styles.primaryButton,
+          pressed && styles.primaryButtonPressed,
+          isLoading && styles.buttonDisabled,
+        ]}
+      >
+        {isLoading ? (
+          <XStack gap="$2" alignItems="center">
+            <Spinner size="small" color="white" />
+            <Text color="white" fontWeight="600" fontSize={15}>
+              Creando cuenta...
+            </Text>
+          </XStack>
+        ) : (
+          <Text color="white" fontWeight="700" fontSize={16} textTransform="uppercase">
+            Registrarme
+          </Text>
+        )}
+      </Pressable>
+
+      <InfoNotes />
+
+      <TermsCheckbox
+        checked={termsAccepted}
+        onToggle={handleTermsToggle}
+        error={errors.terms}
+        disabled={isLoading}
+      />
+
+      <XStack justifyContent="center" marginTop="$3" gap="$1">
+        <Text color="#6B7280" fontSize={14}>
+          ¿Ya tienes una cuenta?
+        </Text>
+        <Link href="/(auth)/login" asChild>
+          <Pressable>
+            <Text color="#2B8B7B" fontSize={14} fontWeight="600">
+              Inicia Sesión
+            </Text>
+          </Pressable>
+        </Link>
+      </XStack>
+    </YStack>
+  );
+
+  // Web layout with split view
+  if (isWeb && media.gtMd) {
+    return (
+      <XStack flex={1} backgroundColor="#E8F5F0">
+        <YStack
+          flex={1}
+          backgroundColor="#E8F5F0"
+          alignItems="center"
+          justifyContent="center"
+          padding="$6"
+        >
+          <Image
+            source={require('../../assets/images/login-illustration.png')}
+            width="100%"
+            height="80%"
+            maxWidth={600}
+            resizeMode="contain"
+          />
+        </YStack>
+
+        <YStack
+          width="45%"
+          minWidth={400}
+          maxWidth={500}
+          backgroundColor="#D4EDE5"
+          justifyContent="center"
+          paddingHorizontal="$6"
+        >
+          <ScrollView 
+            contentContainerStyle={styles.webScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {renderForm()}
+          </ScrollView>
+        </YStack>
+      </XStack>
+    );
+  }
+
+  // Mobile layout
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1 }}
+      style={styles.container}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1 }}
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
       >
         <YStack
           flex={1}
-          backgroundColor="$background"
-          padding="$4"
+          backgroundColor="#E8F5F0"
           justifyContent="center"
+          minHeight="100%"
         >
-          <YStack gap="$4" maxWidth={400} width="100%" alignSelf="center">
-            {/* Header */}
-            <YStack gap="$2" alignItems="center" marginBottom="$4">
-              <Text
-                fontSize="$8"
-                fontWeight="700"
-                color="$primary"
-                fontFamily="$heading"
-              >
-                NutriCrece
-              </Text>
-              <Text fontSize="$4" color="$textSecondary">
-                Crear Cuenta
-              </Text>
-            </YStack>
-
-            {/* General Error Message */}
-            {error?.field === 'general' && (
-              <YStack
-                backgroundColor="$dangerBackground"
-                padding="$3"
-                borderRadius="$2"
-                borderWidth={1}
-                borderColor="$danger"
-              >
-                <Text color="$danger" fontSize="$2" textAlign="center">
-                  {error.message}
-                </Text>
-              </YStack>
-            )}
-
-            {/* Form */}
-            <YStack gap="$3">
-              <XStack gap="$3">
-                <YStack flex={1}>
-                  <Input
-                    label="Nombre"
-                    placeholder="Tu nombre"
-                    value={firstName}
-                    onChangeText={(text) => {
-                      setFirstName(text);
-                      clearFieldError('firstName');
-                    }}
-                    error={error?.field === 'firstName'}
-                    errorMessage={error?.field === 'firstName' ? error.message : undefined}
-                    autoComplete="given-name"
-                    fullWidth
-                    disabled={isLoading}
-                  />
-                </YStack>
-                <YStack flex={1}>
-                  <Input
-                    label="Apellido"
-                    placeholder="Tu apellido"
-                    value={lastName}
-                    onChangeText={(text) => {
-                      setLastName(text);
-                      clearFieldError('lastName');
-                    }}
-                    error={error?.field === 'lastName'}
-                    errorMessage={error?.field === 'lastName' ? error.message : undefined}
-                    autoComplete="family-name"
-                    fullWidth
-                    disabled={isLoading}
-                  />
-                </YStack>
-              </XStack>
-
-              <Input
-                type="email"
-                label="Correo electrónico"
-                placeholder="tucorreo@ejemplo.com"
-                value={email}
-                onChangeText={(text) => {
-                  setEmail(text);
-                  clearFieldError('email');
-                }}
-                error={error?.field === 'email'}
-                errorMessage={error?.field === 'email' ? error.message : undefined}
-                autoComplete="email"
-                fullWidth
-                disabled={isLoading}
-              />
-
-              <Input
-                type="password"
-                label="Contraseña"
-                placeholder="Mínimo 8 caracteres"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  clearFieldError('password');
-                }}
-                error={error?.field === 'password'}
-                errorMessage={error?.field === 'password' ? error.message : undefined}
-                autoComplete="new-password"
-                fullWidth
-                disabled={isLoading}
-              />
-
-              <Input
-                type="password"
-                label="Confirmar contraseña"
-                placeholder="Repite tu contraseña"
-                value={confirmPassword}
-                onChangeText={(text) => {
-                  setConfirmPassword(text);
-                  clearFieldError('confirmPassword');
-                }}
-                error={error?.field === 'confirmPassword'}
-                errorMessage={error?.field === 'confirmPassword' ? error.message : undefined}
-                autoComplete="new-password"
-                fullWidth
-                disabled={isLoading}
-              />
-
-              {/* GDPR Consent Checkbox */}
-              <YStack gap="$2" marginTop="$2">
-                <XStack
-                  alignItems="flex-start"
-                  gap="$2"
-                  pressStyle={{ opacity: 0.7 }}
-                  onPress={() => {
-                    setConsentGiven(!consentGiven);
-                    clearFieldError('consent');
-                  }}
-                >
-                  <Checkbox
-                    id="consent"
-                    checked={consentGiven}
-                    onCheckedChange={(checked) => {
-                      setConsentGiven(checked === true);
-                      clearFieldError('consent');
-                    }}
-                    disabled={isLoading}
-                    borderColor={error?.field === 'consent' ? '$danger' : '$borderColor'}
-                  >
-                    <Checkbox.Indicator>
-                      <Feather name="check" size={16} color="$primary" />
-                    </Checkbox.Indicator>
-                  </Checkbox>
-                  <Label
-                    htmlFor="consent"
-                    flex={1}
-                    fontSize="$2"
-                    color="$textSecondary"
-                    pressStyle={{ opacity: 0.7 }}
-                  >
-                    Acepto los términos y condiciones y la política de privacidad.
-                    Autorizo el procesamiento de mis datos personales y los de mi
-                    hijo/a de acuerdo con el GDPR.
-                  </Label>
-                </XStack>
-                {error?.field === 'consent' && (
-                  <Text fontSize="$1" color="$danger">
-                    {error.message}
-                  </Text>
-                )}
-              </YStack>
-            </YStack>
-
-            {/* Register Button */}
-            <Button
-              variant="primary"
-              size="large"
-              fullWidth
-              onPress={handleRegister}
-              disabled={isLoading}
-              marginTop="$2"
-            >
-              {isLoading ? (
-                <XStack gap="$2" alignItems="center">
-                  <Spinner size="small" color="$white" />
-                  <Text color="$white" fontWeight="600">
-                    Creando cuenta...
-                  </Text>
-                </XStack>
-              ) : (
-                'Crear Cuenta'
-              )}
-            </Button>
-
-            {/* Login Link */}
-            <XStack justifyContent="center" marginTop="$4" gap="$1">
-              <Text color="$textSecondary" fontSize="$3">
-                ¿Ya tienes una cuenta?
-              </Text>
-              <Link href="/(auth)/login" asChild>
-                <Text
-                  color="$primary"
-                  fontSize="$3"
-                  fontWeight="600"
-                  pressStyle={{ opacity: 0.7 }}
-                >
-                  Inicia Sesión
-                </Text>
-              </Link>
-            </XStack>
-          </YStack>
+          {renderForm()}
         </YStack>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#E8F5F0',
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  webScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  inputWrapper: {
+    width: '100%',
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    height: 52,
+    paddingHorizontal: 12,
+  },
+  inputContainerFocused: {
+    borderColor: '#2B8B7B',
+    borderWidth: 2,
+  },
+  inputContainerError: {
+    borderColor: '#EF4444',
+    borderWidth: 1,
+  },
+  iconContainer: {
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#1F2937',
+    paddingVertical: 12,
+  },
+  eyeButton: {
+    padding: 8,
+  },
+  errorText: {
+    color: '#EF4444',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
+  },
+  primaryButton: {
+    backgroundColor: '#2B8B7B',
+    borderRadius: 25,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  primaryButtonPressed: {
+    backgroundColor: '#247A6B',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  checkboxWrapper: {
+    marginTop: 8,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  checkboxChecked: {
+    backgroundColor: '#2B8B7B',
+    borderColor: '#2B8B7B',
+  },
+  checkboxError: {
+    borderColor: '#EF4444',
+  },
+  checkboxLabel: {
+    flex: 1,
+    fontSize: 13,
+    color: '#6B7280',
+    lineHeight: 20,
+  },
+  linkText: {
+    color: '#2B8B7B',
+    fontWeight: '600',
+  },
+});

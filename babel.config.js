@@ -8,11 +8,8 @@ module.exports = function (api) {
         {
           components: ['tamagui'],
           config: './tamagui.config.ts',
-          logTimings: true,
-          disableExtraction: process.env.NODE_ENV === 'development',
         },
       ],
-      // Note: react-native-reanimated/plugin must be listed last
       'react-native-reanimated/plugin',
     ],
   };

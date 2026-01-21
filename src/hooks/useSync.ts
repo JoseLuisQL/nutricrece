@@ -28,14 +28,15 @@ export interface SyncState {
 export function useSync(): SyncState {
   const networkState = useNetworkState();
   const { isSyncing, lastSyncAt, syncQueue } = useEvaluationsStore();
-  const [pendingCount, setPendingCount] = useState(syncQueue.length);
+  const safeQueue = syncQueue ?? [];
+  const [pendingCount, setPendingCount] = useState(safeQueue.length);
   const wasOfflineRef = useRef(false);
   const syncInProgressRef = useRef(false);
 
   // Update pending count when sync queue changes
   useEffect(() => {
-    setPendingCount(syncQueue.length);
-  }, [syncQueue.length]);
+    setPendingCount(safeQueue.length);
+  }, [safeQueue.length]);
 
   /**
    * Trigger synchronization.
@@ -93,7 +94,7 @@ export function useSync(): SyncState {
     if (
       networkState.isConnected &&
       !networkState.isLoading &&
-      syncQueue.length > 0
+      safeQueue.length > 0
     ) {
       triggerSync();
     }
