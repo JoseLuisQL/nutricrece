@@ -205,10 +205,10 @@ export default function CaptureScreen() {
   }, []);
 
   const handleConfirm = useCallback(() => {
-    // Navigate to the next step (processing/results)
-    // For now, navigate back to evaluations with the captured image info
-    router.push({
-      pathname: '/(app)/(tabs)/evaluations',
+    // Navigate to processing screen with image
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (router.push as any)({
+      pathname: '/(app)/(tabs)/evaluations/processing',
       params: {
         childId,
         imageUri: capturedImageUri,

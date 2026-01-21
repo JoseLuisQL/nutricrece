@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
-import { router } from 'expo-router';
+import { router, Href } from 'expo-router';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
 import { Card } from '@components/ui/Card';
@@ -187,7 +187,7 @@ export default function ChildrenScreen() {
   }, []);
 
   const handleChildPress = useCallback((childId: string) => {
-    router.push(`/(app)/(tabs)/children/${childId}`);
+    router.push(`/(app)/(tabs)/children/${childId}` as Href);
   }, []);
 
   // Loading state

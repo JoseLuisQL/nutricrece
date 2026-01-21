@@ -67,7 +67,7 @@ interface RegisterInputProps {
   onChangeText: (text: string) => void;
   defaultValue?: string;
   editable?: boolean;
-  inputRef?: React.RefObject<RNTextInput>;
+  inputRef?: React.RefObject<RNTextInput | null>;
   onSubmitEditing?: () => void;
   returnKeyType?: 'next' | 'done' | 'go';
 }

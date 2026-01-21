@@ -8,7 +8,7 @@ export default function EvaluationsLayout() {
         headerStyle: {
           backgroundColor: '#FFFFFF',
         },
-        headerTintColor: '#2196F3',
+        headerTintColor: '#2B8B7B',
         headerTitleStyle: {
           fontWeight: '600',
         },
@@ -34,6 +34,15 @@ export default function EvaluationsLayout() {
           title: 'Captura de Imagen',
           headerShown: false,
           presentation: 'fullScreenModal',
+        }}
+      />
+      <Stack.Screen
+        name="processing"
+        options={{
+          title: 'Procesando',
+          headerShown: false,
+          presentation: 'fullScreenModal',
+          gestureEnabled: false,
         }}
       />
       <Stack.Screen
