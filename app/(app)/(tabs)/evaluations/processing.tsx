@@ -4,28 +4,44 @@ import {
   View, 
   Text, 
   Pressable,
+  Platform,
+  Image,
+  ScrollView,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Spinner } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import { CaptureHeader } from '@components/camera';
+import { isWeb, useMedia } from 'tamagui';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withRepeat,
+  withSequence,
+  Easing,
+} from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 import type { RiskLevel, Diagnosis } from '@/types';
 
 const COLORS = {
-  primary: '#0D9488',
-  primaryLight: '#14B8A6',
-  background: '#E8F5F3',
+  primary: '#2B8B7B',
+  primaryDark: '#1E6B5E',
+  primaryLight: '#E8F5F0',
   white: '#FFFFFF',
   black: '#1A1A1A',
   gray: '#6B7280',
   grayLight: '#E2E8F0',
-  textPrimary: '#1E293B',
+  textPrimary: '#1F2937',
   textSecondary: '#64748B',
   success: '#10B981',
   warning: '#F59E0B',
   info: '#0EA5E9',
   danger: '#EF4444',
 };
+
+const CIRCLE_SIZE = 160;
+const STROKE_WIDTH = 8;
+const RADIUS = (CIRCLE_SIZE - STROKE_WIDTH) / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 interface ProcessingStage {
   title: string;
@@ -35,22 +51,22 @@ interface ProcessingStage {
 
 const stages: ProcessingStage[] = [
   {
-    title: 'Preparando imagen\npara el estudio\npreventivo',
+    title: 'Preparando imagen para el estudio preventivo',
     steps: [
       { text: 'Verificando calidad de la imagen' },
       { text: 'Procesando datos de color' },
       { text: 'Comparando con patrones saludables' },
     ],
-    disclaimer: 'Este estudio es preventivo y educativo, no reemplaza un diagnostico medico. Gracias por cuidar tu salud!',
+    disclaimer: 'Este estudio es preventivo y educativo, no reemplaza un diagnostico medico.',
   },
   {
-    title: 'Evaluando\nestudio\npreventivo',
+    title: 'Evaluando estudio preventivo',
     steps: [
       { text: 'Analisis de imagen completado' },
       { text: 'Comparacion con modelos de salud' },
       { text: 'Generando resultados personalizados' },
     ],
-    disclaimer: 'Recuerda: Este analisis es una herramienta preventiva y educativa, no un diagnostico medico profesional. Gracias por confiar en NutriCrece!',
+    disclaimer: 'Recuerda: Este analisis es una herramienta preventiva, no un diagnostico medico.',
   },
 ];
 
@@ -60,6 +76,36 @@ export default function ProcessingScreen() {
   const [error, setError] = useState<string | null>(null);
   const hasStartedRef = useRef(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const media = useMedia();
+
+  // Animations
+  const pulseScale = useSharedValue(1);
+  const fadeIn = useSharedValue(0);
+
+  // Calculate stroke dashoffset based on progress
+  const strokeDashoffset = CIRCUMFERENCE - (progress / 100) * CIRCUMFERENCE;
+
+  // Start animations
+  useEffect(() => {
+    pulseScale.value = withRepeat(
+      withSequence(
+        withTiming(1.08, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      true
+    );
+
+    fadeIn.value = withTiming(1, { duration: 500 });
+  }, []);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+  }));
+
+  const fadeStyle = useAnimatedStyle(() => ({
+    opacity: fadeIn.value,
+  }));
 
   // Derive stage and completed steps from progress
   const currentStage = useMemo(() => (progress >= 60 ? 1 : 0), [progress]);
@@ -139,93 +185,166 @@ export default function ProcessingScreen() {
     router.back();
   }, []);
 
+  // Shared content component
+  const renderContent = () => (
+    <>
+      {/* Progress Circle */}
+      <View style={styles.progressContainer}>
+        <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.progressSvg}>
+          {/* Background circle */}
+          <Circle
+            cx={CIRCLE_SIZE / 2}
+            cy={CIRCLE_SIZE / 2}
+            r={RADIUS}
+            stroke={COLORS.grayLight}
+            strokeWidth={STROKE_WIDTH}
+            fill="transparent"
+          />
+          {/* Progress circle */}
+          <Circle
+            cx={CIRCLE_SIZE / 2}
+            cy={CIRCLE_SIZE / 2}
+            r={RADIUS}
+            stroke={COLORS.primary}
+            strokeWidth={STROKE_WIDTH}
+            fill="transparent"
+            strokeLinecap="round"
+            strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+            strokeDashoffset={strokeDashoffset}
+            transform={`rotate(-90 ${CIRCLE_SIZE / 2} ${CIRCLE_SIZE / 2})`}
+          />
+        </Svg>
+        
+        {/* Center content */}
+        <View style={styles.progressCenter}>
+          <Animated.View style={[styles.iconWrapper, pulseStyle]}>
+            {currentStage === 0 ? (
+              <View style={styles.iconContainer}>
+                <Ionicons name="search" size={32} color={COLORS.primary} />
+                <View style={styles.eyeIconSmall}>
+                  <Ionicons name="eye" size={16} color={COLORS.primary} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.iconContainer}>
+                <Ionicons name="analytics" size={32} color={COLORS.primary} />
+              </View>
+            )}
+          </Animated.View>
+          <Text style={styles.percentageText}>{progress}%</Text>
+        </View>
+      </View>
+
+      {/* Title */}
+      <Text style={styles.title}>{stage.title}</Text>
+
+      {/* Steps */}
+      <View style={styles.stepsContainer}>
+        {stage.steps.map((step, index) => (
+          <View key={index} style={styles.stepRow}>
+            <View style={[
+              styles.stepIconContainer,
+              displaySteps[index] && styles.stepIconContainerCompleted
+            ]}>
+              {displaySteps[index] ? (
+                <Ionicons name="checkmark" size={14} color={COLORS.white} />
+              ) : (
+                <Ionicons name="time-outline" size={14} color={COLORS.warning} />
+              )}
+            </View>
+            <Text
+              style={[
+                styles.stepText,
+                displaySteps[index] && styles.stepTextCompleted,
+              ]}
+            >
+              {step.text}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Disclaimer */}
+      <View style={styles.disclaimerContainer}>
+        <Ionicons name="information-circle" size={20} color={COLORS.primary} />
+        <Text style={styles.disclaimerText}>{stage.disclaimer}</Text>
+      </View>
+    </>
+  );
+
+  // Error state
   if (error) {
     return (
       <View style={styles.container}>
-        <CaptureHeader showCameraButton={false} />
-        <View style={styles.errorContent}>
-          <View style={styles.errorIconContainer}>
-            <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
-          </View>
-          <Text style={styles.errorTitle}>Error de procesamiento</Text>
-          <Text style={styles.errorText}>{error}</Text>
-          <View style={styles.errorButtons}>
-            <Pressable style={styles.errorButtonOutline} onPress={handleCancel}>
-              <Text style={styles.errorButtonOutlineText}>Cancelar</Text>
-            </Pressable>
-            <Pressable style={styles.errorButtonPrimary} onPress={handleRetry}>
-              <Text style={styles.errorButtonPrimaryText}>Reintentar</Text>
-            </Pressable>
+        <View style={styles.header}>
+          <Image
+            source={require('../../../../assets/images/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </View>
+        <View style={styles.card}>
+          <View style={styles.errorContent}>
+            <View style={styles.errorIconContainer}>
+              <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
+            </View>
+            <Text style={styles.errorTitle}>Error de procesamiento</Text>
+            <Text style={styles.errorText}>{error}</Text>
+            <View style={styles.errorButtons}>
+              <Pressable style={styles.errorButtonOutline} onPress={handleCancel}>
+                <Text style={styles.errorButtonOutlineText}>Cancelar</Text>
+              </Pressable>
+              <Pressable style={styles.errorButtonPrimary} onPress={handleRetry}>
+                <Text style={styles.errorButtonPrimaryText}>Reintentar</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </View>
     );
   }
 
+  // Web Layout - Centered card without curved header
+  if (isWeb && media.gtMd) {
+    return (
+      <View style={styles.webContainer}>
+        <ScrollView 
+          contentContainerStyle={styles.webScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View style={[styles.webCard, fadeStyle]}>
+            {/* Cancel button */}
+            <Pressable style={styles.webCancelButton} onPress={handleCancel}>
+              <Ionicons name="close" size={20} color={COLORS.gray} />
+              <Text style={styles.webCancelText}>Cancelar</Text>
+            </Pressable>
+
+            {renderContent()}
+          </Animated.View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Mobile Layout - Curved header with floating card
   return (
     <View style={styles.container}>
-      <CaptureHeader showCameraButton={false} />
-
-      <View style={styles.content}>
-        {/* Progress circle */}
-        <View style={styles.progressContainer}>
-          <View style={styles.progressCircle}>
-            <View style={styles.progressInner}>
-              {currentStage === 0 ? (
-                <View style={styles.iconWrapper}>
-                  <Ionicons name="search" size={48} color={COLORS.primaryLight} />
-                  <View style={styles.eyeIcon}>
-                    <Ionicons name="eye" size={24} color={COLORS.primaryLight} />
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.iconWrapper}>
-                  <Ionicons name="analytics" size={48} color={COLORS.primaryLight} />
-                  <View style={styles.settingsIcon}>
-                    <Ionicons name="settings" size={20} color={COLORS.primaryLight} />
-                  </View>
-                </View>
-              )}
-              <Text style={styles.percentageText}>{progress}%</Text>
-            </View>
-          </View>
-          <Spinner size="large" color={COLORS.primaryLight} style={styles.spinner} />
-        </View>
-
-        {/* Title */}
-        <Text style={styles.title}>{stage.title}</Text>
-
-        {/* Steps */}
-        <View style={styles.stepsContainer}>
-          {stage.steps.map((step, index) => (
-            <View key={index} style={styles.stepRow}>
-              <View style={styles.stepIcon}>
-                {displaySteps[index] ? (
-                  <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
-                ) : (
-                  <Ionicons name="hourglass" size={20} color={COLORS.warning} />
-                )}
-              </View>
-              <Text
-                style={[
-                  styles.stepText,
-                  displaySteps[index] && styles.stepTextCompleted,
-                ]}
-              >
-                {step.text}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Disclaimer */}
-        <View style={styles.disclaimerContainer}>
-          <View style={styles.disclaimerIcon}>
-            <Ionicons name="bulb" size={20} color={COLORS.info} />
-          </View>
-          <Text style={styles.disclaimerText}>{stage.disclaimer}</Text>
-        </View>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable style={styles.backButtonHeader} onPress={handleCancel}>
+          <Ionicons name="close" size={24} color={COLORS.white} />
+        </Pressable>
+        <Image
+          source={require('../../../../assets/images/logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
       </View>
+
+      {/* Card */}
+      <Animated.View style={[styles.card, fadeStyle]}>
+        {renderContent()}
+      </Animated.View>
     </View>
   );
 }
@@ -233,87 +352,115 @@ export default function ProcessingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.primaryLight,
   },
-  content: {
-    flex: 1,
+  header: {
+    backgroundColor: COLORS.primary,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 50,
+    paddingHorizontal: 20,
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 32,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  backButtonHeader: {
+    position: 'absolute',
+    left: 20,
+    top: Platform.OS === 'ios' ? 60 : 40,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: {
+    width: 180,
+    height: 70,
+  },
+  card: {
+    backgroundColor: COLORS.white,
+    marginHorizontal: 16,
+    marginTop: -24,
+    borderRadius: 24,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    flex: 1,
+    marginBottom: 32,
   },
   progressContainer: {
-    width: 200,
-    height: 200,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 32,
+    width: CIRCLE_SIZE,
+    height: CIRCLE_SIZE,
+    alignSelf: 'center',
+    marginBottom: 24,
     position: 'relative',
   },
-  progressCircle: {
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 12,
-    borderColor: COLORS.grayLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  progressInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  spinner: {
+  progressSvg: {
     position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  progressCenter: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconWrapper: {
+    marginBottom: 4,
+  },
+  iconContainer: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
   },
-  eyeIcon: {
+  eyeIconSmall: {
     position: 'absolute',
-    bottom: -8,
-    right: -8,
-  },
-  settingsIcon: {
-    position: 'absolute',
-    top: -4,
+    bottom: -4,
     right: -8,
   },
   percentageText: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-    marginTop: 4,
+    color: COLORS.textPrimary,
   },
   title: {
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
     textAlign: 'center',
-    lineHeight: 36,
-    marginBottom: 32,
+    lineHeight: 30,
+    marginBottom: 24,
   },
   stepsContainer: {
-    width: '100%',
-    gap: 16,
-    marginBottom: 32,
+    gap: 12,
+    marginBottom: 24,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
   },
-  stepIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  stepIconContainer: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.grayLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  stepIconContainerCompleted: {
+    backgroundColor: COLORS.success,
+  },
   stepText: {
-    fontSize: 16,
+    fontSize: 14,
     color: COLORS.textSecondary,
     flex: 1,
   },
@@ -323,27 +470,22 @@ const styles = StyleSheet.create({
   },
   disclaimerContainer: {
     flexDirection: 'row',
-    backgroundColor: '#E0F2FE',
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
     marginTop: 'auto',
-    marginBottom: 32,
-  },
-  disclaimerIcon: {
-    marginTop: 2,
   },
   disclaimerText: {
     flex: 1,
-    fontSize: 14,
-    color: '#0369A1',
-    lineHeight: 20,
+    fontSize: 13,
+    color: COLORS.primaryDark,
+    lineHeight: 18,
   },
   errorContent: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
     gap: 16,
   },
   errorIconContainer: {
@@ -392,5 +534,42 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 15,
     fontWeight: '600',
+  },
+
+  // Web styles
+  webContainer: {
+    flex: 1,
+    backgroundColor: COLORS.primaryLight,
+  },
+  webScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  webCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 24,
+    padding: 32,
+    width: '100%',
+    maxWidth: 480,
+    minHeight: 500,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  webCancelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginBottom: 24,
+  },
+  webCancelText: {
+    fontSize: 14,
+    color: COLORS.gray,
+    fontWeight: '500',
   },
 });
