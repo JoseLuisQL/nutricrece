@@ -1,16 +1,16 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  FlatList, 
-  RefreshControl, 
+import {
+  StyleSheet,
+  View,
+  Text,
+  FlatList,
+  RefreshControl,
   Pressable,
   Platform,
   Image,
   ScrollView,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@stores/authStore';
@@ -156,14 +156,22 @@ function EmptyState({ hasFilter, onNewEvaluation }: { hasFilter: boolean; onNewE
 }
 
 export default function HistoryScreen() {
+  const { childId } = useLocalSearchParams<{ childId?: string }>();
   const [evaluations, setEvaluations] = useState<EvaluationResult[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
-  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
+  const [selectedChildId, setSelectedChildId] = useState<string | null>(childId || null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { token } = useAuthStore();
   const media = useMedia();
+
+  // Update selected child when childId param changes
+  useEffect(() => {
+    if (childId) {
+      setSelectedChildId(childId);
+    }
+  }, [childId]);
 
   const childMap = useMemo(() => {
     const map: Record<string, Child> = {};
