@@ -64,3 +64,27 @@ class ChildrenListResponse(BaseModel):
     total: int
     skip: int
     limit: int
+
+
+class UpdateChildRequest(BaseModel):
+    """Request schema for updating a child."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    birth_date: date | None = None
+    gender: Gender | None = None
+
+    @field_validator("birth_date")
+    @classmethod
+    def validate_age(cls, v: date | None) -> date | None:
+        """Validate that the child's age is between 2 and 18 years."""
+        if v is None:
+            return v
+        today = date.today()
+        age = today.year - v.year - ((today.month, today.day) < (v.month, v.day))
+
+        if age < 2:
+            raise ValueError("Child must be at least 2 years old")
+        if age > 18:
+            raise ValueError("Child must be at most 18 years old")
+
+        return v

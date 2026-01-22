@@ -1,15 +1,26 @@
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Platform, View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { WebSidebar } from '@components/navigation/WebSidebar';
+
+const BREAKPOINTS = {
+  mobile: 768,
+  tablet: 1024,
+};
 
 export default function TabsLayout() {
   const isWeb = Platform.OS === 'web';
+  const { width } = useWindowDimensions();
+  
+  const isSmallScreen = width < BREAKPOINTS.mobile;
+  const isMediumScreen = width >= BREAKPOINTS.mobile && width < BREAKPOINTS.tablet;
+  const isLargeScreen = width >= BREAKPOINTS.tablet;
 
-  if (isWeb) {
+  // Web: pantallas pequeñas muestran tab bar, medianas/grandes muestran sidebar
+  if (isWeb && !isSmallScreen) {
     return (
       <View style={styles.webContainer}>
-        <WebSidebar />
+        <WebSidebar collapsed={isMediumScreen} />
         <View style={styles.webContent}>
           <Tabs
             screenOptions={{
@@ -28,6 +39,7 @@ export default function TabsLayout() {
     );
   }
 
+  // Móvil nativo o web en pantalla pequeña: mostrar tab bar
   return (
     <Tabs
       screenOptions={{
@@ -79,9 +91,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="evaluations"
         options={{
-          title: 'Educación',
+          title: 'Evaluaciones',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="book-open-variant" size={size} color={color} />
+            <MaterialCommunityIcons name="eye-check" size={size} color={color} />
           ),
         }}
       />

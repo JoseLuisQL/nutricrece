@@ -23,13 +23,16 @@ interface NavItem {
 const navItems: NavItem[] = [
   { name: 'home', title: 'Inicio', icon: 'home-outline', iconActive: 'home', href: '/(app)/(tabs)/home' },
   { name: 'children', title: 'Mis Niños', icon: 'people-outline', iconActive: 'people', href: '/(app)/(tabs)/children' },
+  { name: 'evaluations', title: 'Evaluaciones', icon: 'eye-outline', iconActive: 'eye', href: '/(app)/(tabs)/evaluations' },
   { name: 'history', title: 'Resultados', icon: 'document-text-outline', iconActive: 'document-text', href: '/(app)/(tabs)/history' },
-  { name: 'evaluations', title: 'Educación', icon: 'book-outline', iconActive: 'book', href: '/(app)/(tabs)/evaluations' },
-  { name: 'recipes', title: 'Recetas', icon: 'restaurant-outline', iconActive: 'restaurant', href: '/(app)/(tabs)/profile/education' },
   { name: 'profile', title: 'Configuración', icon: 'settings-outline', iconActive: 'settings', href: '/(app)/(tabs)/profile' },
 ];
 
-export const WebSidebar = memo(function WebSidebar() {
+interface WebSidebarProps {
+  collapsed?: boolean;
+}
+
+export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSidebarProps) {
   const pathname = usePathname();
 
   const isActive = (item: NavItem) => {
@@ -40,29 +43,41 @@ export const WebSidebar = memo(function WebSidebar() {
   };
 
   return (
-    <View style={styles.sidebar}>
-      <Image
-        source={require('../../../assets/images/logo.png')}
-        style={styles.logo}
-        resizeMode="contain"
-      />
+    <View style={[styles.sidebar, collapsed && styles.sidebarCollapsed]}>
+      {collapsed ? (
+        <View style={styles.logoCollapsed}>
+          <Ionicons name="leaf" size={28} color={COLORS.primary} />
+        </View>
+      ) : (
+        <Image
+          source={require('../../../assets/images/logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+      )}
       <View style={styles.navItems}>
         {navItems.map((item) => {
           const active = isActive(item);
           return (
             <Pressable
               key={item.name}
-              style={[styles.navItem, active && styles.navItemActive]}
+              style={[
+                styles.navItem, 
+                collapsed && styles.navItemCollapsed,
+                active && styles.navItemActive
+              ]}
               onPress={() => router.push(item.href as any)}
             >
               <Ionicons
                 name={active ? item.iconActive : item.icon}
-                size={20}
+                size={collapsed ? 22 : 20}
                 color={active ? COLORS.primary : COLORS.textSecondary}
               />
-              <Text style={[styles.navLabel, active && styles.navLabelActive]}>
-                {item.title}
-              </Text>
+              {!collapsed && (
+                <Text style={[styles.navLabel, active && styles.navLabelActive]}>
+                  {item.title}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -80,11 +95,25 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     paddingHorizontal: 16,
   },
+  sidebarCollapsed: {
+    width: 72,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
   logo: {
     width: 140,
     height: 50,
     marginBottom: 32,
     alignSelf: 'center',
+  },
+  logoCollapsed: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
   },
   navItems: {
     gap: 4,
@@ -96,6 +125,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     gap: 12,
+  },
+  navItemCollapsed: {
+    paddingHorizontal: 0,
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
   },
   navItemActive: {
     backgroundColor: COLORS.background,

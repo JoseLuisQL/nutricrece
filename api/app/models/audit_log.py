@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, Uuid, func
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -48,7 +49,7 @@ class AuditLog(Base):
         nullable=True,
     )
     ip_address: Mapped[str | None] = mapped_column(
-        String(45),  # Max length for IPv6
+        INET,
         nullable=True,
     )
     user_agent: Mapped[str | None] = mapped_column(

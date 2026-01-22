@@ -4,30 +4,12 @@ export default function ChildrenLayout() {
   return (
     <Stack
       screenOptions={{
-        headerShown: true,
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
-        },
-        headerTintColor: '#2196F3',
-        headerTitleStyle: {
-          fontWeight: '600',
-        },
+        headerShown: false,
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{
-          title: 'Mis Niños',
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="new"
-        options={{
-          title: 'Registrar Niño',
-          presentation: 'card',
-        }}
-      />
+      <Stack.Screen name="index" />
+      <Stack.Screen name="new" />
+      <Stack.Screen name="[id]" />
     </Stack>
   );
 }

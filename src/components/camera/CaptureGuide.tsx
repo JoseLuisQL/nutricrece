@@ -1,154 +1,125 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { YStack, XStack, Text } from 'tamagui';
-import { Feather } from '@expo/vector-icons';
+import React, { memo } from 'react';
+import { StyleSheet, View, Text, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+const COLORS = {
+  primary: '#2B8B7B',
+  captureFrame: '#4FD1C5',
+  white: '#FFFFFF',
+  textPrimary: '#1F2937',
+  textSecondary: '#6B7280',
+};
 
 export interface CaptureGuideProps {
-  /** Whether lighting conditions are adequate (optional indicator) */
   isLightingAdequate?: boolean;
-  /** Whether to show the lighting indicator */
   showLightingIndicator?: boolean;
-  /** Custom instruction text */
-  instructionText?: string;
 }
 
-/**
- * Overlay guide component for camera capture.
- * Shows visual guides for capturing the conjunctiva (eye) image correctly.
- */
+interface StepCardProps {
+  number: number;
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle: string;
+  isActive?: boolean;
+}
+
+const StepCard = memo(function StepCard({ number, icon, title, subtitle, isActive }: StepCardProps) {
+  return (
+    <View style={[styles.stepCard, isActive && styles.stepCardActive]}>
+      <View style={styles.stepIconContainer}>
+        <Ionicons name={icon} size={18} color={COLORS.primary} />
+      </View>
+      <Text style={styles.stepNumber}>{number}. {title}</Text>
+      <Text style={styles.stepSubtitle}>{subtitle}</Text>
+    </View>
+  );
+});
+
 export function CaptureGuide({
   isLightingAdequate = true,
   showLightingIndicator = true,
-  instructionText = 'Posiciona el ojo dentro del marco',
 }: CaptureGuideProps) {
+  const headerHeight = Platform.OS === 'ios' ? 140 : 120;
+  
   return (
-    <View style={styles.container} pointerEvents="none">
-      {/* Top instruction area */}
-      <YStack
-        position="absolute"
-        top={80}
-        left={0}
-        right={0}
-        alignItems="center"
-        gap="$2"
-        paddingHorizontal="$4"
-      >
-        <XStack
-          backgroundColor="rgba(0,0,0,0.6)"
-          paddingHorizontal="$4"
-          paddingVertical="$2"
-          borderRadius="$4"
-          alignItems="center"
-          gap="$2"
-        >
-          <Feather name="eye" size={20} color="#fff" />
-          <Text color="#fff" fontSize="$4" fontWeight="500">
-            Captura de Conjuntiva Ocular
-          </Text>
-        </XStack>
-      </YStack>
-
-      {/* Center capture frame - oval shape for eye */}
-      <View style={styles.frameContainer}>
+    <View style={styles.container} pointerEvents="box-none">
+      {/* Oval frame in center */}
+      <View style={[styles.frameArea, { marginTop: headerHeight }]} pointerEvents="none">
         <View style={styles.captureFrame}>
-          {/* Corner markers for visual guidance */}
+          {/* Corner markers */}
           <View style={[styles.corner, styles.cornerTopLeft]} />
           <View style={[styles.corner, styles.cornerTopRight]} />
           <View style={[styles.corner, styles.cornerBottomLeft]} />
           <View style={[styles.corner, styles.cornerBottomRight]} />
         </View>
-
-        {/* Instruction text below frame */}
-        <YStack marginTop="$4" alignItems="center" paddingHorizontal="$4">
-          <XStack
-            backgroundColor="rgba(0,0,0,0.6)"
-            paddingHorizontal="$3"
-            paddingVertical="$2"
-            borderRadius="$3"
-            alignItems="center"
-            gap="$2"
-          >
-            <Feather name="crosshair" size={16} color="#fff" />
-            <Text color="#fff" fontSize="$3" textAlign="center">
-              {instructionText}
-            </Text>
-          </XStack>
-
-          {/* Additional tips */}
-          <YStack marginTop="$3" gap="$1" alignItems="center">
-            <XStack
-              backgroundColor="rgba(0,0,0,0.5)"
-              paddingHorizontal="$2"
-              paddingVertical="$1"
-              borderRadius="$2"
-              alignItems="center"
-              gap="$1"
-            >
-              <Feather name="info" size={12} color="#ccc" />
-              <Text color="#ccc" fontSize="$2">
-                Mira hacia arriba para exponer la conjuntiva
-              </Text>
-            </XStack>
-          </YStack>
-        </YStack>
       </View>
 
-      {/* Lighting indicator (optional) */}
+      {/* 3 Steps cards */}
+      <View style={styles.stepsContainer} pointerEvents="none">
+        <StepCard
+          number={1}
+          icon="sunny"
+          title="Buena"
+          subtitle="iluminacion"
+          isActive={isLightingAdequate}
+        />
+        <StepCard
+          number={2}
+          icon="phone-portrait"
+          title="Mantenga"
+          subtitle="la posicion"
+        />
+        <StepCard
+          number={3}
+          icon="checkmark-circle"
+          title="Imagen"
+          subtitle="correcta"
+        />
+      </View>
+
+      {/* Lighting indicator */}
       {showLightingIndicator && (
-        <XStack
-          position="absolute"
-          bottom={140}
-          left={0}
-          right={0}
-          justifyContent="center"
-        >
-          <XStack
-            backgroundColor={
-              isLightingAdequate ? 'rgba(34,197,94,0.8)' : 'rgba(239,68,68,0.8)'
-            }
-            paddingHorizontal="$3"
-            paddingVertical="$2"
-            borderRadius="$3"
-            alignItems="center"
-            gap="$2"
-          >
-            <Feather
-              name={isLightingAdequate ? 'sun' : 'alert-triangle'}
+        <View style={styles.lightingIndicator} pointerEvents="none">
+          <View style={[
+            styles.lightingBadge,
+            { backgroundColor: isLightingAdequate ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)' }
+          ]}>
+            <Ionicons
+              name={isLightingAdequate ? 'sunny' : 'warning'}
               size={16}
-              color="#fff"
+              color={COLORS.white}
             />
-            <Text color="#fff" fontSize="$2" fontWeight="500">
-              {isLightingAdequate
-                ? 'Iluminación adecuada'
-                : 'Necesita más luz'}
+            <Text style={styles.lightingText}>
+              {isLightingAdequate ? 'Iluminacion adecuada' : 'Necesita mas luz'}
             </Text>
-          </XStack>
-        </XStack>
+          </View>
+        </View>
       )}
     </View>
   );
 }
 
-const FRAME_SIZE = 220;
-const CORNER_SIZE = 30;
-const CORNER_THICKNESS = 4;
+const FRAME_WIDTH = 260;
+const FRAME_HEIGHT = 160;
+const CORNER_SIZE = 20;
+const CORNER_THICKNESS = 3;
 
 const styles = StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 10,
+    zIndex: 15,
   },
-  frameContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  frameArea: {
     alignItems: 'center',
+    justifyContent: 'center',
+    height: FRAME_HEIGHT + 40,
   },
   captureFrame: {
-    width: FRAME_SIZE,
-    height: FRAME_SIZE * 0.65, // Oval shape for eye
-    borderRadius: FRAME_SIZE * 0.35,
+    width: FRAME_WIDTH,
+    height: FRAME_HEIGHT,
+    borderRadius: FRAME_HEIGHT / 2,
     borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.8)',
+    borderColor: COLORS.captureFrame,
     position: 'relative',
   },
   corner: {
@@ -157,35 +128,102 @@ const styles = StyleSheet.create({
     height: CORNER_SIZE,
   },
   cornerTopLeft: {
-    top: -CORNER_THICKNESS / 2,
-    left: -CORNER_THICKNESS / 2,
+    top: -2,
+    left: 25,
     borderTopWidth: CORNER_THICKNESS,
     borderLeftWidth: CORNER_THICKNESS,
-    borderColor: '#22c55e',
-    borderTopLeftRadius: 8,
+    borderColor: COLORS.captureFrame,
+    borderTopLeftRadius: 6,
   },
   cornerTopRight: {
-    top: -CORNER_THICKNESS / 2,
-    right: -CORNER_THICKNESS / 2,
+    top: -2,
+    right: 25,
     borderTopWidth: CORNER_THICKNESS,
     borderRightWidth: CORNER_THICKNESS,
-    borderColor: '#22c55e',
-    borderTopRightRadius: 8,
+    borderColor: COLORS.captureFrame,
+    borderTopRightRadius: 6,
   },
   cornerBottomLeft: {
-    bottom: -CORNER_THICKNESS / 2,
-    left: -CORNER_THICKNESS / 2,
+    bottom: -2,
+    left: 25,
     borderBottomWidth: CORNER_THICKNESS,
     borderLeftWidth: CORNER_THICKNESS,
-    borderColor: '#22c55e',
-    borderBottomLeftRadius: 8,
+    borderColor: COLORS.captureFrame,
+    borderBottomLeftRadius: 6,
   },
   cornerBottomRight: {
-    bottom: -CORNER_THICKNESS / 2,
-    right: -CORNER_THICKNESS / 2,
+    bottom: -2,
+    right: 25,
     borderBottomWidth: CORNER_THICKNESS,
     borderRightWidth: CORNER_THICKNESS,
-    borderColor: '#22c55e',
-    borderBottomRightRadius: 8,
+    borderColor: COLORS.captureFrame,
+    borderBottomRightRadius: 6,
+  },
+  stepsContainer: {
+    position: 'absolute',
+    bottom: 200,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stepCard: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.97)',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  stepCardActive: {
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+  },
+  stepIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(43,139,123,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  stepNumber: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  stepSubtitle: {
+    fontSize: 10,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: 1,
+  },
+  lightingIndicator: {
+    position: 'absolute',
+    bottom: 155,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  lightingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 24,
+    gap: 8,
+  },
+  lightingText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
   },
 });

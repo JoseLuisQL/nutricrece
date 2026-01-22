@@ -1,18 +1,37 @@
-import { useState, useEffect, useCallback } from 'react';
-import { FlatList, RefreshControl } from 'react-native';
-import { router, Href } from 'expo-router';
-import { YStack, XStack, Text, Spinner } from 'tamagui';
-import { Feather } from '@expo/vector-icons';
-import { Card } from '@components/ui/Card';
-import { Button } from '@components/ui/Button';
+import { useState, useEffect, useCallback, memo } from 'react';
+import { 
+  View, 
+  Text, 
+  FlatList, 
+  RefreshControl, 
+  Pressable, 
+  StyleSheet, 
+  Platform,
+  Image,
+} from 'react-native';
+import { router, useFocusEffect, Href } from 'expo-router';
+import { Spinner, isWeb, useMedia } from 'tamagui';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@stores/authStore';
 import type { Child, ChildrenListResponse } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-/**
- * Calculate age from birth date string.
- */
+const COLORS = {
+  primary: '#2B8B7B',
+  primaryHover: '#247A6B',
+  primaryLight: '#B8E0D4',
+  background: '#E8F5F0',
+  white: '#FFFFFF',
+  textPrimary: '#1F2937',
+  textSecondary: '#6B7280',
+  textMuted: '#9CA3AF',
+  border: '#E5E7EB',
+  danger: '#EF4444',
+  male: '#3B82F6',
+  female: '#EC4899',
+};
+
 function calculateAge(birthDate: string): number {
   const today = new Date();
   const birth = new Date(birthDate);
@@ -24,114 +43,72 @@ function calculateAge(birthDate: string): number {
   return age;
 }
 
-/**
- * Format gender for display in Spanish.
- */
-function formatGender(gender: string): string {
-  switch (gender) {
-    case 'male':
-      return 'Masculino';
-    case 'female':
-      return 'Femenino';
-    default:
-      return 'Otro';
-  }
-}
+// Header Component
+const Header = memo(function Header({ onAddChild }: { onAddChild: () => void }) {
+  return (
+    <View style={styles.header}>
+      <Text style={styles.headerTitle}>Mis Niños</Text>
+      <Pressable
+        style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+        onPress={onAddChild}
+      >
+        <Ionicons name="add" size={20} color={COLORS.white} />
+        <Text style={styles.addButtonText}>Agregar</Text>
+      </Pressable>
+    </View>
+  );
+});
 
+// Child Card Component
 interface ChildCardProps {
   child: Child;
   onPress: () => void;
 }
 
-function ChildCard({ child, onPress }: ChildCardProps) {
+const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
   const age = calculateAge(child.birth_date);
+  const isMale = child.gender === 'male';
 
   return (
-    <Card
-      pressable
-      elevation="small"
-      fullWidth
-      marginBottom="$2"
+    <Pressable
+      style={({ pressed }) => [styles.childCard, pressed && styles.childCardPressed]}
       onPress={onPress}
     >
-      <XStack alignItems="center" gap="$3">
-        {/* Avatar placeholder */}
-        <YStack
-          width={56}
-          height={56}
-          backgroundColor="$primary"
-          borderRadius={28}
-          alignItems="center"
-          justifyContent="center"
-        >
-          <Feather name="user" size={28} color="white" />
-        </YStack>
-
-        {/* Child info */}
-        <YStack flex={1} gap="$1">
-          <Text fontSize="$4" fontWeight="600" color="$textPrimary">
-            {child.name}
-          </Text>
-          <XStack gap="$2" alignItems="center">
-            <Text fontSize="$2" color="$textSecondary">
-              {age} {age === 1 ? 'año' : 'años'}
-            </Text>
-            <Text fontSize="$2" color="$textMuted">•</Text>
-            <Text fontSize="$2" color="$textSecondary">
-              {formatGender(child.gender)}
-            </Text>
-          </XStack>
-        </YStack>
-
-        {/* Chevron indicator */}
-        <Feather name="chevron-right" size={20} color="#9E9E9E" />
-      </XStack>
-    </Card>
+      <View style={[styles.avatar, { backgroundColor: isMale ? COLORS.male : COLORS.female }]}>
+        <Ionicons name={isMale ? 'male' : 'female'} size={24} color={COLORS.white} />
+      </View>
+      <View style={styles.childInfo}>
+        <Text style={styles.childName}>{child.name}</Text>
+        <Text style={styles.childDetails}>
+          {age} {age === 1 ? 'año' : 'años'} • {isMale ? 'Niño' : 'Niña'}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={COLORS.textMuted} />
+    </Pressable>
   );
-}
+});
 
-function EmptyState({ onAddChild }: { onAddChild: () => void }) {
+// Empty State Component
+const EmptyState = memo(function EmptyState({ onAddChild }: { onAddChild: () => void }) {
   return (
-    <YStack
-      flex={1}
-      justifyContent="center"
-      alignItems="center"
-      padding="$4"
-      gap="$4"
-    >
-      <YStack
-        width={80}
-        height={80}
-        backgroundColor="$primary"
-        borderRadius={40}
-        alignItems="center"
-        justifyContent="center"
-        opacity={0.2}
-      >
-        <Feather name="users" size={40} color="#4CAF50" />
-      </YStack>
-      <YStack alignItems="center" gap="$2">
-        <Text fontSize="$5" fontWeight="600" color="$textPrimary" textAlign="center">
-          No tienes niños registrados
-        </Text>
-        <Text fontSize="$3" color="$textSecondary" textAlign="center">
-          Agrega a tus hijos para comenzar a realizar evaluaciones de anemia.
-        </Text>
-      </YStack>
-      <Button
-        variant="primary"
-        size="large"
+    <View style={styles.emptyContainer}>
+      <View style={styles.emptyIconContainer}>
+        <Ionicons name="people-outline" size={48} color={COLORS.primary} />
+      </View>
+      <Text style={styles.emptyTitle}>No tienes niños registrados</Text>
+      <Text style={styles.emptySubtitle}>
+        Agrega a tus hijos para comenzar a realizar evaluaciones de anemia.
+      </Text>
+      <Pressable
+        style={({ pressed }) => [styles.emptyButton, pressed && styles.emptyButtonPressed]}
         onPress={onAddChild}
-        marginTop="$2"
       >
-        <XStack gap="$2" alignItems="center">
-          <Feather name="plus" size={18} color="white" />
-          <Text color="white" fontWeight="600">Agregar Niño</Text>
-        </XStack>
-      </Button>
-    </YStack>
+        <Ionicons name="add" size={20} color={COLORS.white} />
+        <Text style={styles.emptyButtonText}>Agregar Niño</Text>
+      </Pressable>
+    </View>
   );
-}
+});
 
 export default function ChildrenScreen() {
   const [children, setChildren] = useState<Child[]>([]);
@@ -139,6 +116,7 @@ export default function ChildrenScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { token } = useAuthStore();
+  const media = useMedia();
 
   const fetchChildren = useCallback(async (showLoading = true) => {
     if (showLoading) {
@@ -150,23 +128,23 @@ export default function ChildrenScreen() {
       const response = await fetch(`${API_BASE_URL}/api/v1/children`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       });
 
       if (!response.ok) {
         if (response.status === 401) {
-          setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+          setError('Tu sesión ha expirado.');
           return;
         }
-        throw new Error('Error al cargar los niños');
+        throw new Error('Error al cargar');
       }
 
       const data: ChildrenListResponse = await response.json();
       setChildren(data.children);
     } catch (_err) {
-      setError('No se pudieron cargar los niños. Por favor, intenta de nuevo.');
+      setError('No se pudieron cargar los niños.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -176,6 +154,12 @@ export default function ChildrenScreen() {
   useEffect(() => {
     fetchChildren();
   }, [fetchChildren]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchChildren(false);
+    }, [fetchChildren])
+  );
 
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
@@ -193,89 +177,357 @@ export default function ChildrenScreen() {
   // Loading state
   if (isLoading) {
     return (
-      <YStack flex={1} backgroundColor="$background" justifyContent="center" alignItems="center">
-        <Spinner size="large" color="$primary" />
-        <Text marginTop="$3" color="$textSecondary">Cargando...</Text>
-      </YStack>
+      <View style={styles.centerContainer}>
+        <Spinner size="large" color={COLORS.primary} />
+        <Text style={styles.loadingText}>Cargando...</Text>
+      </View>
     );
   }
 
   // Error state
   if (error) {
     return (
-      <YStack
-        flex={1}
-        backgroundColor="$background"
-        justifyContent="center"
-        alignItems="center"
-        padding="$4"
-        gap="$4"
-      >
-        <Feather name="alert-circle" size={48} color="#F44336" />
-        <Text fontSize="$4" color="$danger" textAlign="center">
-          {error}
-        </Text>
-        <Button variant="outline" onPress={() => fetchChildren()}>
-          Reintentar
-        </Button>
-      </YStack>
+      <View style={styles.centerContainer}>
+        <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable
+          style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+          onPress={() => fetchChildren()}
+        >
+          <Text style={styles.retryButtonText}>Reintentar</Text>
+        </Pressable>
+      </View>
     );
   }
 
   // Empty state
   if (children.length === 0) {
     return (
-      <YStack flex={1} backgroundColor="$background">
+      <View style={styles.container}>
         <EmptyState onAddChild={handleAddChild} />
-      </YStack>
+      </View>
     );
   }
 
-  // List of children
-  return (
-    <YStack flex={1} backgroundColor="$background">
-      {/* Header with add button */}
-      <XStack
-        paddingHorizontal="$4"
-        paddingVertical="$3"
-        justifyContent="space-between"
-        alignItems="center"
-      >
-        <Text fontSize="$5" fontWeight="600" color="$textPrimary">
-          Mis Niños
-        </Text>
-        <Button
-          variant="primary"
-          size="small"
-          onPress={handleAddChild}
-        >
-          <XStack gap="$1" alignItems="center">
-            <Feather name="plus" size={16} color="white" />
-            <Text color="white" fontWeight="600" fontSize="$2">Agregar</Text>
-          </XStack>
-        </Button>
-      </XStack>
+  // Web layout with grid
+  if (isWeb && media.gtMd) {
+    return (
+      <View style={styles.webContainer}>
+        <View style={styles.webHeader}>
+          <View>
+            <Text style={styles.webTitle}>Mis Niños</Text>
+            <Text style={styles.webSubtitle}>{children.length} {children.length === 1 ? 'niño registrado' : 'niños registrados'}</Text>
+          </View>
+          <Pressable
+            style={({ pressed }) => [styles.webAddButton, pressed && styles.webAddButtonPressed]}
+            onPress={handleAddChild}
+          >
+            <Ionicons name="add" size={20} color={COLORS.white} />
+            <Text style={styles.webAddButtonText}>Agregar Niño</Text>
+          </Pressable>
+        </View>
 
-      {/* Children list */}
+        <View style={styles.webGrid}>
+          {children.map((child) => (
+            <Pressable
+              key={child.id}
+              style={({ pressed }) => [styles.webChildCard, pressed && styles.webChildCardPressed]}
+              onPress={() => handleChildPress(child.id)}
+            >
+              <View style={[styles.webAvatar, { backgroundColor: child.gender === 'male' ? COLORS.male : COLORS.female }]}>
+                <Ionicons name={child.gender === 'male' ? 'male' : 'female'} size={32} color={COLORS.white} />
+              </View>
+              <Text style={styles.webChildName}>{child.name}</Text>
+              <Text style={styles.webChildDetails}>
+                {calculateAge(child.birth_date)} años • {child.gender === 'male' ? 'Niño' : 'Niña'}
+              </Text>
+              <Pressable style={styles.webEvaluateButton}>
+                <Text style={styles.webEvaluateButtonText}>Ver detalles</Text>
+              </Pressable>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    );
+  }
+
+  // Mobile list
+  return (
+    <View style={styles.container}>
+      <Header onAddChild={handleAddChild} />
       <FlatList
         data={children}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}
+        contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <ChildCard
-            child={item}
-            onPress={() => handleChildPress(item.id)}
-          />
+          <ChildCard child={item} onPress={() => handleChildPress(item.id)} />
         )}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            colors={['#4CAF50']}
-            tintColor="#4CAF50"
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
           />
         }
       />
-    </YStack>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  centerContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  errorText: {
+    fontSize: 16,
+    color: COLORS.danger,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  retryButtonPressed: {
+    backgroundColor: COLORS.primaryLight,
+  },
+  retryButtonText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: COLORS.primary,
+  },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 60 : 24,
+    paddingBottom: 16,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    gap: 6,
+  },
+  addButtonPressed: {
+    backgroundColor: COLORS.primaryHover,
+  },
+  addButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+
+  // List
+  listContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
+
+  // Child Card
+  childCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  childCardPressed: {
+    backgroundColor: '#F9FAFB',
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  childInfo: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  childName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 2,
+  },
+  childDetails: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+
+  // Empty State
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyIconContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+    maxWidth: 280,
+  },
+  emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+  },
+  emptyButtonPressed: {
+    backgroundColor: COLORS.primaryHover,
+  },
+  emptyButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+
+  // Web Layout
+  webContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    padding: 32,
+  },
+  webHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  webTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  webSubtitle: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  webAddButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 8,
+    gap: 8,
+  },
+  webAddButtonPressed: {
+    backgroundColor: COLORS.primaryHover,
+  },
+  webAddButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  webGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 20,
+  },
+  webChildCard: {
+    width: 220,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  webChildCardPressed: {
+    backgroundColor: '#F9FAFB',
+  },
+  webAvatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  webChildName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  webChildDetails: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    marginBottom: 16,
+  },
+  webEvaluateButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  webEvaluateButtonText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: COLORS.primary,
+  },
+});
