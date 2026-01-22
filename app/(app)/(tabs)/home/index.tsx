@@ -132,45 +132,6 @@ const WebAccessCard = memo(function WebAccessCard({ icon, title, description, on
   );
 });
 
-// Sidebar de navegacion web
-const WebSidebar = memo(function WebSidebar() {
-  return (
-    <View style={styles.webSidebar}>
-      <Image
-        source={require('../../../../assets/images/logo.png')}
-        style={styles.webSidebarLogo}
-        resizeMode="contain"
-      />
-      <View style={styles.webNavItems}>
-        <Pressable style={[styles.webNavItem, styles.webNavItemActive]}>
-          <Ionicons name="home" size={20} color={COLORS.primary} />
-          <Text style={[styles.webNavLabel, styles.webNavLabelActive]}>Inicio</Text>
-        </Pressable>
-        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/children')}>
-          <Ionicons name="people-outline" size={20} color={COLORS.textSecondary} />
-          <Text style={styles.webNavLabel}>Mis Ninos</Text>
-        </Pressable>
-        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/history' as Href)}>
-          <Ionicons name="document-text-outline" size={20} color={COLORS.textSecondary} />
-          <Text style={styles.webNavLabel}>Resultados</Text>
-        </Pressable>
-        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/profile/education')}>
-          <Ionicons name="book-outline" size={20} color={COLORS.textSecondary} />
-          <Text style={styles.webNavLabel}>Educacion</Text>
-        </Pressable>
-        <Pressable style={styles.webNavItem}>
-          <Ionicons name="restaurant-outline" size={20} color={COLORS.textSecondary} />
-          <Text style={styles.webNavLabel}>Recetas</Text>
-        </Pressable>
-        <Pressable style={styles.webNavItem} onPress={() => router.push('/(app)/(tabs)/profile')}>
-          <Ionicons name="settings-outline" size={20} color={COLORS.textSecondary} />
-          <Text style={styles.webNavLabel}>Configuracion</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-});
-
 // Banner hero para web
 const WebHeroBanner = memo(function WebHeroBanner() {
   return (
@@ -292,76 +253,73 @@ export default function HomeScreen() {
   // Web layout
   if (isWeb && media.gtMd) {
     return (
-      <View style={styles.webContainer}>
-        <WebSidebar />
-        <ScrollView
-          style={styles.webMainContent}
-          contentContainerStyle={styles.webMainContentInner}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              colors={[COLORS.primary]}
-              tintColor={COLORS.primary}
-            />
-          }
-        >
-          <View style={styles.webHeader}>
-            <Text style={styles.webWelcome}>Bienvenido a NutriCrece</Text>
-            <View style={styles.webHeaderRight}>
-              <Ionicons name="notifications-outline" size={24} color={COLORS.textSecondary} />
-              <View style={styles.webAvatar}>
-                <Ionicons name="person" size={20} color={COLORS.white} />
-              </View>
+      <ScrollView
+        style={styles.webMainContent}
+        contentContainerStyle={styles.webMainContentInner}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
+      >
+        <View style={styles.webHeader}>
+          <Text style={styles.webWelcome}>Bienvenido a NutriCrece</Text>
+          <View style={styles.webHeaderRight}>
+            <Ionicons name="notifications-outline" size={24} color={COLORS.textSecondary} />
+            <View style={styles.webAvatar}>
+              <Ionicons name="person" size={20} color={COLORS.white} />
             </View>
           </View>
+        </View>
 
-          <WebHeroBanner />
+        <WebHeroBanner />
 
-          <Text style={styles.webSectionTitle}>Accesos Rapidos</Text>
-          <View style={styles.webAccessGrid}>
-            <WebAccessCard
-              icon="person-add"
-              title="Registrar Nuevo Nino/a"
-              description="Anade a tus hijos para su seguimiento."
-              onPress={handleAddChild}
-              variant="secondary"
-            />
-            <WebAccessCard
-              icon="eye"
-              title="Realizar Estudio Preventivo"
-              description="Facil, rapido y sin dolor. Desde casa."
-              onPress={handleNewEvaluation}
-              variant="primary"
-            />
-            <WebAccessCard
-              icon="document-text"
-              title="Consultar Historial"
-              description="Revisa los resultados de tus hijos."
-              onPress={handleHistory}
-              variant="secondary"
-            />
-          </View>
+        <Text style={styles.webSectionTitle}>Accesos Rapidos</Text>
+        <View style={styles.webAccessGrid}>
+          <WebAccessCard
+            icon="person-add"
+            title="Registrar Nuevo Nino/a"
+            description="Anade a tus hijos para su seguimiento."
+            onPress={handleAddChild}
+            variant="secondary"
+          />
+          <WebAccessCard
+            icon="eye"
+            title="Realizar Estudio Preventivo"
+            description="Facil, rapido y sin dolor. Desde casa."
+            onPress={handleNewEvaluation}
+            variant="primary"
+          />
+          <WebAccessCard
+            icon="document-text"
+            title="Consultar Historial"
+            description="Revisa los resultados de tus hijos."
+            onPress={handleHistory}
+            variant="secondary"
+          />
+        </View>
 
-          <Text style={styles.webSectionTitle}>Rincon Educativo</Text>
-          <View style={styles.webEducationGrid}>
-            <WebAccessCard
-              icon="nutrition"
-              title="Consejos para Prevenir la Anemia"
-              description="Aprende que alimentos son clave."
-              onPress={handleEducation}
-              variant="secondary"
-            />
-            <WebAccessCard
-              icon="medical"
-              title="Guia de Sintomas Tempranos"
-              description="Identifica las senales a tiempo."
-              onPress={handleEducation}
-              variant="secondary"
-            />
-          </View>
-        </ScrollView>
-      </View>
+        <Text style={styles.webSectionTitle}>Rincon Educativo</Text>
+        <View style={styles.webEducationGrid}>
+          <WebAccessCard
+            icon="nutrition"
+            title="Consejos para Prevenir la Anemia"
+            description="Aprende que alimentos son clave."
+            onPress={handleEducation}
+            variant="secondary"
+          />
+          <WebAccessCard
+            icon="medical"
+            title="Guia de Sintomas Tempranos"
+            description="Identifica las senales a tiempo."
+            onPress={handleEducation}
+            variant="secondary"
+          />
+        </View>
+      </ScrollView>
     );
   }
 

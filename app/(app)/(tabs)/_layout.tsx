@@ -1,25 +1,33 @@
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Platform, View, StyleSheet } from 'react-native';
-
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-interface TabIconProps {
-  name: IconName;
-  focusedName: IconName;
-  color: string;
-  focused: boolean;
-}
-
-function TabIcon({ name, focusedName, color, focused }: TabIconProps) {
-  return (
-    <View style={styles.iconContainer}>
-      <Ionicons name={focused ? focusedName : name} size={24} color={color} />
-    </View>
-  );
-}
+import { WebSidebar } from '@components/navigation/WebSidebar';
 
 export default function TabsLayout() {
+  const isWeb = Platform.OS === 'web';
+
+  if (isWeb) {
+    return (
+      <View style={styles.webContainer}>
+        <WebSidebar />
+        <View style={styles.webContent}>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarStyle: { display: 'none' },
+            }}
+          >
+            <Tabs.Screen name="home" />
+            <Tabs.Screen name="children" />
+            <Tabs.Screen name="history" />
+            <Tabs.Screen name="evaluations" />
+            <Tabs.Screen name="profile" />
+          </Tabs>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -45,42 +53,45 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: 'Inicio',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="home-outline" focusedName="home" color={color} focused={focused} />
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="home" size={size} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="children"
         options={{
-          title: 'Mis Ninos',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="people-outline" focusedName="people" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="evaluations"
-        options={{
-          title: 'Educacion',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="book-outline" focusedName="book" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Perfil',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="person-outline" focusedName="person" color={color} focused={focused} />
+          title: 'Mis Niños',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="account-group" size={size} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="history"
         options={{
-          href: null,
+          title: 'Resultados',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="chart-line" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="evaluations"
+        options={{
+          title: 'Educación',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="book-open-variant" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Configuración',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="cog" size={size} color={color} />
+          ),
         }}
       />
     </Tabs>
@@ -88,8 +99,11 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  iconContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  webContainer: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  webContent: {
+    flex: 1,
   },
 });
