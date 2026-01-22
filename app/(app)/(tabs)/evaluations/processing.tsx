@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   StyleSheet, 
   View, 
@@ -20,6 +20,8 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
+import { useAuthStore } from '@stores/authStore';
+import { createEvaluation, simulateEvaluation } from '@services/evaluationService';
 import type { RiskLevel, Diagnosis } from '@/types';
 
 const COLORS = {
@@ -53,9 +55,9 @@ const stages: ProcessingStage[] = [
   {
     title: 'Preparando imagen para el estudio preventivo',
     steps: [
-      { text: 'Verificando calidad de la imagen' },
+      { text: 'Subiendo imagen al servidor' },
       { text: 'Procesando datos de color' },
-      { text: 'Comparando con patrones saludables' },
+      { text: 'Analizando patrones' },
     ],
     disclaimer: 'Este estudio es preventivo y educativo, no reemplaza un diagnostico medico.',
   },
@@ -64,19 +66,20 @@ const stages: ProcessingStage[] = [
     steps: [
       { text: 'Analisis de imagen completado' },
       { text: 'Comparacion con modelos de salud' },
-      { text: 'Generando resultados personalizados' },
+      { text: 'Generando resultados' },
     ],
     disclaimer: 'Recuerda: Este analisis es una herramienta preventiva, no un diagnostico medico.',
   },
 ];
 
 export default function ProcessingScreen() {
-  const { childId } = useLocalSearchParams<{ childId: string; imageUri: string }>();
+  const { childId, imageUri } = useLocalSearchParams<{ childId: string; imageUri: string }>();
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [currentStage, setCurrentStage] = useState(0);
   const hasStartedRef = useRef(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const media = useMedia();
+  const token = useAuthStore((state) => state.token);
 
   // Animations
   const pulseScale = useSharedValue(1);
@@ -107,79 +110,114 @@ export default function ProcessingScreen() {
     opacity: fadeIn.value,
   }));
 
-  // Derive stage and completed steps from progress
-  const currentStage = useMemo(() => (progress >= 60 ? 1 : 0), [progress]);
-  
-  const completedSteps = useMemo(() => {
-    if (progress >= 75) return [true, true, true];
-    if (progress >= 45) return [true, true, false];
-    if (progress >= 20) return [true, false, false];
+  // Calculate completed steps based on progress
+  const getCompletedSteps = useCallback(() => {
+    if (progress >= 90) return [true, true, true];
+    if (progress >= 60) return [true, true, false];
+    if (progress >= 30) return [true, false, false];
     return [false, false, false];
   }, [progress]);
 
   const stage = stages[currentStage];
-  const displaySteps = currentStage === 0 ? completedSteps : [true, completedSteps[1], completedSteps[2]];
+  const completedSteps = getCompletedSteps();
 
-  const navigateToResults = useCallback(() => {
-    const probability = Math.random() * 100;
-    let riskLevel: RiskLevel = 'very_low';
-    let diagnosis: Diagnosis = 'negative';
-
-    if (probability > 70) {
-      riskLevel = 'high';
-      diagnosis = 'positive';
-    } else if (probability > 50) {
-      riskLevel = 'medium';
-      diagnosis = 'positive';
-    } else if (probability > 30) {
-      riskLevel = 'low';
-      diagnosis = 'negative';
+  // Process evaluation
+  const processEvaluation = useCallback(async () => {
+    if (!childId) {
+      setError('ID del niño no proporcionado');
+      return;
     }
 
-    setTimeout(() => {
-      router.replace({
-        pathname: '/(app)/(tabs)/evaluations/results',
-        params: {
-          diagnosis,
-          probability: probability.toFixed(1),
-          riskLevel,
-          isSimulation: 'true',
-          childId: childId || '',
-        },
+    // Simulate progress while API call is in progress
+    const progressInterval = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 90) return prev;
+        return prev + 2;
       });
-    }, 500);
-  }, [childId]);
+    }, 100);
 
+    // Change to stage 2 at 50%
+    const stageTimeout = setTimeout(() => {
+      setCurrentStage(1);
+    }, 2500);
+
+    try {
+      let result: {
+        diagnosis: Diagnosis;
+        probability: number;
+        risk_level: RiskLevel;
+        is_simulation: boolean;
+      };
+
+      // If we have a token and a real image, call the API
+      if (token && imageUri && !imageUri.includes('pexels.com')) {
+        const apiResult = await createEvaluation(token, childId, imageUri);
+        
+        if (!apiResult.success) {
+          clearInterval(progressInterval);
+          clearTimeout(stageTimeout);
+          setError(apiResult.error);
+          return;
+        }
+
+        result = {
+          diagnosis: apiResult.data.diagnosis,
+          probability: apiResult.data.probability,
+          risk_level: apiResult.data.risk_level,
+          is_simulation: apiResult.data.is_simulation,
+        };
+      } else {
+        // Fallback to simulation for web/demo
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const simResult = simulateEvaluation();
+        result = {
+          diagnosis: simResult.diagnosis,
+          probability: simResult.probability,
+          risk_level: simResult.risk_level,
+          is_simulation: true,
+        };
+      }
+
+      // Complete progress
+      clearInterval(progressInterval);
+      clearTimeout(stageTimeout);
+      setProgress(100);
+      setCurrentStage(1);
+
+      // Navigate to results
+      setTimeout(() => {
+        router.replace({
+          pathname: '/(app)/(tabs)/evaluations/results',
+          params: {
+            diagnosis: result.diagnosis,
+            probability: result.probability.toFixed(1),
+            riskLevel: result.risk_level,
+            isSimulation: result.is_simulation.toString(),
+            childId: childId || '',
+          },
+        });
+      }, 500);
+    } catch (err) {
+      clearInterval(progressInterval);
+      clearTimeout(stageTimeout);
+      setError(err instanceof Error ? err.message : 'Error al procesar la evaluacion');
+    }
+  }, [childId, imageUri, token]);
+
+  // Start processing
   useEffect(() => {
     if (hasStartedRef.current) return;
     hasStartedRef.current = true;
-
-    intervalRef.current = setInterval(() => {
-      setProgress((prev) => {
-        const newProgress = prev + 1;
-        if (newProgress >= 100) {
-          if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-          }
-          navigateToResults();
-          return 100;
-        }
-        return newProgress;
-      });
-    }, 80);
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
-    };
-  }, [navigateToResults]);
+    processEvaluation();
+  }, [processEvaluation]);
 
   const handleRetry = useCallback(() => {
     setError(null);
     setProgress(0);
+    setCurrentStage(0);
     hasStartedRef.current = false;
-  }, []);
+    processEvaluation();
+  }, [processEvaluation]);
 
   const handleCancel = useCallback(() => {
     router.back();
@@ -220,10 +258,7 @@ export default function ProcessingScreen() {
           <Animated.View style={[styles.iconWrapper, pulseStyle]}>
             {currentStage === 0 ? (
               <View style={styles.iconContainer}>
-                <Ionicons name="search" size={32} color={COLORS.primary} />
-                <View style={styles.eyeIconSmall}>
-                  <Ionicons name="eye" size={16} color={COLORS.primary} />
-                </View>
+                <Ionicons name="cloud-upload" size={32} color={COLORS.primary} />
               </View>
             ) : (
               <View style={styles.iconContainer}>
@@ -244,9 +279,9 @@ export default function ProcessingScreen() {
           <View key={index} style={styles.stepRow}>
             <View style={[
               styles.stepIconContainer,
-              displaySteps[index] && styles.stepIconContainerCompleted
+              completedSteps[index] && styles.stepIconContainerCompleted
             ]}>
-              {displaySteps[index] ? (
+              {completedSteps[index] ? (
                 <Ionicons name="checkmark" size={14} color={COLORS.white} />
               ) : (
                 <Ionicons name="time-outline" size={14} color={COLORS.warning} />
@@ -255,7 +290,7 @@ export default function ProcessingScreen() {
             <Text
               style={[
                 styles.stepText,
-                displaySteps[index] && styles.stepTextCompleted,
+                completedSteps[index] && styles.stepTextCompleted,
               ]}
             >
               {step.text}
@@ -420,11 +455,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  eyeIconSmall: {
-    position: 'absolute',
-    bottom: -4,
-    right: -8,
   },
   percentageText: {
     fontSize: 24,

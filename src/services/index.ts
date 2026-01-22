@@ -4,3 +4,9 @@ export type {
   SyncResponseItem,
   BatchSyncResponse,
 } from './syncService';
+
+export { createEvaluation, simulateEvaluation } from './evaluationService';
+export type {
+  EvaluationResponse,
+  CreateEvaluationResult,
+} from './evaluationService';
