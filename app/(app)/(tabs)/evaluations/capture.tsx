@@ -19,17 +19,16 @@ import {
   StepIndicator, 
   CaptureButton, 
   HelpSection,
-  CaptureHeader,
 } from '@components/camera';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CAMERA_SIZE = SCREEN_WIDTH * 0.85;
+const CAMERA_SIZE = Math.min(SCREEN_WIDTH * 0.75, 280);
+const WEB_CAMERA_SIZE = 280;
 
 const COLORS = {
-  primary: '#0D9488',
-  primaryDark: '#0B7A70',
-  primaryLight: '#14B8A6',
-  background: '#E8F5F3',
+  primary: '#2B8B7B',
+  primaryDark: '#1E6B5E',
+  primaryLight: '#E8F5F0',
   white: '#FFFFFF',
   black: '#1A1A1A',
   gray: '#6B7280',
@@ -39,42 +38,16 @@ const COLORS = {
 };
 
 const captureSteps = [
-  { number: 1, title: 'Buena iluminacion', subtitle: 'Usa luz natural', completed: false },
-  { number: 2, title: 'Mantenga la posicion', subtitle: 'No te muevas', completed: false },
-  { number: 3, title: 'Imagen correcta', subtitle: 'Presiona para capturar', completed: false },
+  { number: 1, title: 'Buena iluminacion', subtitle: 'Luz natural', completed: false },
+  { number: 2, title: 'Mantenga posicion', subtitle: 'No te muevas', completed: false },
+  { number: 3, title: 'Imagen correcta', subtitle: 'Capturar', completed: false },
 ];
 
 const completedSteps = [
-  { number: 1, title: 'Buena iluminacion', subtitle: 'Usa luz natural', completed: true },
-  { number: 2, title: 'Mantenga la posicion', subtitle: 'No te muevas', completed: true },
-  { number: 3, title: 'Imagen correcta', subtitle: 'Presiona para capturar', completed: true },
+  { number: 1, title: 'Buena iluminacion', subtitle: 'Luz natural', completed: true },
+  { number: 2, title: 'Mantenga posicion', subtitle: 'No te muevas', completed: true },
+  { number: 3, title: 'Imagen correcta', subtitle: 'Capturar', completed: true },
 ];
-
-// Web Step Card
-interface WebStepCardProps {
-  number: number;
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  description: string;
-  color: string;
-}
-
-const WebStepCard = memo(function WebStepCard({ number, icon, title, description, color }: WebStepCardProps) {
-  return (
-    <View style={styles.webStepCard}>
-      <View style={[styles.webStepIconContainer, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={28} color={COLORS.white} />
-      </View>
-      <View style={styles.webStepContent}>
-        <View style={styles.webStepTitleRow}>
-          <Text style={styles.webStepTitle}>PASO {number}:</Text>
-          <Text style={styles.webStepName}>{title}</Text>
-        </View>
-        <Text style={styles.webStepDescription}>{description}</Text>
-      </View>
-    </View>
-  );
-});
 
 // Preview Step Component
 interface PreviewStepProps {
@@ -93,58 +66,65 @@ const PreviewStep = memo(function PreviewStep({
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
-      <CaptureHeader showCameraButton={false} />
       
-      <View style={styles.titleContainer}>
-        <Text style={styles.title}>Captura de la conjuntiva</Text>
-      </View>
-
-      <View style={styles.imageContainer}>
-        <Image 
-          source={{ uri: imageUri }} 
-          style={styles.previewImage} 
-          resizeMode="cover" 
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable style={styles.backButtonHeader} onPress={onRecapture}>
+          <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+        </Pressable>
+        <Image
+          source={require('../../../../assets/images/logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
         />
       </View>
 
-      <View style={styles.stepsContainer}>
-        <StepIndicator steps={completedSteps} />
+      {/* Card */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitleSingle}>Revisar imagen</Text>
+
+        <View style={styles.previewImageContainer}>
+          <Image 
+            source={{ uri: imageUri }} 
+            style={styles.previewImage} 
+            resizeMode="cover" 
+          />
+        </View>
+
+        <View style={styles.stepsContainerCard}>
+          <StepIndicator steps={completedSteps} />
+        </View>
+
+        <View style={styles.previewActions}>
+          <Pressable
+            style={({ pressed }) => [styles.retakeButton, pressed && styles.retakeButtonPressed]}
+            onPress={onRecapture}
+            disabled={isLoading}
+          >
+            <Ionicons name="refresh" size={20} color={COLORS.primary} />
+            <Text style={styles.retakeButtonText}>Recapturar</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.confirmButton, 
+              pressed && styles.confirmButtonPressed,
+              isLoading && styles.buttonDisabled,
+            ]}
+            onPress={onConfirm}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <Spinner size="small" color={COLORS.white} />
+            ) : (
+              <>
+                <Ionicons name="checkmark" size={20} color={COLORS.white} />
+                <Text style={styles.confirmButtonText}>Confirmar</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
       </View>
-
-      <View style={styles.actionsContainer}>
-        <Pressable
-          style={({ pressed }) => [styles.retakeButton, pressed && styles.retakeButtonPressed]}
-          onPress={onRecapture}
-          disabled={isLoading}
-        >
-          <Ionicons name="refresh" size={20} color={COLORS.primary} />
-          <Text style={styles.retakeButtonText}>Volver a capturar</Text>
-        </Pressable>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.confirmButton, 
-            pressed && styles.confirmButtonPressed,
-            isLoading && styles.buttonDisabled,
-          ]}
-          onPress={onConfirm}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <Spinner size="small" color={COLORS.white} />
-          ) : (
-            <>
-              <Ionicons name="checkmark" size={20} color={COLORS.white} />
-              <Text style={styles.confirmButtonText}>Confirmar imagen</Text>
-            </>
-          )}
-        </Pressable>
-      </View>
-
-      <Pressable style={styles.backButton} onPress={onRecapture}>
-        <Ionicons name="arrow-back" size={20} color={COLORS.gray} />
-        <Text style={styles.backButtonText}>Volver atras</Text>
-      </Pressable>
     </View>
   );
 });
@@ -155,8 +135,13 @@ export default function CaptureScreen() {
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [facing, setFacing] = useState<'front' | 'back'>('back');
   const cameraRef = useRef<ExpoCameraView>(null);
   const media = useMedia();
+
+  const toggleFacing = useCallback(() => {
+    setFacing((prev) => (prev === 'back' ? 'front' : 'back'));
+  }, []);
 
   const handleCapture = useCallback(async () => {
     if (!cameraRef.current || Platform.OS === 'web') {
@@ -166,7 +151,7 @@ export default function CaptureScreen() {
           childId,
           imageUri: 'https://images.pexels.com/photos/8089088/pexels-photo-8089088.jpeg?auto=compress&cs=tinysrgb&w=600',
         },
-      } as any);
+      } as never);
       return;
     }
 
@@ -198,7 +183,7 @@ export default function CaptureScreen() {
         childId,
         imageUri: capturedImageUri,
       },
-    } as any);
+    } as never);
   }, [childId, capturedImageUri]);
 
   const handleCancel = useCallback(() => {
@@ -225,10 +210,18 @@ export default function CaptureScreen() {
   if (!permission) {
     return (
       <View style={styles.container}>
-        <CaptureHeader showCameraButton={false} />
-        <View style={styles.loadingContainer}>
-          <Spinner size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Cargando camara...</Text>
+        <View style={styles.header}>
+          <Image
+            source={require('../../../../assets/images/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </View>
+        <View style={styles.card}>
+          <View style={styles.loadingContainer}>
+            <Spinner size="large" color={COLORS.primary} />
+            <Text style={styles.loadingText}>Cargando camara...</Text>
+          </View>
         </View>
       </View>
     );
@@ -238,146 +231,165 @@ export default function CaptureScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.container}>
-        <CaptureHeader showCameraButton={false} />
-        <View style={styles.permissionContainer}>
-          <Text style={styles.permissionTitle}>Permiso de Camara</Text>
-          <Text style={styles.permissionText}>
-            Necesitamos acceso a tu camara para capturar la imagen de la conjuntiva.
-          </Text>
-          <CaptureButton onPress={requestPermission} />
+        <View style={styles.header}>
+          <Pressable style={styles.backButtonHeader} onPress={handleCancel}>
+            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+          </Pressable>
+          <Image
+            source={require('../../../../assets/images/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </View>
+        <View style={styles.card}>
+          <View style={styles.permissionContainer}>
+            <View style={styles.permissionIconContainer}>
+              <Ionicons name="camera" size={48} color={COLORS.primary} />
+            </View>
+            <Text style={styles.permissionTitle}>Permiso de Camara</Text>
+            <Text style={styles.permissionText}>
+              Necesitamos acceso a tu camara para capturar la imagen de la conjuntiva.
+            </Text>
+            <CaptureButton onPress={requestPermission} />
+          </View>
         </View>
       </View>
     );
   }
 
-  // Web Layout
+  // Web Layout - Simplified single column
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
-        {/* Left side - Camera simulation */}
-        <View style={styles.webCameraSection}>
-          <View style={styles.webCameraHeader}>
-            <Image
-              source={require('../../../../assets/images/logo.png')}
-              style={styles.webCameraLogo}
-              resizeMode="contain"
-            />
-            <Text style={styles.webCameraTitle}>Captura de la conjuntiva</Text>
-          </View>
-          
-          <View style={styles.webCameraPlaceholder}>
-            <View style={styles.webCameraFrame}>
-              <Ionicons name="eye-outline" size={64} color={COLORS.primary} />
-              <Text style={styles.webCameraPlaceholderText}>
-                La camara se activara en tu dispositivo movil
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.stepsContainer}>
-            <StepIndicator steps={captureSteps} />
-          </View>
-
-          <View style={styles.captureContainer}>
-            <CaptureButton onPress={handleCapture} loading={isCapturing} />
-          </View>
-        </View>
-
-        {/* Right side - Instructions */}
         <ScrollView 
-          style={styles.webInstructionsSection}
-          contentContainerStyle={styles.webInstructionsContent}
+          contentContainerStyle={styles.webScrollContent}
+          showsVerticalScrollIndicator={false}
         >
-          <Pressable style={styles.webBackButton} onPress={handleCancel}>
-            <Ionicons name="arrow-back" size={20} color="#64748B" />
-            <Text style={styles.webBackText}>Volver</Text>
-          </Pressable>
+          <View style={styles.webCard}>
+            {/* Back button */}
+            <Pressable style={styles.webBackButton} onPress={handleCancel}>
+              <Ionicons name="arrow-back" size={20} color={COLORS.gray} />
+              <Text style={styles.webBackText}>Volver</Text>
+            </Pressable>
 
-          <Text style={styles.webInstructionsTitle}>
-            Como capturar la imagen correctamente
-          </Text>
-
-          <Image
-            source={require('../../../../assets/images/ilustracion_familia.png')}
-            style={styles.webFamilyImage}
-            resizeMode="contain"
-          />
-
-          <View style={styles.webStepsContainer}>
-            <WebStepCard
-              number={1}
-              icon="sunny"
-              title="Iluminacion adecuada."
-              description="Busca un lugar con luz natural indirecta. Evita sombras en el ojo."
-              color="#FCD34D"
-            />
-            <WebStepCard
-              number={2}
-              icon="phone-portrait"
-              title="Posicion correcta."
-              description="Sosten el telefono firme y baja suavemente el parpado inferior."
-              color="#60A5FA"
-            />
-            <WebStepCard
-              number={3}
-              icon="camera"
-              title="Captura."
-              description="Asegurate de que la guia azul se vea clara y presiona el boton."
-              color="#34D399"
-            />
-          </View>
-
-          <View style={styles.webMotivationalMessage}>
-            <View style={styles.webMotivationalIcon}>
-              <Ionicons name="heart" size={24} color={COLORS.primary} />
-            </View>
-            <Text style={styles.webMotivationalText}>
-              Tu participacion es clave para la prevencion.{'\n'}
-              Gracias por cuidar la salud de tus hijos!
+            {/* Title */}
+            <Text style={styles.webCardTitle}>Captura de la conjuntiva</Text>
+            <Text style={styles.webCardSubtitle}>
+              Sigue las instrucciones para capturar la imagen correctamente
             </Text>
+            
+            {/* Camera placeholder with EyeOverlay */}
+            <View style={styles.webCameraWrapper}>
+              <View style={styles.webCameraContainer}>
+                <Ionicons name="eye-outline" size={48} color={COLORS.primary} />
+                <Text style={styles.webCameraPlaceholderText}>
+                  La camara se activara en tu dispositivo movil
+                </Text>
+              </View>
+              <EyeOverlay size={WEB_CAMERA_SIZE} />
+            </View>
+
+            {/* Steps inline */}
+            <View style={styles.webStepsInline}>
+              <View style={styles.webStepInlineItem}>
+                <View style={[styles.webStepInlineIcon, { backgroundColor: '#FEF3C7' }]}>
+                  <Ionicons name="sunny" size={18} color="#F59E0B" />
+                </View>
+                <Text style={styles.webStepInlineText}>1. Iluminacion</Text>
+              </View>
+              <View style={styles.webStepInlineItem}>
+                <View style={[styles.webStepInlineIcon, { backgroundColor: '#DBEAFE' }]}>
+                  <Ionicons name="phone-portrait" size={18} color="#3B82F6" />
+                </View>
+                <Text style={styles.webStepInlineText}>2. Posicion</Text>
+              </View>
+              <View style={styles.webStepInlineItem}>
+                <View style={[styles.webStepInlineIcon, { backgroundColor: '#D1FAE5' }]}>
+                  <Ionicons name="checkmark-circle" size={18} color="#10B981" />
+                </View>
+                <Text style={styles.webStepInlineText}>3. Capturar</Text>
+              </View>
+            </View>
+
+            {/* Capture Button */}
+            <CaptureButton onPress={handleCapture} loading={isCapturing} />
+
+            {/* Help Section */}
+            <View style={styles.webHelpContainer}>
+              <HelpSection onPress={handleHelp} />
+            </View>
           </View>
         </ScrollView>
       </View>
     );
   }
 
-  // Mobile Layout - Camera with overlay
+  // Mobile Layout
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
-      <CaptureHeader showCameraButton={false} />
-
-      <View style={styles.headerSection}>
-        <Text style={styles.title}>Captura de la conjuntiva</Text>
-        <View style={styles.cameraIcon}>
-          <Ionicons name="camera" size={24} color={COLORS.white} />
+      
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <Pressable style={styles.backButtonHeader} onPress={handleCancel}>
+            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+          </Pressable>
+          <Image
+            source={require('../../../../assets/images/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
         </View>
-      </View>
 
-      <View style={styles.cameraSection}>
-        <View style={styles.cameraWrapper}>
-          <View style={styles.cameraContainer}>
-            <ExpoCameraView
-              ref={cameraRef}
-              style={styles.camera}
-              facing="back"
-            />
+        {/* Card */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Captura de la</Text>
+            <Text style={styles.cardTitle}>conjuntiva</Text>
           </View>
-          <EyeOverlay />
+
+          <Pressable style={styles.toggleCameraButton} onPress={toggleFacing}>
+            <Ionicons name="camera-reverse" size={20} color={COLORS.primary} />
+            <Text style={styles.toggleCameraText}>
+              {facing === 'back' ? 'Usar camara frontal' : 'Usar camara trasera'}
+            </Text>
+          </Pressable>
+
+          <View style={styles.cameraSection}>
+            <View style={styles.cameraWrapper}>
+              <View style={styles.cameraContainer}>
+                <ExpoCameraView
+                  ref={cameraRef}
+                  style={styles.camera}
+                  facing={facing}
+                />
+              </View>
+              <EyeOverlay size={CAMERA_SIZE} />
+            </View>
+          </View>
+
+          <View style={styles.stepsContainerCard}>
+            <StepIndicator steps={captureSteps} />
+          </View>
+
+          <View style={styles.captureContainerCard}>
+            <CaptureButton onPress={handleCapture} loading={isCapturing} />
+          </View>
+
+          <HelpSection onPress={handleHelp} />
+
+          <View style={styles.infoNote}>
+            <Ionicons name="information-circle-outline" size={18} color={COLORS.primary} />
+            <Text style={styles.infoText}>
+              Asegurate de tener buena iluminacion para mejores resultados
+            </Text>
+          </View>
         </View>
-      </View>
-
-      <View style={styles.stepsContainer}>
-        <StepIndicator steps={captureSteps} />
-      </View>
-
-      <View style={styles.captureContainer}>
-        <CaptureButton onPress={handleCapture} loading={isCapturing} />
-      </View>
-
-      <View style={styles.helpContainer}>
-        <HelpSection onPress={handleHelp} />
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -385,36 +397,81 @@ export default function CaptureScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.primaryLight,
   },
-  headerSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
-    paddingHorizontal: 24,
+  scrollContent: {
+    flexGrow: 1,
+  },
+  header: {
     backgroundColor: COLORS.primary,
-    marginTop: -1,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 50,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.white,
-    flex: 1,
-  },
-  cameraIcon: {
+  backButtonHeader: {
+    position: 'absolute',
+    left: 20,
+    top: Platform.OS === 'ios' ? 60 : 40,
     width: 40,
     height: 40,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cameraSection: {
-    flex: 1,
+  logo: {
+    width: 180,
+    height: 70,
+  },
+  card: {
+    backgroundColor: COLORS.white,
+    marginHorizontal: 16,
+    marginTop: -24,
+    borderRadius: 24,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    marginBottom: 32,
+  },
+  cardHeader: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  cardTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  cardTitleSingle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  toggleCameraButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
+    gap: 8,
+    paddingVertical: 10,
+    marginBottom: 16,
+  },
+  toggleCameraText: {
+    fontSize: 14,
+    color: COLORS.primary,
+    fontWeight: '500',
+  },
+  cameraSection: {
+    alignItems: 'center',
+    marginBottom: 20,
   },
   cameraWrapper: {
     width: CAMERA_SIZE,
@@ -438,78 +495,88 @@ const styles = StyleSheet.create({
   camera: {
     flex: 1,
   },
-  stepsContainer: {
-    marginBottom: 16,
+  stepsContainerCard: {
+    marginBottom: 20,
   },
-  captureContainer: {
+  captureContainerCard: {
     alignItems: 'center',
-    marginBottom: 16,
-  },
-  helpContainer: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   loadingContainer: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 60,
     gap: 16,
   },
   loadingText: {
-    fontSize: 18,
+    fontSize: 16,
     color: COLORS.gray,
   },
   permissionContainer: {
-    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 40,
+    gap: 16,
+  },
+  permissionIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 24,
+    marginBottom: 8,
   },
   permissionTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
-    color: COLORS.black,
+    color: COLORS.textPrimary,
     textAlign: 'center',
   },
   permissionText: {
-    fontSize: 16,
+    fontSize: 15,
     color: COLORS.gray,
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
+    paddingHorizontal: 16,
+  },
+  infoNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+    gap: 8,
+  },
+  infoText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    flex: 1,
   },
 
   // Preview styles
-  titleContainer: {
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    backgroundColor: COLORS.primary,
-    marginTop: -1,
-  },
-  imageContainer: {
-    flex: 1,
-    margin: 16,
+  previewImageContainer: {
+    height: 250,
     borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: COLORS.black,
+    marginBottom: 20,
   },
   previewImage: {
     flex: 1,
     width: '100%',
     height: '100%',
   },
-  actionsContainer: {
+  previewActions: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    gap: 16,
-    marginBottom: 16,
+    gap: 12,
   },
   retakeButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 9999,
+    paddingVertical: 14,
+    borderRadius: 28,
     borderWidth: 2,
     borderColor: COLORS.primary,
     backgroundColor: COLORS.white,
@@ -528,15 +595,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 9999,
+    paddingVertical: 14,
+    borderRadius: 28,
     backgroundColor: COLORS.primary,
     gap: 8,
-    shadowColor: COLORS.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
   },
   confirmButtonPressed: {
     backgroundColor: COLORS.primaryDark,
@@ -549,172 +611,105 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.7,
   },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    marginBottom: 24,
-    gap: 4,
-  },
-  backButtonText: {
-    color: COLORS.gray,
-    fontSize: 14,
-  },
 
-  // Web styles
+  // Web styles - Simplified
   webContainer: {
     flex: 1,
-    flexDirection: 'row',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.primaryLight,
   },
-  webCameraSection: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    padding: 24,
-  },
-  webCameraHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginBottom: 24,
-  },
-  webCameraLogo: {
-    width: 120,
-    height: 44,
-  },
-  webCameraTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-  webCameraPlaceholder: {
-    flex: 1,
-    backgroundColor: '#2D3748',
-    borderRadius: 16,
+  webScrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    padding: 32,
   },
-  webCameraFrame: {
-    width: 280,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 3,
-    borderColor: COLORS.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-  },
-  webCameraPlaceholderText: {
-    fontSize: 14,
-    color: '#A0AEC0',
-    textAlign: 'center',
-    paddingHorizontal: 20,
-  },
-  webInstructionsSection: {
-    flex: 1,
+  webCard: {
     backgroundColor: COLORS.white,
-  },
-  webInstructionsContent: {
-    padding: 40,
+    borderRadius: 24,
+    padding: 32,
+    width: '100%',
+    maxWidth: 480,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    alignItems: 'center',
   },
   webBackButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 32,
     alignSelf: 'flex-start',
+    marginBottom: 16,
   },
   webBackText: {
     fontSize: 14,
-    color: '#64748B',
+    color: COLORS.gray,
     fontWeight: '500',
   },
-  webInstructionsTitle: {
-    fontSize: 28,
+  webCardTitle: {
+    fontSize: 24,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: 24,
-    lineHeight: 36,
+    textAlign: 'center',
+    marginBottom: 8,
   },
-  webFamilyImage: {
-    width: 200,
-    height: 180,
-    borderRadius: 16,
-    alignSelf: 'center',
-    marginBottom: 24,
-  },
-  webStepsContainer: {
-    gap: 16,
-    marginBottom: 24,
-  },
-  webStepCard: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: COLORS.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  webStepIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  webStepContent: {
-    flex: 1,
-  },
-  webStepTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
-  },
-  webStepTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.black,
-  },
-  webStepName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.black,
-  },
-  webStepDescription: {
+  webCardSubtitle: {
     fontSize: 14,
     color: COLORS.gray,
-    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 24,
   },
-  webMotivationalMessage: {
+  webCameraWrapper: {
+    width: WEB_CAMERA_SIZE,
+    height: WEB_CAMERA_SIZE,
+    position: 'relative',
+    marginBottom: 24,
+  },
+  webCameraContainer: {
+    width: WEB_CAMERA_SIZE,
+    height: WEB_CAMERA_SIZE,
+    borderRadius: WEB_CAMERA_SIZE / 2,
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 4,
+    borderColor: COLORS.primaryLight,
+  },
+  webCameraPlaceholderText: {
+    fontSize: 12,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 12,
+    paddingHorizontal: 32,
+  },
+  webStepsInline: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+    marginBottom: 24,
+    flexWrap: 'wrap',
+  },
+  webStepInlineItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    borderRadius: 16,
-    padding: 16,
-    gap: 16,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
+    gap: 8,
   },
-  webMotivationalIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.white,
+  webStepInlineIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  webMotivationalText: {
-    flex: 1,
-    fontSize: 14,
-    color: COLORS.primaryDark,
-    lineHeight: 22,
+  webStepInlineText: {
+    fontSize: 13,
+    color: COLORS.textPrimary,
     fontWeight: '500',
+  },
+  webHelpContainer: {
+    marginTop: 20,
+    width: '100%',
   },
 });

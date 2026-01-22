@@ -3,10 +3,9 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 const COLORS = {
-  primary: '#0D9488',
+  stepsBg: '#CCFBF1',
   black: '#1A1A1A',
   gray: '#6B7280',
-  stepsBg: '#CCFBF1',
 };
 
 interface Step {
@@ -36,12 +35,12 @@ const StepItem = memo(function StepItem({
   return (
     <View style={styles.step}>
       <View style={[styles.iconContainer, { backgroundColor: config.bgColor }]}>
-        <Ionicons name={config.icon} size={24} color={config.color} />
+        <Ionicons name={config.icon} size={14} color={config.color} />
       </View>
-      <Text style={styles.stepTitle}>
-        {step.number}. {step.title}
-      </Text>
-      <Text style={styles.stepSubtitle}>({step.subtitle})</Text>
+      <View style={styles.textContainer}>
+        <Text style={styles.stepTitle} numberOfLines={1}>{step.title}</Text>
+        <Text style={styles.stepSubtitle} numberOfLines={1}>{step.subtitle}</Text>
+      </View>
     </View>
   );
 });
@@ -63,36 +62,36 @@ export function StepIndicator({ steps }: StepIndicatorProps) {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     paddingHorizontal: 8,
-    paddingVertical: 16,
+    paddingVertical: 8,
     backgroundColor: COLORS.stepsBg,
-    borderRadius: 24,
-    marginHorizontal: 16,
+    borderRadius: 12,
+    marginHorizontal: 8,
   },
   step: {
+    flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    paddingHorizontal: 4,
+    gap: 4,
   },
   iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+  },
+  textContainer: {
+    flex: 1,
   },
   stepTitle: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 9,
+    fontWeight: '600',
     color: COLORS.black,
-    textAlign: 'center',
   },
   stepSubtitle: {
-    fontSize: 9,
+    fontSize: 7,
     color: COLORS.gray,
-    textAlign: 'center',
-    marginTop: 2,
   },
 });
