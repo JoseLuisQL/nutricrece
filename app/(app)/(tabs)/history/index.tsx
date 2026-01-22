@@ -1,10 +1,18 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, Dimensions } from 'react-native';
+import { 
+  StyleSheet, 
+  View, 
+  Text, 
+  FlatList, 
+  RefreshControl, 
+  Pressable,
+  Platform,
+  Image,
+  ScrollView,
+} from 'react-native';
 import { router } from 'expo-router';
-import { YStack, XStack, Text, Spinner, ScrollView } from 'tamagui';
-import { Feather } from '@expo/vector-icons';
-import { Card } from '@components/ui/Card';
-import { Button } from '@components/ui/Button';
+import { Spinner, isWeb, useMedia } from 'tamagui';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@stores/authStore';
 import type {
   Child,
@@ -17,27 +25,37 @@ import type {
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-/**
- * Risk level configuration for display
- */
-const RISK_LEVEL_CONFIG: Record<RiskLevel, { color: string; label: string }> = {
-  very_low: { color: '#059669', label: 'Muy Bajo' },
-  low: { color: '#22c55e', label: 'Bajo' },
-  medium: { color: '#f59e0b', label: 'Medio' },
-  high: { color: '#ef4444', label: 'Alto' },
+const COLORS = {
+  primary: '#2B8B7B',
+  primaryDark: '#1E6B5E',
+  primaryLight: '#E8F5F0',
+  white: '#FFFFFF',
+  black: '#1A1A1A',
+  gray: '#6B7280',
+  grayLight: '#F3F4F6',
+  textPrimary: '#1F2937',
+  textSecondary: '#6B7280',
+  success: '#10B981',
+  successLight: '#D1FAE5',
+  warning: '#F59E0B',
+  warningLight: '#FEF3C7',
+  danger: '#EF4444',
+  dangerLight: '#FEE2E2',
+  purple: '#8B5CF6',
 };
 
-/**
- * Diagnosis configuration for display
- */
-const DIAGNOSIS_CONFIG: Record<Diagnosis, { color: string; label: string; icon: 'check-circle' | 'alert-circle' }> = {
-  positive: { color: '#ef4444', label: 'Positivo', icon: 'alert-circle' },
-  negative: { color: '#22c55e', label: 'Negativo', icon: 'check-circle' },
+const RISK_LEVEL_CONFIG: Record<RiskLevel, { color: string; bgColor: string; label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  very_low: { color: COLORS.success, bgColor: COLORS.successLight, label: 'Muy Bajo', icon: 'checkmark-circle' },
+  low: { color: COLORS.success, bgColor: COLORS.successLight, label: 'Bajo', icon: 'checkmark-circle' },
+  medium: { color: COLORS.warning, bgColor: COLORS.warningLight, label: 'Medio', icon: 'alert-circle' },
+  high: { color: COLORS.danger, bgColor: COLORS.dangerLight, label: 'Alto', icon: 'warning' },
 };
 
-/**
- * Format date for display in Spanish
- */
+const DIAGNOSIS_CONFIG: Record<Diagnosis, { color: string; bgColor: string; label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  positive: { color: COLORS.danger, bgColor: COLORS.dangerLight, label: 'Positivo', icon: 'alert-circle' },
+  negative: { color: COLORS.success, bgColor: COLORS.successLight, label: 'Negativo', icon: 'checkmark-circle' },
+};
+
 function formatDate(dateString: string): string {
   const date = new Date(dateString);
   return date.toLocaleDateString('es-ES', {
@@ -60,88 +78,39 @@ function EvaluationCard({ evaluation, childName, onPress }: EvaluationCardProps)
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
 
   return (
-    <Card
-      pressable
-      elevation="small"
-      fullWidth
-      marginBottom="$2"
+    <Pressable 
+      style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
       onPress={onPress}
     >
-      <YStack gap="$3">
-        {/* Header with child name and date */}
-        <XStack justifyContent="space-between" alignItems="flex-start">
-          <YStack gap="$1" flex={1}>
-            <Text fontSize="$4" fontWeight="600" color="$textPrimary">
-              {childName}
-            </Text>
-            <Text fontSize="$2" color="$textSecondary">
-              {formatDate(evaluation.evaluated_at)}
-            </Text>
-          </YStack>
-          <Feather name="chevron-right" size={20} color="#9E9E9E" />
-        </XStack>
+      <View style={styles.evaluationHeader}>
+        <View style={styles.evaluationInfo}>
+          <Text style={styles.childName}>{childName}</Text>
+          <Text style={styles.evaluationDate}>{formatDate(evaluation.evaluated_at)}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={COLORS.gray} />
+      </View>
 
-        {/* Result row */}
-        <XStack gap="$3" alignItems="center">
-          {/* Risk level badge */}
-          <XStack
-            backgroundColor={`${riskConfig.color}20`}
-            paddingHorizontal="$3"
-            paddingVertical="$1"
-            borderRadius="$2"
-            alignItems="center"
-            gap="$1"
-          >
-            <Feather
-              name={evaluation.risk_level === 'high' ? 'alert-triangle' : 'activity'}
-              size={14}
-              color={riskConfig.color}
-            />
-            <Text fontSize="$2" fontWeight="600" color={riskConfig.color}>
-              {riskConfig.label}
-            </Text>
-          </XStack>
+      <View style={styles.badgesContainer}>
+        <View style={[styles.badge, { backgroundColor: riskConfig.bgColor }]}>
+          <Ionicons name={riskConfig.icon} size={14} color={riskConfig.color} />
+          <Text style={[styles.badgeText, { color: riskConfig.color }]}>{riskConfig.label}</Text>
+        </View>
 
-          {/* Diagnosis badge */}
-          <XStack
-            backgroundColor={`${diagnosisConfig.color}20`}
-            paddingHorizontal="$3"
-            paddingVertical="$1"
-            borderRadius="$2"
-            alignItems="center"
-            gap="$1"
-          >
-            <Feather name={diagnosisConfig.icon} size={14} color={diagnosisConfig.color} />
-            <Text fontSize="$2" fontWeight="600" color={diagnosisConfig.color}>
-              {diagnosisConfig.label}
-            </Text>
-          </XStack>
+        <View style={[styles.badge, { backgroundColor: diagnosisConfig.bgColor }]}>
+          <Ionicons name={diagnosisConfig.icon} size={14} color={diagnosisConfig.color} />
+          <Text style={[styles.badgeText, { color: diagnosisConfig.color }]}>{diagnosisConfig.label}</Text>
+        </View>
 
-          {/* Probability */}
-          <Text fontSize="$2" color="$textSecondary">
-            {evaluation.probability.toFixed(1)}%
-          </Text>
-        </XStack>
+        <Text style={styles.probabilityText}>{evaluation.probability.toFixed(1)}%</Text>
+      </View>
 
-        {/* Simulation badge if applicable */}
-        {evaluation.is_simulation && (
-          <XStack
-            backgroundColor="rgba(139, 92, 246, 0.1)"
-            paddingHorizontal="$2"
-            paddingVertical="$1"
-            borderRadius="$2"
-            alignItems="center"
-            gap="$1"
-            alignSelf="flex-start"
-          >
-            <Feather name="zap" size={12} color="#8b5cf6" />
-            <Text fontSize="$1" color="#8b5cf6" fontWeight="500">
-              Simulacion
-            </Text>
-          </XStack>
-        )}
-      </YStack>
-    </Card>
+      {evaluation.is_simulation && (
+        <View style={styles.simulationBadge}>
+          <Ionicons name="flash" size={12} color={COLORS.purple} />
+          <Text style={styles.simulationText}>Simulacion</Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -153,223 +122,36 @@ interface FilterChipProps {
 
 function FilterChip({ label, selected, onPress }: FilterChipProps) {
   return (
-    <Button
-      variant={selected ? 'primary' : 'outline'}
-      size="small"
+    <Pressable
+      style={[styles.filterChip, selected && styles.filterChipSelected]}
       onPress={onPress}
     >
-      <Text
-        color={selected ? 'white' : '$primary'}
-        fontWeight="500"
-        fontSize="$2"
-      >
+      <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>
         {label}
       </Text>
-    </Button>
+    </Pressable>
   );
 }
 
-function EmptyState({ hasFilter }: { hasFilter: boolean }) {
+function EmptyState({ hasFilter, onNewEvaluation }: { hasFilter: boolean; onNewEvaluation: () => void }) {
   return (
-    <YStack
-      flex={1}
-      justifyContent="center"
-      alignItems="center"
-      padding="$4"
-      gap="$4"
-    >
-      <YStack
-        width={80}
-        height={80}
-        backgroundColor="$primary"
-        borderRadius={40}
-        alignItems="center"
-        justifyContent="center"
-        opacity={0.2}
-      >
-        <Feather name="bar-chart-2" size={40} color="#4CAF50" />
-      </YStack>
-      <YStack alignItems="center" gap="$2">
-        <Text fontSize="$5" fontWeight="600" color="$textPrimary" textAlign="center">
-          {hasFilter ? 'No hay evaluaciones para este nino' : 'No hay evaluaciones'}
-        </Text>
-        <Text fontSize="$3" color="$textSecondary" textAlign="center">
-          {hasFilter
-            ? 'Selecciona otro nino o realiza una nueva evaluacion.'
-            : 'Realiza la primera evaluacion para ver el historial aqui.'}
-        </Text>
-      </YStack>
-      <Button
-        variant="primary"
-        size="large"
-        onPress={() => router.push('/(app)/(tabs)/evaluations/select-child')}
-        marginTop="$2"
-      >
-        <XStack gap="$2" alignItems="center">
-          <Feather name="plus" size={18} color="white" />
-          <Text color="white" fontWeight="600">Nueva Evaluacion</Text>
-        </XStack>
-      </Button>
-    </YStack>
-  );
-}
-
-/**
- * Simple trend chart component
- */
-function TrendChart({ evaluations }: { evaluations: EvaluationResult[] }) {
-  const screenWidth = Dimensions.get('window').width;
-  const chartWidth = screenWidth - 64; // padding
-  const chartHeight = 120;
-  const maxPoints = 7;
-
-  // Get last N evaluations sorted by date ascending for trend
-  const chartData = useMemo(() => {
-    const sorted = [...evaluations]
-      .sort((a, b) => new Date(a.evaluated_at).getTime() - new Date(b.evaluated_at).getTime())
-      .slice(-maxPoints);
-    return sorted;
-  }, [evaluations]);
-
-  if (chartData.length < 2) {
-    return null;
-  }
-
-  // Calculate positions
-  const padding = 20;
-  const availableWidth = chartWidth - padding * 2;
-  const availableHeight = chartHeight - padding * 2;
-  const stepX = availableWidth / (chartData.length - 1);
-
-  const points = chartData.map((item, index) => ({
-    x: padding + index * stepX,
-    y: padding + availableHeight - (item.probability / 100) * availableHeight,
-    probability: item.probability,
-    date: new Date(item.evaluated_at),
-  }));
-
-  return (
-    <YStack
-      backgroundColor="$backgroundSecondary"
-      padding="$4"
-      borderRadius="$3"
-      marginBottom="$4"
-    >
-      <Text fontSize="$3" fontWeight="600" color="$textPrimary" marginBottom="$3">
-        Tendencia de Probabilidad
+    <View style={styles.emptyState}>
+      <View style={styles.emptyIconContainer}>
+        <Ionicons name="bar-chart-outline" size={48} color={COLORS.primary} />
+      </View>
+      <Text style={styles.emptyTitle}>
+        {hasFilter ? 'No hay evaluaciones para este niño' : 'No hay evaluaciones'}
       </Text>
-      <YStack height={chartHeight} position="relative">
-        {/* Y-axis labels */}
-        <Text
-          position="absolute"
-          left={0}
-          top={padding - 8}
-          fontSize="$1"
-          color="$textMuted"
-        >
-          100%
-        </Text>
-        <Text
-          position="absolute"
-          left={0}
-          top={padding + availableHeight / 2 - 8}
-          fontSize="$1"
-          color="$textMuted"
-        >
-          50%
-        </Text>
-        <Text
-          position="absolute"
-          left={0}
-          bottom={padding - 8}
-          fontSize="$1"
-          color="$textMuted"
-        >
-          0%
-        </Text>
-
-        {/* Grid lines */}
-        <YStack
-          position="absolute"
-          left={padding}
-          right={padding}
-          top={padding}
-          height={1}
-          backgroundColor="$borderColor"
-          opacity={0.3}
-        />
-        <YStack
-          position="absolute"
-          left={padding}
-          right={padding}
-          top={padding + availableHeight / 2}
-          height={1}
-          backgroundColor="$borderColor"
-          opacity={0.3}
-        />
-        <YStack
-          position="absolute"
-          left={padding}
-          right={padding}
-          bottom={padding}
-          height={1}
-          backgroundColor="$borderColor"
-          opacity={0.3}
-        />
-
-        {/* Data points */}
-        {points.map((point, index) => {
-          const color = point.probability > 70 ? '#ef4444' : point.probability > 50 ? '#f59e0b' : '#22c55e';
-          return (
-            <YStack
-              key={index}
-              position="absolute"
-              left={point.x - 6}
-              top={point.y - 6}
-              width={12}
-              height={12}
-              backgroundColor={color}
-              borderRadius={6}
-              borderWidth={2}
-              borderColor="white"
-            />
-          );
-        })}
-
-        {/* Connecting lines (simplified - using overlapping views) */}
-        {points.slice(1).map((point, index) => {
-          const prevPoint = points[index];
-          const dx = point.x - prevPoint.x;
-          const dy = point.y - prevPoint.y;
-          const length = Math.sqrt(dx * dx + dy * dy);
-          const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-
-          return (
-            <YStack
-              key={`line-${index}`}
-              position="absolute"
-              left={prevPoint.x}
-              top={prevPoint.y - 1}
-              width={length}
-              height={2}
-              backgroundColor="#4CAF50"
-              opacity={0.6}
-              style={{ transform: [{ rotate: `${angle}deg` }], transformOrigin: 'left center' }}
-            />
-          );
-        })}
-      </YStack>
-
-      {/* X-axis date labels */}
-      <XStack justifyContent="space-between" paddingHorizontal="$2" marginTop="$2">
-        <Text fontSize="$1" color="$textMuted">
-          {new Date(chartData[0].evaluated_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-        </Text>
-        <Text fontSize="$1" color="$textMuted">
-          {new Date(chartData[chartData.length - 1].evaluated_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-        </Text>
-      </XStack>
-    </YStack>
+      <Text style={styles.emptyDescription}>
+        {hasFilter
+          ? 'Selecciona otro niño o realiza una nueva evaluación.'
+          : 'Realiza la primera evaluación para ver el historial aquí.'}
+      </Text>
+      <Pressable style={styles.newEvaluationButton} onPress={onNewEvaluation}>
+        <Ionicons name="add" size={20} color={COLORS.white} />
+        <Text style={styles.newEvaluationButtonText}>Nueva Evaluación</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -381,8 +163,8 @@ export default function HistoryScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { token } = useAuthStore();
+  const media = useMedia();
 
-  // Create child map for quick lookup
   const childMap = useMemo(() => {
     const map: Record<string, Child> = {};
     children.forEach((child) => {
@@ -391,7 +173,6 @@ export default function HistoryScreen() {
     return map;
   }, [children]);
 
-  // Filter evaluations by selected child
   const filteredEvaluations = useMemo(() => {
     if (!selectedChildId) {
       return evaluations;
@@ -406,7 +187,6 @@ export default function HistoryScreen() {
     setError(null);
 
     try {
-      // Fetch children and evaluations in parallel
       const [childrenResponse, evaluationsResponse] = await Promise.all([
         fetch(`${API_BASE_URL}/api/v1/children`, {
           method: 'GET',
@@ -426,7 +206,7 @@ export default function HistoryScreen() {
 
       if (!childrenResponse.ok || !evaluationsResponse.ok) {
         if (childrenResponse.status === 401 || evaluationsResponse.status === 401) {
-          setError('Tu sesion ha expirado. Por favor, inicia sesion nuevamente.');
+          setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
           return;
         }
         throw new Error('Error al cargar los datos');
@@ -437,7 +217,7 @@ export default function HistoryScreen() {
 
       setChildren(childrenData.children);
       setEvaluations(evaluationsData.evaluations);
-    } catch (_err) {
+    } catch {
       setError('No se pudo cargar el historial. Por favor, intenta de nuevo.');
     } finally {
       setIsLoading(false);
@@ -456,133 +236,393 @@ export default function HistoryScreen() {
 
   const handleEvaluationPress = useCallback((evaluation: EvaluationResult) => {
     router.push({
-      pathname: '/(app)/(tabs)/evaluations/results',
-      params: {
-        diagnosis: evaluation.diagnosis,
-        probability: evaluation.probability.toString(),
-        riskLevel: evaluation.risk_level,
-        isSimulation: evaluation.is_simulation.toString(),
-        childId: evaluation.child_id,
-      },
+      pathname: '/(app)/(tabs)/history/[id]',
+      params: { id: evaluation.id },
     });
   }, []);
 
-  const handleFilterChange = useCallback((childId: string | null) => {
-    setSelectedChildId(childId);
+  const handleNewEvaluation = useCallback(() => {
+    router.push('/(app)/(tabs)/evaluations/select-child');
   }, []);
 
-  // Loading state
-  if (isLoading) {
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <Spinner size="large" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Cargando historial...</Text>
+        </View>
+      );
+    }
+
+    if (error) {
+      return (
+        <View style={styles.errorContainer}>
+          <View style={styles.errorIconContainer}>
+            <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
+          </View>
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable style={styles.retryButton} onPress={() => fetchData()}>
+            <Text style={styles.retryButtonText}>Reintentar</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (evaluations.length === 0) {
+      return <EmptyState hasFilter={false} onNewEvaluation={handleNewEvaluation} />;
+    }
+
     return (
-      <YStack flex={1} backgroundColor="$background" justifyContent="center" alignItems="center">
-        <Spinner size="large" color="$primary" />
-        <Text marginTop="$3" color="$textSecondary">Cargando historial...</Text>
-      </YStack>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <YStack
-        flex={1}
-        backgroundColor="$background"
-        justifyContent="center"
-        alignItems="center"
-        padding="$4"
-        gap="$4"
-      >
-        <Feather name="alert-circle" size={48} color="#F44336" />
-        <Text fontSize="$4" color="$danger" textAlign="center">
-          {error}
-        </Text>
-        <Button variant="outline" onPress={() => fetchData()}>
-          Reintentar
-        </Button>
-      </YStack>
-    );
-  }
-
-  // Empty state (no evaluations at all)
-  if (evaluations.length === 0) {
-    return (
-      <YStack flex={1} backgroundColor="$background">
-        <EmptyState hasFilter={false} />
-      </YStack>
-    );
-  }
-
-  return (
-    <YStack flex={1} backgroundColor="$background">
-      {/* Header */}
-      <XStack
-        paddingHorizontal="$4"
-        paddingVertical="$3"
-        alignItems="center"
-      >
-        <Text fontSize="$5" fontWeight="600" color="$textPrimary">
-          Historial
-        </Text>
-      </XStack>
-
-      {/* Filter chips */}
-      {children.length > 0 && (
-        <YStack paddingHorizontal="$4" marginBottom="$3">
-          <Text fontSize="$2" color="$textSecondary" marginBottom="$2">
-            Filtrar por nino:
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <XStack gap="$2" paddingRight="$4">
-              <FilterChip
-                label="Todos"
-                selected={selectedChildId === null}
-                onPress={() => handleFilterChange(null)}
-              />
-              {children.map((child) => (
+      <>
+        {/* Filter chips */}
+        {children.length > 0 && (
+          <View style={styles.filterSection}>
+            <Text style={styles.filterLabel}>Filtrar por niño:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.filterChipsContainer}>
                 <FilterChip
-                  key={child.id}
-                  label={child.name}
-                  selected={selectedChildId === child.id}
-                  onPress={() => handleFilterChange(child.id)}
+                  label="Todos"
+                  selected={selectedChildId === null}
+                  onPress={() => setSelectedChildId(null)}
                 />
-              ))}
-            </XStack>
-          </ScrollView>
-        </YStack>
-      )}
+                {children.map((child) => (
+                  <FilterChip
+                    key={child.id}
+                    label={child.name}
+                    selected={selectedChildId === child.id}
+                    onPress={() => setSelectedChildId(child.id)}
+                  />
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        )}
 
-      {/* Trend chart */}
-      {filteredEvaluations.length >= 2 && (
-        <YStack paddingHorizontal="$4">
-          <TrendChart evaluations={filteredEvaluations} />
-        </YStack>
-      )}
+        {/* Evaluations list */}
+        {filteredEvaluations.length === 0 ? (
+          <EmptyState hasFilter={selectedChildId !== null} onNewEvaluation={handleNewEvaluation} />
+        ) : (
+          <FlatList
+            data={filteredEvaluations}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => (
+              <EvaluationCard
+                evaluation={item}
+                childName={childMap[item.child_id]?.name || 'Niño'}
+                onPress={() => handleEvaluationPress(item)}
+              />
+            )}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}
+                colors={[COLORS.primary]}
+                tintColor={COLORS.primary}
+              />
+            }
+          />
+        )}
+      </>
+    );
+  };
 
-      {/* Evaluations list or empty state */}
-      {filteredEvaluations.length === 0 ? (
-        <EmptyState hasFilter={selectedChildId !== null} />
-      ) : (
-        <FlatList
-          data={filteredEvaluations}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}
-          renderItem={({ item }) => (
-            <EvaluationCard
-              evaluation={item}
-              childName={childMap[item.child_id]?.name || 'Nino'}
-              onPress={() => handleEvaluationPress(item)}
-            />
-          )}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              colors={['#4CAF50']}
-              tintColor="#4CAF50"
-            />
-          }
+  // Web Layout
+  if (isWeb && media.gtMd) {
+    return (
+      <View style={styles.webContainer}>
+        <View style={styles.webCard}>
+          <Text style={styles.webTitle}>Historial de Evaluaciones</Text>
+          <Text style={styles.webSubtitle}>
+            Consulta todas las evaluaciones realizadas
+          </Text>
+          {renderContent()}
+        </View>
+      </View>
+    );
+  }
+
+  // Mobile Layout
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Image
+          source={require('../../../../assets/images/logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
         />
-      )}
-    </YStack>
+        <Text style={styles.headerTitle}>Historial de Evaluaciones</Text>
+      </View>
+
+      {/* Card */}
+      <View style={styles.card}>
+        {renderContent()}
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.primaryLight,
+  },
+  header: {
+    backgroundColor: COLORS.primary,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 40,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  logo: {
+    width: 140,
+    height: 50,
+    marginBottom: 12,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  card: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    marginHorizontal: 16,
+    marginTop: -20,
+    borderRadius: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+    marginBottom: 16,
+    overflow: 'hidden',
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+    gap: 16,
+  },
+  errorIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: COLORS.dangerLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+  },
+  retryButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  filterSection: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  filterLabel: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginBottom: 8,
+  },
+  filterChipsContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingRight: 16,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.white,
+  },
+  filterChipSelected: {
+    backgroundColor: COLORS.primary,
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: COLORS.primary,
+  },
+  filterChipTextSelected: {
+    color: COLORS.white,
+  },
+  listContent: {
+    padding: 16,
+    gap: 12,
+  },
+  evaluationCard: {
+    backgroundColor: COLORS.grayLight,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  evaluationCardPressed: {
+    opacity: 0.7,
+  },
+  evaluationHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  evaluationInfo: {
+    flex: 1,
+  },
+  childName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  evaluationDate: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  badgesContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center',
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  probabilityText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  simulationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    gap: 4,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  simulationText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: COLORS.purple,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+    gap: 16,
+  },
+  emptyIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  emptyDescription: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  newEvaluationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 24,
+    gap: 8,
+    marginTop: 8,
+  },
+  newEvaluationButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+
+  // Web styles
+  webContainer: {
+    flex: 1,
+    backgroundColor: COLORS.primaryLight,
+    padding: 32,
+  },
+  webCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: 24,
+    padding: 32,
+    maxWidth: 800,
+    alignSelf: 'center',
+    width: '100%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  webTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  webSubtitle: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    marginBottom: 24,
+  },
+});

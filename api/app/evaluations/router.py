@@ -259,6 +259,63 @@ async def create_evaluation(
 
 
 @router.get(
+    "/{evaluation_id}",
+    response_model=EvaluationResponse,
+)
+async def get_evaluation(
+    evaluation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Evaluation:
+    """Get a specific evaluation by ID.
+
+    Only returns evaluations for children belonging to the current user.
+
+    Args:
+        evaluation_id: The UUID of the evaluation to retrieve.
+        db: Database session.
+        current_user: The authenticated user.
+
+    Returns:
+        The evaluation if found and authorized.
+
+    Raises:
+        HTTPException: If evaluation not found or unauthorized.
+    """
+    # Get the evaluation
+    result = await db.execute(
+        select(Evaluation).where(
+            Evaluation.id == evaluation_id,
+            Evaluation.deleted_at.is_(None),
+        )
+    )
+    evaluation = result.scalar_one_or_none()
+
+    if evaluation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Evaluation not found",
+        )
+
+    # Validate that the evaluation belongs to a child owned by the user
+    child_result = await db.execute(
+        select(Child).where(
+            Child.id == evaluation.child_id,
+            Child.deleted_at.is_(None),
+        )
+    )
+    child = child_result.scalar_one_or_none()
+
+    if child is None or child.parent_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view this evaluation",
+        )
+
+    return evaluation
+
+
+@router.get(
     "",
     response_model=EvaluationsListResponse,
 )
