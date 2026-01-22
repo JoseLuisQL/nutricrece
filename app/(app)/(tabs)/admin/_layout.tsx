@@ -5,6 +5,7 @@ export default function AdminLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="new-user" />
+      <Stack.Screen name="user-detail" />
     </Stack>
   );
 }

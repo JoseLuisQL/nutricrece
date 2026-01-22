@@ -384,17 +384,8 @@ export default function UsersListScreen() {
   }, []);
 
   const handleViewUser = useCallback((userId: string) => {
-    // For now, show an alert with user details
-    // Future: navigate to user detail screen
-    const selectedUser = users.find(u => u.id === userId);
-    if (selectedUser) {
-      Alert.alert(
-        'Detalle de Usuario',
-        `Nombre: ${selectedUser.first_name} ${selectedUser.last_name}\nEmail: ${selectedUser.email}\nRol: ${ROLE_CONFIG[selectedUser.role].label}\nEstado: ${selectedUser.is_active ? 'Activo' : 'Inactivo'}\nRegistrado: ${formatDate(selectedUser.created_at)}`,
-        [{ text: 'Cerrar' }]
-      );
-    }
-  }, [users]);
+    router.push(`/(app)/(tabs)/admin/user-detail?id=${userId}`);
+  }, []);
 
   const handleDeleteUser = useCallback((userId: string) => {
     const selectedUser = users.find(u => u.id === userId);
