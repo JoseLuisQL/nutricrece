@@ -1,25 +1,19 @@
-import { useState, memo } from 'react';
+import { memo } from 'react';
 import {
   View,
   Text,
   ScrollView,
-  Modal,
   Pressable,
   StyleSheet,
   Platform,
   Image,
-  Alert,
-  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-import { Input } from '@components/ui/Input';
 import type { UserRole } from '@/types';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
 const COLORS = {
   primary: '#2B8B7B',
@@ -122,19 +116,54 @@ const SectionTitle = memo(function SectionTitle({ title, delay }: { title: strin
   );
 });
 
+// User Profile Card Component
+interface ProfileCardProps {
+  index: number;
+  initials: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  role?: UserRole;
+}
+
+const ProfileCard = memo(function ProfileCard({
+  index,
+  initials,
+  firstName,
+  lastName,
+  email,
+  role,
+}: ProfileCardProps) {
+  return (
+    <Animated.View
+      style={styles.profileCard}
+      entering={FadeInDown.delay(index * 100).duration(400).springify()}
+      layout={Layout.springify()}
+    >
+      <View style={styles.profileAvatarContainer}>
+        <View style={styles.profileAvatarInner}>
+          <Text style={styles.profileAvatarText}>{initials}</Text>
+        </View>
+      </View>
+      <View style={styles.profileInfo}>
+        <Text style={styles.profileName}>
+          {firstName} {lastName}
+        </Text>
+        <Text style={styles.profileEmail}>{email}</Text>
+        <View style={styles.roleBadge}>
+          <Ionicons name="shield-checkmark" size={12} color={COLORS.blue} />
+          <Text style={styles.roleBadgeText}>
+            {role ? ROLE_LABELS[role] : ''}
+          </Text>
+        </View>
+      </View>
+    </Animated.View>
+  );
+});
+
 export default function ProfileScreen() {
-  const { user, token, logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const media = useMedia();
-
-  // Modal states
-  const [changePasswordVisible, setChangePasswordVisible] = useState(false);
-
-  // Form states for password change
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const handleLogout = async () => {
     await logout();
@@ -150,65 +179,7 @@ export default function ProfileScreen() {
   };
 
   const openChangePassword = () => {
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setErrors({});
-    setChangePasswordVisible(true);
-  };
-
-  const handleChangePassword = async () => {
-    const newErrors: Record<string, string> = {};
-    if (!currentPassword) {
-      newErrors.currentPassword = 'La contrasena actual es requerida';
-    }
-    if (!newPassword) {
-      newErrors.newPassword = 'La nueva contrasena es requerida';
-    } else if (newPassword.length < 8) {
-      newErrors.newPassword = 'La contrasena debe tener al menos 8 caracteres';
-    }
-    if (!confirmPassword) {
-      newErrors.confirmPassword = 'Confirma la nueva contrasena';
-    } else if (newPassword !== confirmPassword) {
-      newErrors.confirmPassword = 'Las contrasenas no coinciden';
-    }
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/users/me/password`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          current_password: currentPassword,
-          new_password: newPassword,
-        }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        if (data.detail === 'Current password is incorrect') {
-          setErrors({ currentPassword: 'La contrasena actual es incorrecta' });
-        } else {
-          Alert.alert('Error', data.detail || 'Error al cambiar la contrasena');
-        }
-        return;
-      }
-
-      setChangePasswordVisible(false);
-      Alert.alert('Exito', 'Contrasena cambiada correctamente');
-    } catch {
-      Alert.alert('Error', 'Error de conexion. Intenta de nuevo.');
-    } finally {
-      setLoading(false);
-    }
+    router.push('/(app)/(tabs)/profile/change-password');
   };
 
   // Get user initials for avatar
@@ -217,129 +188,6 @@ export default function ProfileScreen() {
     const lastInitial = user?.last_name?.charAt(0) || '';
     return `${firstInitial}${lastInitial}`.toUpperCase();
   };
-
-  // User Profile Card Component
-  const ProfileCard = memo(function ProfileCard({ index }: { index: number }) {
-    return (
-      <Animated.View
-        style={styles.profileCard}
-        entering={FadeInDown.delay(index * 100).duration(400).springify()}
-        layout={Layout.springify()}
-      >
-        <View style={styles.profileAvatarContainer}>
-          <View style={styles.profileAvatarInner}>
-            <Text style={styles.profileAvatarText}>{getInitials()}</Text>
-          </View>
-        </View>
-        <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>
-            {user?.first_name} {user?.last_name}
-          </Text>
-          <Text style={styles.profileEmail}>{user?.email}</Text>
-          <View style={styles.roleBadge}>
-            <Ionicons name="shield-checkmark" size={12} color={COLORS.blue} />
-            <Text style={styles.roleBadgeText}>
-              {user?.role ? ROLE_LABELS[user.role] : ''}
-            </Text>
-          </View>
-        </View>
-      </Animated.View>
-    );
-  });
-
-  // Modal Change Password
-  const renderChangePasswordModal = () => (
-    <Modal
-      visible={changePasswordVisible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={() => setChangePasswordVisible(false)}
-    >
-      <View style={styles.modalContainer}>
-        {/* Modal Header */}
-        <View style={styles.modalHeader}>
-          <Pressable
-            style={({ pressed }) => [styles.modalCloseButton, pressed && styles.modalCloseButtonPressed]}
-            onPress={() => setChangePasswordVisible(false)}
-          >
-            <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-          </Pressable>
-          <Text style={styles.modalTitle}>Cambiar Contrasena</Text>
-          <View style={styles.modalPlaceholder} />
-        </View>
-
-        {/* Modal Content */}
-        <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalScrollContent}>
-          <View style={styles.modalIconContainer}>
-            <View style={[styles.modalIconCircle, { borderColor: COLORS.warning }]}>
-              <Ionicons name="lock-closed" size={32} color={COLORS.warning} />
-            </View>
-          </View>
-
-          <Text style={styles.modalDescription}>
-            Por seguridad, introduce tu contrasena actual antes de crear una nueva.
-          </Text>
-
-          <View style={styles.modalForm}>
-            <Input
-              label="Contrasena Actual"
-              placeholder="Tu contrasena actual"
-              type="password"
-              value={currentPassword}
-              onChangeText={setCurrentPassword}
-              errorMessage={errors.currentPassword}
-              fullWidth
-            />
-            <Input
-              label="Nueva Contrasena"
-              placeholder="Minimo 8 caracteres"
-              type="password"
-              value={newPassword}
-              onChangeText={setNewPassword}
-              errorMessage={errors.newPassword}
-              fullWidth
-            />
-            <Input
-              label="Confirmar Nueva Contrasena"
-              placeholder="Repite la nueva contrasena"
-              type="password"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              errorMessage={errors.confirmPassword}
-              fullWidth
-            />
-          </View>
-
-          {/* Password strength info */}
-          <View style={styles.infoContainer}>
-            <Ionicons name="information-circle" size={18} color={COLORS.primary} />
-            <Text style={styles.infoText}>
-              Tu contrasena debe tener al menos 8 caracteres. Te recomendamos usar una combinacion de letras, numeros y simbolos.
-            </Text>
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.primaryButtonPressed,
-              loading && styles.buttonDisabled,
-            ]}
-            onPress={handleChangePassword}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color={COLORS.white} />
-            ) : (
-              <>
-                <Ionicons name="key" size={20} color={COLORS.white} />
-                <Text style={styles.primaryButtonText}>Cambiar Contrasena</Text>
-              </>
-            )}
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
-  );
 
   // Web Layout - Centered card approach
   if (isWeb && media.gtMd) {
@@ -357,7 +205,14 @@ export default function ProfileScreen() {
             </View>
 
             {/* Profile Card */}
-            <ProfileCard index={0} />
+            <ProfileCard
+              index={0}
+              initials={getInitials()}
+              firstName={user?.first_name}
+              lastName={user?.last_name}
+              email={user?.email}
+              role={user?.role}
+            />
 
             {/* Account Section */}
             <SectionTitle title="CUENTA" delay={100} />
@@ -407,9 +262,6 @@ export default function ProfileScreen() {
             </Animated.View>
           </View>
         </ScrollView>
-
-        {/* Modals */}
-        {renderChangePasswordModal()}
       </View>
     );
   }
@@ -432,7 +284,14 @@ export default function ProfileScreen() {
           <Text style={styles.cardSubtitle}>Administra tu cuenta y preferencias</Text>
 
           {/* Profile Card */}
-          <ProfileCard index={0} />
+          <ProfileCard
+            index={0}
+            initials={getInitials()}
+            firstName={user?.first_name}
+            lastName={user?.last_name}
+            email={user?.email}
+            role={user?.role}
+          />
 
           {/* Account Section */}
           <SectionTitle title="CUENTA" delay={200} />
@@ -486,9 +345,6 @@ export default function ProfileScreen() {
           </Animated.View>
         </Animated.View>
       </ScrollView>
-
-      {/* Modals */}
-      {renderChangePasswordModal()}
     </View>
   );
 }
@@ -695,110 +551,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.danger,
-  },
-
-  // Modal styles
-  modalContainer: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'ios' ? 16 : 16,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  modalCloseButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalCloseButtonPressed: {
-    backgroundColor: COLORS.grayLight,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-  modalPlaceholder: {
-    width: 40,
-  },
-  modalContent: {
-    flex: 1,
-  },
-  modalScrollContent: {
-    padding: 24,
-  },
-  modalIconContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  modalIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 3,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalDescription: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 20,
-  },
-  modalForm: {
-    gap: 16,
-    marginBottom: 24,
-  },
-
-  // Primary Button
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 28,
-    gap: 8,
-  },
-  primaryButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.white,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-
-  // Info Container
-  infoContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    marginBottom: 24,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 13,
-    color: COLORS.primaryDark,
-    lineHeight: 18,
   },
 
   // Web Layout - Centered card approach (matching other modules)
