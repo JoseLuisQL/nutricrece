@@ -102,3 +102,32 @@ export interface EvaluationsListResponse {
   skip: number;
   limit: number;
 }
+
+/**
+ * Admin user type matching backend AdminUserResponse schema.
+ * Includes deleted_at for soft-deleted users.
+ */
+export interface AdminUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  first_name: string;
+  last_name: string;
+  is_active: boolean;
+  consent_given: boolean;
+  consent_date: string | null;
+  last_login: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+/**
+ * Response from GET /api/v1/admin/users endpoint.
+ */
+export interface AdminUsersListResponse {
+  users: AdminUser[];
+  total: number;
+  skip: number;
+  limit: number;
+}

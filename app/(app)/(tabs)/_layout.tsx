@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { WebSidebar } from '@components/navigation/WebSidebar';
+import { useAuthStore } from '@stores/authStore';
 
 const BREAKPOINTS = {
   mobile: 768,
@@ -11,10 +12,11 @@ const BREAKPOINTS = {
 export default function TabsLayout() {
   const isWeb = Platform.OS === 'web';
   const { width } = useWindowDimensions();
-  
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === 'admin';
+
   const isSmallScreen = width < BREAKPOINTS.mobile;
   const isMediumScreen = width >= BREAKPOINTS.mobile && width < BREAKPOINTS.tablet;
-  const isLargeScreen = width >= BREAKPOINTS.tablet;
 
   // Web: pantallas pequeñas muestran tab bar, medianas/grandes muestran sidebar
   if (isWeb && !isSmallScreen) {
@@ -33,6 +35,7 @@ export default function TabsLayout() {
             <Tabs.Screen name="history" />
             <Tabs.Screen name="evaluations" />
             <Tabs.Screen name="profile" />
+            <Tabs.Screen name="admin" options={{ href: isAdmin ? undefined : null }} />
           </Tabs>
         </View>
       </View>
@@ -104,6 +107,12 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="cog" size={size} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="admin"
+        options={{
+          href: null, // Hide admin tab on mobile
         }}
       />
     </Tabs>

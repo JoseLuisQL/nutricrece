@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuthStore } from '@stores/authStore';
 
 const COLORS = {
   primary: '#2B8B7B',
@@ -18,6 +19,7 @@ interface NavItem {
   icon: keyof typeof Ionicons.glyphMap;
   iconActive: keyof typeof Ionicons.glyphMap;
   href: string;
+  adminOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -26,6 +28,7 @@ const navItems: NavItem[] = [
   { name: 'evaluations', title: 'Evaluaciones', icon: 'eye-outline', iconActive: 'eye', href: '/(app)/(tabs)/evaluations' },
   { name: 'history', title: 'Resultados', icon: 'document-text-outline', iconActive: 'document-text', href: '/(app)/(tabs)/history' },
   { name: 'profile', title: 'Configuración', icon: 'settings-outline', iconActive: 'settings', href: '/(app)/(tabs)/profile' },
+  { name: 'admin', title: 'Usuarios', icon: 'shield-outline', iconActive: 'shield', href: '/(app)/(tabs)/admin', adminOnly: true },
 ];
 
 interface WebSidebarProps {
@@ -34,6 +37,8 @@ interface WebSidebarProps {
 
 export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === 'admin';
 
   const isActive = (item: NavItem) => {
     if (item.name === 'home') {
@@ -41,6 +46,9 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
     }
     return pathname.includes(`/${item.name}`);
   };
+
+  // Filter nav items based on user role
+  const visibleNavItems = navItems.filter(item => !item.adminOnly || isAdmin);
 
   return (
     <View style={[styles.sidebar, collapsed && styles.sidebarCollapsed]}>
@@ -56,13 +64,13 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
         />
       )}
       <View style={styles.navItems}>
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const active = isActive(item);
           return (
             <Pressable
               key={item.name}
               style={[
-                styles.navItem, 
+                styles.navItem,
                 collapsed && styles.navItemCollapsed,
                 active && styles.navItemActive
               ]}
