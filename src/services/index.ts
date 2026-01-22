@@ -11,5 +11,5 @@ export type {
   CreateEvaluationResult,
 } from './evaluationService';
 
-export { listUsers, getUser, deleteUser, createUser } from './userService';
-export type { ListUsersParams, DeleteUserResult, CreateUserRequest, CreateUserResult, TechnicalUserRole } from './userService';
+export { listUsers, getUser, deleteUser, createUser, updateUser } from './userService';
+export type { ListUsersParams, DeleteUserResult, CreateUserRequest, CreateUserResult, TechnicalUserRole, UpdateUserRequest, UpdateUserResult } from './userService';

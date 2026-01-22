@@ -164,3 +164,52 @@ export async function createUser(
   const user = await response.json();
   return { success: true, user };
 }
+
+export interface UpdateUserRequest {
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  role?: UserRole;
+  is_active?: boolean;
+}
+
+export interface UpdateUserResult {
+  success: boolean;
+  user?: AdminUser;
+  error?: string;
+}
+
+export async function updateUser(
+  token: string,
+  userId: string,
+  userData: UpdateUserRequest
+): Promise<UpdateUserResult> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/users/${userId}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(userData),
+  });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      return { success: false, error: 'Tu sesion ha expirado. Por favor, inicia sesion nuevamente.' };
+    }
+    if (response.status === 403) {
+      return { success: false, error: 'No tienes permisos para editar usuarios.' };
+    }
+    if (response.status === 400) {
+      const data = await response.json();
+      return { success: false, error: data.detail || 'Error en los datos proporcionados.' };
+    }
+    if (response.status === 404) {
+      return { success: false, error: 'Usuario no encontrado.' };
+    }
+    return { success: false, error: 'Error al actualizar el usuario' };
+  }
+
+  const user = await response.json();
+  return { success: true, user };
+}

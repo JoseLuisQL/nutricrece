@@ -443,6 +443,16 @@ export default function UserDetailScreen() {
 
             {!isDeleted && (
               <Pressable
+                style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}
+                onPress={() => router.push(`/admin/edit-user?id=${user.id}`)}
+              >
+                <Ionicons name="create-outline" size={20} color={COLORS.info} />
+                <Text style={styles.editButtonText}>Editar Usuario</Text>
+              </Pressable>
+            )}
+
+            {!isDeleted && (
+              <Pressable
                 style={({ pressed }) => [
                   styles.deleteButton,
                   pressed && styles.deleteButtonPressed,
@@ -744,6 +754,26 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.primary,
+  },
+  editButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.infoLight,
+    paddingVertical: 14,
+    borderRadius: 28,
+    gap: 8,
+    borderWidth: 2,
+    borderColor: COLORS.info,
+  },
+  editButtonPressed: {
+    backgroundColor: COLORS.info,
+  },
+  editButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.info,
   },
   deleteButton: {
     flex: 1,

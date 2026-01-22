@@ -6,6 +6,7 @@ export default function AdminLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="new-user" />
       <Stack.Screen name="user-detail" />
+      <Stack.Screen name="edit-user" />
     </Stack>
   );
 }
