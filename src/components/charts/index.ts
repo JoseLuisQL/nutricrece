@@ -1,2 +1,1 @@
-// Chart components will be added here
-export {};
+export { TrendChart } from './TrendChart';

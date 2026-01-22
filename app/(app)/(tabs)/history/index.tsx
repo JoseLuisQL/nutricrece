@@ -1,9 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import {
   StyleSheet,
   View,
   Text,
-  FlatList,
   RefreshControl,
   Pressable,
   Platform,
@@ -13,7 +12,13 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  Layout,
+} from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { TrendChart } from '@components/charts';
 import type {
   Child,
   ChildrenListResponse,
@@ -35,6 +40,7 @@ const COLORS = {
   grayLight: '#F3F4F6',
   textPrimary: '#1F2937',
   textSecondary: '#6B7280',
+  border: '#E5E7EB',
   success: '#10B981',
   successLight: '#D1FAE5',
   warning: '#F59E0B',
@@ -56,7 +62,7 @@ const DIAGNOSIS_CONFIG: Record<Diagnosis, { color: string; bgColor: string; labe
   negative: { color: COLORS.success, bgColor: COLORS.successLight, label: 'Negativo', icon: 'checkmark-circle' },
 };
 
-function formatDate(dateString: string): string {
+function formatDateTime(dateString: string): string {
   const date = new Date(dateString);
   return date.toLocaleDateString('es-ES', {
     day: 'numeric',
@@ -67,63 +73,87 @@ function formatDate(dateString: string): string {
   });
 }
 
+// Evaluation Card Component
 interface EvaluationCardProps {
   evaluation: EvaluationResult;
   childName: string;
   onPress: () => void;
+  delay?: number;
 }
 
-function EvaluationCard({ evaluation, childName, onPress }: EvaluationCardProps) {
+const EvaluationCard = memo(function EvaluationCard({
+  evaluation,
+  childName,
+  onPress,
+  delay = 0
+}: EvaluationCardProps) {
   const riskConfig = RISK_LEVEL_CONFIG[evaluation.risk_level];
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
 
   return (
-    <Pressable 
-      style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
-      onPress={onPress}
+    <Animated.View
+      entering={FadeInDown.delay(delay).duration(400)}
+      layout={Layout.springify()}
     >
-      <View style={styles.evaluationHeader}>
-        <View style={styles.evaluationInfo}>
-          <Text style={styles.childName}>{childName}</Text>
-          <Text style={styles.evaluationDate}>{formatDate(evaluation.evaluated_at)}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={COLORS.gray} />
-      </View>
-
-      <View style={styles.badgesContainer}>
-        <View style={[styles.badge, { backgroundColor: riskConfig.bgColor }]}>
-          <Ionicons name={riskConfig.icon} size={14} color={riskConfig.color} />
-          <Text style={[styles.badgeText, { color: riskConfig.color }]}>{riskConfig.label}</Text>
-        </View>
-
-        <View style={[styles.badge, { backgroundColor: diagnosisConfig.bgColor }]}>
-          <Ionicons name={diagnosisConfig.icon} size={14} color={diagnosisConfig.color} />
-          <Text style={[styles.badgeText, { color: diagnosisConfig.color }]}>{diagnosisConfig.label}</Text>
+      <Pressable
+        style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
+        onPress={onPress}
+      >
+        <View style={styles.evaluationHeader}>
+          <View style={[styles.evaluationBadge, { backgroundColor: riskConfig.bgColor }]}>
+            <Ionicons name={riskConfig.icon} size={20} color={riskConfig.color} />
+          </View>
+          <View style={styles.evaluationInfo}>
+            <Text style={styles.childName}>{childName}</Text>
+            <Text style={styles.evaluationDate}>{formatDateTime(evaluation.evaluated_at)}</Text>
+          </View>
+          <View style={styles.evaluationArrow}>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+          </View>
         </View>
 
-        <Text style={styles.probabilityText}>{evaluation.probability.toFixed(1)}%</Text>
-      </View>
+        <View style={styles.badgesContainer}>
+          <View style={[styles.badge, { backgroundColor: riskConfig.bgColor }]}>
+            <Ionicons name={riskConfig.icon} size={14} color={riskConfig.color} />
+            <Text style={[styles.badgeText, { color: riskConfig.color }]}>Riesgo: {riskConfig.label}</Text>
+          </View>
 
-      {evaluation.is_simulation && (
-        <View style={styles.simulationBadge}>
-          <Ionicons name="flash" size={12} color={COLORS.purple} />
-          <Text style={styles.simulationText}>Simulacion</Text>
+          <View style={[styles.badge, { backgroundColor: diagnosisConfig.bgColor }]}>
+            <Ionicons name={diagnosisConfig.icon} size={14} color={diagnosisConfig.color} />
+            <Text style={[styles.badgeText, { color: diagnosisConfig.color }]}>{diagnosisConfig.label}</Text>
+          </View>
+
+          <View style={styles.probabilityBadge}>
+            <Text style={styles.probabilityText}>{evaluation.probability.toFixed(1)}%</Text>
+          </View>
         </View>
-      )}
-    </Pressable>
+
+        {evaluation.is_simulation && (
+          <View style={styles.simulationBadge}>
+            <Ionicons name="flash" size={12} color={COLORS.purple} />
+            <Text style={styles.simulationText}>Simulacion</Text>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
   );
-}
+});
 
+// Filter Chip Component
 interface FilterChipProps {
   label: string;
   selected: boolean;
   onPress: () => void;
 }
 
-function FilterChip({ label, selected, onPress }: FilterChipProps) {
+const FilterChip = memo(function FilterChip({ label, selected, onPress }: FilterChipProps) {
   return (
     <Pressable
-      style={[styles.filterChip, selected && styles.filterChipSelected]}
+      style={({ pressed }) => [
+        styles.filterChip,
+        selected && styles.filterChipSelected,
+        pressed && styles.filterChipPressed
+      ]}
       onPress={onPress}
     >
       <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>
@@ -131,27 +161,34 @@ function FilterChip({ label, selected, onPress }: FilterChipProps) {
       </Text>
     </Pressable>
   );
-}
+});
 
+// Empty State Component
 function EmptyState({ hasFilter, onNewEvaluation }: { hasFilter: boolean; onNewEvaluation: () => void }) {
   return (
-    <View style={styles.emptyState}>
+    <Animated.View
+      style={styles.emptyState}
+      entering={FadeIn.duration(400)}
+    >
       <View style={styles.emptyIconContainer}>
         <Ionicons name="bar-chart-outline" size={48} color={COLORS.primary} />
       </View>
       <Text style={styles.emptyTitle}>
-        {hasFilter ? 'No hay evaluaciones para este niño' : 'No hay evaluaciones'}
+        {hasFilter ? 'No hay evaluaciones para este nino' : 'No hay evaluaciones'}
       </Text>
       <Text style={styles.emptyDescription}>
         {hasFilter
-          ? 'Selecciona otro niño o realiza una nueva evaluación.'
-          : 'Realiza la primera evaluación para ver el historial aquí.'}
+          ? 'Selecciona otro nino o realiza una nueva evaluacion.'
+          : 'Realiza la primera evaluacion para ver el historial aqui.'}
       </Text>
-      <Pressable style={styles.newEvaluationButton} onPress={onNewEvaluation}>
+      <Pressable
+        style={({ pressed }) => [styles.newEvaluationButton, pressed && styles.newEvaluationButtonPressed]}
+        onPress={onNewEvaluation}
+      >
         <Ionicons name="add" size={20} color={COLORS.white} />
-        <Text style={styles.newEvaluationButtonText}>Nueva Evaluación</Text>
+        <Text style={styles.newEvaluationButtonText}>Nueva Evaluacion</Text>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -188,6 +225,17 @@ export default function HistoryScreen() {
     return evaluations.filter((e) => e.child_id === selectedChildId);
   }, [evaluations, selectedChildId]);
 
+  // Prepare chart data
+  const chartData = useMemo(() => {
+    return filteredEvaluations
+      .map((e) => ({
+        date: e.evaluated_at,
+        value: e.probability,
+        riskLevel: e.risk_level,
+      }))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }, [filteredEvaluations]);
+
   const fetchData = useCallback(async (showLoading = true) => {
     if (showLoading) {
       setIsLoading(true);
@@ -214,7 +262,7 @@ export default function HistoryScreen() {
 
       if (!childrenResponse.ok || !evaluationsResponse.ok) {
         if (childrenResponse.status === 401 || evaluationsResponse.status === 401) {
-          setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+          setError('Tu sesion ha expirado. Por favor, inicia sesion nuevamente.');
           return;
         }
         throw new Error('Error al cargar los datos');
@@ -224,7 +272,11 @@ export default function HistoryScreen() {
       const evaluationsData: EvaluationsListResponse = await evaluationsResponse.json();
 
       setChildren(childrenData.children);
-      setEvaluations(evaluationsData.evaluations);
+      // Sort evaluations by date descending
+      const sorted = [...evaluationsData.evaluations].sort(
+        (a, b) => new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime()
+      );
+      setEvaluations(sorted);
     } catch {
       setError('No se pudo cargar el historial. Por favor, intenta de nuevo.');
     } finally {
@@ -253,6 +305,29 @@ export default function HistoryScreen() {
     router.push('/(app)/(tabs)/evaluations/select-child');
   }, []);
 
+  const handleGoBack = useCallback(() => {
+    router.back();
+  }, []);
+
+  // Get selected child name
+  const selectedChildName = useMemo(() => {
+    if (selectedChildId && childMap[selectedChildId]) {
+      return childMap[selectedChildId].name;
+    }
+    return null;
+  }, [selectedChildId, childMap]);
+
+  // Stats summary
+  const stats = useMemo(() => {
+    if (filteredEvaluations.length === 0) return null;
+
+    const highRisk = filteredEvaluations.filter(e => e.risk_level === 'high').length;
+    const mediumRisk = filteredEvaluations.filter(e => e.risk_level === 'medium').length;
+    const lowRisk = filteredEvaluations.filter(e => e.risk_level === 'low' || e.risk_level === 'very_low').length;
+
+    return { total: filteredEvaluations.length, highRisk, mediumRisk, lowRisk };
+  }, [filteredEvaluations]);
+
   const renderContent = () => {
     if (isLoading) {
       return (
@@ -270,7 +345,10 @@ export default function HistoryScreen() {
             <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
           </View>
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryButton} onPress={() => fetchData()}>
+          <Pressable
+            style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+            onPress={() => fetchData()}
+          >
             <Text style={styles.retryButtonText}>Reintentar</Text>
           </Pressable>
         </View>
@@ -285,8 +363,11 @@ export default function HistoryScreen() {
       <>
         {/* Filter chips */}
         {children.length > 0 && (
-          <View style={styles.filterSection}>
-            <Text style={styles.filterLabel}>Filtrar por niño:</Text>
+          <Animated.View
+            style={styles.filterSection}
+            entering={FadeIn.duration(300)}
+          >
+            <Text style={styles.filterLabel}>Filtrar por nino:</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={styles.filterChipsContainer}>
                 <FilterChip
@@ -304,24 +385,16 @@ export default function HistoryScreen() {
                 ))}
               </View>
             </ScrollView>
-          </View>
+          </Animated.View>
         )}
 
-        {/* Evaluations list */}
+        {/* Content when filtered */}
         {filteredEvaluations.length === 0 ? (
           <EmptyState hasFilter={selectedChildId !== null} onNewEvaluation={handleNewEvaluation} />
         ) : (
-          <FlatList
-            data={filteredEvaluations}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => (
-              <EvaluationCard
-                evaluation={item}
-                childName={childMap[item.child_id]?.name || 'Niño'}
-                onPress={() => handleEvaluationPress(item)}
-              />
-            )}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}
@@ -330,7 +403,79 @@ export default function HistoryScreen() {
                 tintColor={COLORS.primary}
               />
             }
-          />
+          >
+            {/* Stats Summary */}
+            {stats && (
+              <Animated.View
+                style={styles.statsContainer}
+                entering={FadeInDown.delay(100).duration(400)}
+              >
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{stats.total}</Text>
+                  <Text style={styles.statLabel}>Total</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statItem}>
+                  <Text style={[styles.statValue, { color: COLORS.success }]}>{stats.lowRisk}</Text>
+                  <Text style={styles.statLabel}>Bajo</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statItem}>
+                  <Text style={[styles.statValue, { color: COLORS.warning }]}>{stats.mediumRisk}</Text>
+                  <Text style={styles.statLabel}>Medio</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statItem}>
+                  <Text style={[styles.statValue, { color: COLORS.danger }]}>{stats.highRisk}</Text>
+                  <Text style={styles.statLabel}>Alto</Text>
+                </View>
+              </Animated.View>
+            )}
+
+            {/* Trend Chart */}
+            {chartData.length >= 2 && (
+              <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+                <TrendChart data={chartData} height={180} />
+              </Animated.View>
+            )}
+
+            {/* Section Title */}
+            <Animated.View
+              style={styles.sectionHeader}
+              entering={FadeInDown.delay(300).duration(400)}
+            >
+              <Text style={styles.sectionTitle}>
+                {selectedChildName ? `Evaluaciones de ${selectedChildName}` : 'Todas las Evaluaciones'}
+              </Text>
+              <Text style={styles.sectionSubtitle}>
+                {filteredEvaluations.length} {filteredEvaluations.length === 1 ? 'evaluacion' : 'evaluaciones'}
+              </Text>
+            </Animated.View>
+
+            {/* Evaluations list */}
+            <View style={styles.evaluationsList}>
+              {filteredEvaluations.map((item, index) => (
+                <EvaluationCard
+                  key={item.id}
+                  evaluation={item}
+                  childName={childMap[item.child_id]?.name || 'Nino'}
+                  onPress={() => handleEvaluationPress(item)}
+                  delay={400 + index * 80}
+                />
+              ))}
+            </View>
+
+            {/* Info Tip */}
+            <Animated.View
+              style={styles.infoTip}
+              entering={FadeIn.delay(600).duration(400)}
+            >
+              <Ionicons name="information-circle" size={18} color={COLORS.primary} />
+              <Text style={styles.infoTipText}>
+                Toca una evaluacion para ver mas detalles y recomendaciones.
+              </Text>
+            </Animated.View>
+          </ScrollView>
         )}
       </>
     );
@@ -340,13 +485,23 @@ export default function HistoryScreen() {
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
-        <View style={styles.webCard}>
+        <Animated.View style={styles.webCard} entering={FadeIn.duration(400)}>
+          {/* Back button when coming from child detail */}
+          {childId && (
+            <Pressable style={styles.webBackButton} onPress={handleGoBack}>
+              <Ionicons name="arrow-back" size={20} color={COLORS.gray} />
+              <Text style={styles.webBackText}>Volver al perfil</Text>
+            </Pressable>
+          )}
+
           <Text style={styles.webTitle}>Historial de Evaluaciones</Text>
           <Text style={styles.webSubtitle}>
-            Consulta todas las evaluaciones realizadas
+            {selectedChildName
+              ? `Visualiza la evolucion de ${selectedChildName}`
+              : 'Consulta todas las evaluaciones realizadas'}
           </Text>
           {renderContent()}
-        </View>
+        </Animated.View>
       </View>
     );
   }
@@ -354,20 +509,30 @@ export default function HistoryScreen() {
   // Mobile Layout
   return (
     <View style={styles.container}>
-      {/* Header */}
+      {/* Curved Header */}
       <View style={styles.header}>
+        {childId && (
+          <Pressable style={styles.backButton} onPress={handleGoBack}>
+            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+          </Pressable>
+        )}
         <Image
           source={require('../../../../assets/images/logo.png')}
           style={styles.logo}
           resizeMode="contain"
         />
-        <Text style={styles.headerTitle}>Historial de Evaluaciones</Text>
+        <Text style={styles.headerTitle}>
+          {selectedChildName ? `Historial de ${selectedChildName}` : 'Historial de Evaluaciones'}
+        </Text>
       </View>
 
-      {/* Card */}
-      <View style={styles.card}>
+      {/* Floating Card */}
+      <Animated.View
+        style={styles.card}
+        entering={FadeIn.duration(400)}
+      >
         {renderContent()}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -380,11 +545,22 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    paddingBottom: 40,
+    paddingBottom: 50,
     paddingHorizontal: 20,
     alignItems: 'center',
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 20,
+    top: Platform.OS === 'ios' ? 60 : 40,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logo: {
     width: 140,
@@ -395,12 +571,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: COLORS.white,
+    textAlign: 'center',
   },
   card: {
     flex: 1,
     backgroundColor: COLORS.white,
     marginHorizontal: 16,
-    marginTop: -20,
+    marginTop: -24,
     borderRadius: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
@@ -409,6 +586,10 @@ const styles = StyleSheet.create({
     elevation: 8,
     marginBottom: 16,
     overflow: 'hidden',
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
   },
   loadingContainer: {
     flex: 1,
@@ -448,6 +629,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: COLORS.primary,
   },
+  retryButtonPressed: {
+    backgroundColor: COLORS.primaryLight,
+  },
   retryButtonText: {
     fontSize: 14,
     fontWeight: '600',
@@ -479,6 +663,9 @@ const styles = StyleSheet.create({
   filterChipSelected: {
     backgroundColor: COLORS.primary,
   },
+  filterChipPressed: {
+    opacity: 0.8,
+  },
   filterChipText: {
     fontSize: 13,
     fontWeight: '500',
@@ -487,24 +674,75 @@ const styles = StyleSheet.create({
   filterChipTextSelected: {
     color: COLORS.white,
   },
-  listContent: {
+
+  // Stats
+  statsContainer: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.grayLight,
+    borderRadius: 16,
     padding: 16,
+    marginBottom: 16,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: COLORS.border,
+  },
+
+  // Section Header
+  sectionHeader: {
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 2,
+  },
+  sectionSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+
+  // Evaluations List
+  evaluationsList: {
     gap: 12,
   },
   evaluationCard: {
     backgroundColor: COLORS.grayLight,
     borderRadius: 16,
     padding: 16,
-    marginBottom: 12,
   },
   evaluationCardPressed: {
-    opacity: 0.7,
+    backgroundColor: COLORS.border,
   },
   evaluationHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     marginBottom: 12,
+  },
+  evaluationBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   evaluationInfo: {
     flex: 1,
@@ -513,11 +751,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: COLORS.textPrimary,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   evaluationDate: {
     fontSize: 13,
     color: COLORS.textSecondary,
+  },
+  evaluationArrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badgesContainer: {
     flexDirection: 'row',
@@ -537,10 +783,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  probabilityBadge: {
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
   probabilityText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: COLORS.primary,
   },
   simulationBadge: {
     flexDirection: 'row',
@@ -550,7 +802,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 10,
     gap: 4,
-    marginTop: 8,
+    marginTop: 10,
     alignSelf: 'flex-start',
   },
   simulationText: {
@@ -591,15 +843,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.primary,
     paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 24,
+    paddingVertical: 14,
+    borderRadius: 28,
     gap: 8,
     marginTop: 8,
+  },
+  newEvaluationButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
   },
   newEvaluationButtonText: {
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.white,
+  },
+
+  // Info Tip
+  infoTip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+    marginTop: 16,
+  },
+  infoTipText: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.primaryDark,
+    lineHeight: 18,
   },
 
   // Web styles
@@ -621,6 +893,18 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 24,
     elevation: 8,
+  },
+  webBackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginBottom: 16,
+  },
+  webBackText: {
+    fontSize: 14,
+    color: COLORS.gray,
+    fontWeight: '500',
   },
   webTitle: {
     fontSize: 24,
