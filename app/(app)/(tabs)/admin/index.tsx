@@ -445,6 +445,13 @@ export default function UsersListScreen() {
               </Text>
             </View>
           </View>
+          <Pressable
+            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+            onPress={() => router.push('/(app)/(tabs)/admin/new-user')}
+          >
+            <Ionicons name="add" size={20} color={COLORS.white} />
+            <Text style={styles.addButtonText}>Nuevo Usuario</Text>
+          </Pressable>
         </View>
 
         {/* Search and Filters */}
@@ -649,6 +656,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textSecondary,
     marginTop: 2,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    gap: 6,
+  },
+  addButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  addButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
   },
   filtersContainer: {
     marginBottom: 24,

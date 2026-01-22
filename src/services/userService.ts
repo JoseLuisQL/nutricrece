@@ -16,6 +16,22 @@ export interface DeleteUserResult {
   error?: string;
 }
 
+export type TechnicalUserRole = 'health_tech' | 'nutritionist' | 'researcher';
+
+export interface CreateUserRequest {
+  email: string;
+  password: string;
+  first_name: string;
+  last_name: string;
+  role: TechnicalUserRole;
+}
+
+export interface CreateUserResult {
+  success: boolean;
+  user?: AdminUser;
+  error?: string;
+}
+
 export async function listUsers(
   token: string,
   params: ListUsersParams = {}
@@ -116,4 +132,35 @@ export async function deleteUser(token: string, userId: string): Promise<DeleteU
   }
 
   return { success: true };
+}
+
+export async function createUser(
+  token: string,
+  userData: CreateUserRequest
+): Promise<CreateUserResult> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/users`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(userData),
+  });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      return { success: false, error: 'Tu sesion ha expirado. Por favor, inicia sesion nuevamente.' };
+    }
+    if (response.status === 403) {
+      return { success: false, error: 'No tienes permisos para crear usuarios.' };
+    }
+    if (response.status === 400) {
+      const data = await response.json();
+      return { success: false, error: data.detail || 'Error en los datos proporcionados.' };
+    }
+    return { success: false, error: 'Error al crear el usuario' };
+  }
+
+  const user = await response.json();
+  return { success: true, user };
 }
