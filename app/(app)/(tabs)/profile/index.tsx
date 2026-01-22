@@ -123,16 +123,13 @@ const SectionTitle = memo(function SectionTitle({ title, delay }: { title: strin
 });
 
 export default function ProfileScreen() {
-  const { user, token, logout, setUser } = useAuthStore();
+  const { user, token, logout } = useAuthStore();
   const media = useMedia();
 
   // Modal states
-  const [editNameVisible, setEditNameVisible] = useState(false);
   const [changePasswordVisible, setChangePasswordVisible] = useState(false);
 
-  // Form states
-  const [firstName, setFirstName] = useState(user?.first_name || '');
-  const [lastName, setLastName] = useState(user?.last_name || '');
+  // Form states for password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -149,10 +146,7 @@ export default function ProfileScreen() {
   };
 
   const openEditName = () => {
-    setFirstName(user?.first_name || '');
-    setLastName(user?.last_name || '');
-    setErrors({});
-    setEditNameVisible(true);
+    router.push('/(app)/(tabs)/profile/edit-name');
   };
 
   const openChangePassword = () => {
@@ -161,51 +155,6 @@ export default function ProfileScreen() {
     setConfirmPassword('');
     setErrors({});
     setChangePasswordVisible(true);
-  };
-
-  const handleSaveName = async () => {
-    const newErrors: Record<string, string> = {};
-    if (!firstName.trim()) {
-      newErrors.firstName = 'El nombre es requerido';
-    }
-    if (!lastName.trim()) {
-      newErrors.lastName = 'El apellido es requerido';
-    }
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-        }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        Alert.alert('Error', data.detail || 'Error al actualizar el perfil');
-        return;
-      }
-
-      const updatedUser = await response.json();
-      setUser(updatedUser);
-      setEditNameVisible(false);
-      Alert.alert('Exito', 'Perfil actualizado correctamente');
-    } catch {
-      Alert.alert('Error', 'Error de conexion. Intenta de nuevo.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleChangePassword = async () => {
@@ -297,81 +246,6 @@ export default function ProfileScreen() {
       </Animated.View>
     );
   });
-
-  // Modal Edit Name
-  const renderEditNameModal = () => (
-    <Modal
-      visible={editNameVisible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={() => setEditNameVisible(false)}
-    >
-      <View style={styles.modalContainer}>
-        {/* Modal Header */}
-        <View style={styles.modalHeader}>
-          <Pressable
-            style={({ pressed }) => [styles.modalCloseButton, pressed && styles.modalCloseButtonPressed]}
-            onPress={() => setEditNameVisible(false)}
-          >
-            <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-          </Pressable>
-          <Text style={styles.modalTitle}>Editar Nombre</Text>
-          <View style={styles.modalPlaceholder} />
-        </View>
-
-        {/* Modal Content */}
-        <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalScrollContent}>
-          <View style={styles.modalIconContainer}>
-            <View style={styles.modalIconCircle}>
-              <Ionicons name="person" size={32} color={COLORS.primary} />
-            </View>
-          </View>
-
-          <Text style={styles.modalDescription}>
-            Actualiza tu nombre y apellido para personalizar tu perfil.
-          </Text>
-
-          <View style={styles.modalForm}>
-            <Input
-              label="Nombre"
-              placeholder="Tu nombre"
-              value={firstName}
-              onChangeText={setFirstName}
-              errorMessage={errors.firstName}
-              fullWidth
-            />
-            <Input
-              label="Apellido"
-              placeholder="Tu apellido"
-              value={lastName}
-              onChangeText={setLastName}
-              errorMessage={errors.lastName}
-              fullWidth
-            />
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.primaryButtonPressed,
-              loading && styles.buttonDisabled,
-            ]}
-            onPress={handleSaveName}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color={COLORS.white} />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
-                <Text style={styles.primaryButtonText}>Guardar Cambios</Text>
-              </>
-            )}
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
-  );
 
   // Modal Change Password
   const renderChangePasswordModal = () => (
@@ -535,7 +409,6 @@ export default function ProfileScreen() {
         </ScrollView>
 
         {/* Modals */}
-        {renderEditNameModal()}
         {renderChangePasswordModal()}
       </View>
     );
@@ -615,7 +488,6 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* Modals */}
-      {renderEditNameModal()}
       {renderChangePasswordModal()}
     </View>
   );
