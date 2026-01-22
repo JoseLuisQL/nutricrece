@@ -57,6 +57,7 @@
   "exclude": [
     "node_modules",
     "api",
+    "project",
     "babel.config.js",
     "metro.config.js",
     "jest.config.js"

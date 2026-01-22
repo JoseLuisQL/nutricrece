@@ -1,225 +1,65 @@
 import { useCallback } from 'react';
-import { StyleSheet, View as RNView } from 'react-native';
+import { StyleSheet, View, Text, ScrollView, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { YStack, XStack, Text, ScrollView } from 'tamagui';
-import { Feather } from '@expo/vector-icons';
-import { Button } from '@components/ui/Button';
-import { RecommendationCard } from '@components/results';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import type { Diagnosis, RiskLevel } from '@/types';
 
-/**
- * Risk level configuration with colors and labels
- */
+const COLORS = {
+  primary: '#0D9488',
+  primaryDark: '#0B7A70',
+  background: '#E8F5F3',
+  white: '#FFFFFF',
+  black: '#1A1A1A',
+  gray: '#6B7280',
+  grayLight: '#F3F4F6',
+  textPrimary: '#1F2937',
+  textSecondary: '#6B7280',
+  success: '#10B981',
+  successBg: '#ECFDF5',
+  warning: '#F59E0B',
+  warningBg: '#FEF3C7',
+  danger: '#EF4444',
+  dangerBg: '#FEE2E2',
+  purple: '#8B5CF6',
+};
+
 const RISK_LEVEL_CONFIG: Record<
   RiskLevel,
-  { color: string; backgroundColor: string; label: string; description: string }
+  { color: string; backgroundColor: string; label: string; description: string; icon: keyof typeof Ionicons.glyphMap }
 > = {
   very_low: {
-    color: '#059669',
-    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+    color: COLORS.success,
+    backgroundColor: COLORS.successBg,
     label: 'Muy Bajo',
-    description: 'Los indicadores están dentro de los rangos normales.',
+    description: 'Los indicadores estan dentro de los rangos normales. Continua con los habitos saludables.',
+    icon: 'checkmark-circle',
   },
   low: {
-    color: '#22c55e',
-    backgroundColor: 'rgba(34, 197, 94, 0.1)',
+    color: COLORS.success,
+    backgroundColor: COLORS.successBg,
     label: 'Bajo',
-    description: 'Los indicadores sugieren bajo riesgo de anemia.',
+    description: 'Los indicadores sugieren bajo riesgo de anemia. Mantiene una alimentacion balanceada.',
+    icon: 'checkmark-circle',
   },
   medium: {
-    color: '#f59e0b',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    color: COLORS.warning,
+    backgroundColor: COLORS.warningBg,
     label: 'Medio',
-    description: 'Se recomienda seguimiento y consulta con un profesional de salud.',
+    description: 'Se recomienda seguimiento y consulta con un profesional de salud para evaluacion.',
+    icon: 'alert-circle',
   },
   high: {
-    color: '#ef4444',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    color: COLORS.danger,
+    backgroundColor: COLORS.dangerBg,
     label: 'Alto',
-    description: 'Se recomienda consulta médica inmediata para evaluación adicional.',
+    description: 'Se recomienda consulta medica inmediata para evaluacion adicional y pruebas de laboratorio.',
+    icon: 'warning',
   },
 };
-
-/**
- * Diagnosis configuration with labels
- */
-const DIAGNOSIS_CONFIG: Record<Diagnosis, { label: string; color: string }> = {
-  positive: {
-    label: 'Indicadores Positivos',
-    color: '#ef4444',
-  },
-  negative: {
-    label: 'Indicadores Negativos',
-    color: '#22c55e',
-  },
-};
-
-/**
- * Progress bar component for probability display
- */
-function ProbabilityBar({ probability }: { probability: number }) {
-  // Determine color based on probability
-  let barColor = '#22c55e'; // green for low
-  if (probability > 70) {
-    barColor = '#ef4444'; // red for high
-  } else if (probability > 50) {
-    barColor = '#f59e0b'; // orange for medium
-  } else if (probability > 30) {
-    barColor = '#eab308'; // yellow for low-medium
-  }
-
-  return (
-    <YStack gap="$2">
-      <XStack justifyContent="space-between" alignItems="center">
-        <Text fontSize="$3" color="$textSecondary">
-          Probabilidad de anemia
-        </Text>
-        <Text fontSize="$4" fontWeight="700" color="$textPrimary">
-          {probability.toFixed(1)}%
-        </Text>
-      </XStack>
-      <RNView style={styles.progressBarContainer}>
-        <RNView
-          style={[
-            styles.progressBarFill,
-            { width: `${Math.min(probability, 100)}%`, backgroundColor: barColor },
-          ]}
-        />
-      </RNView>
-    </YStack>
-  );
-}
-
-/**
- * Risk level indicator component
- */
-function RiskLevelIndicator({ riskLevel }: { riskLevel: RiskLevel }) {
-  const config = RISK_LEVEL_CONFIG[riskLevel];
-
-  return (
-    <YStack
-      backgroundColor={config.backgroundColor}
-      padding="$4"
-      borderRadius="$4"
-      borderWidth={2}
-      borderColor={config.color}
-      gap="$3"
-    >
-      <XStack alignItems="center" gap="$3">
-        {/* Icon based on risk level */}
-        <RNView
-          style={[
-            styles.riskIcon,
-            { backgroundColor: config.color },
-          ]}
-        >
-          <Feather
-            name={riskLevel === 'high' ? 'alert-triangle' : riskLevel === 'medium' ? 'alert-circle' : 'check-circle'}
-            size={24}
-            color="white"
-          />
-        </RNView>
-
-        <YStack flex={1}>
-          <Text fontSize="$2" color="$textSecondary" textTransform="uppercase">
-            Nivel de Riesgo
-          </Text>
-          <Text fontSize="$6" fontWeight="700" color={config.color}>
-            {config.label}
-          </Text>
-        </YStack>
-      </XStack>
-
-      <Text fontSize="$3" color="$textSecondary" lineHeight={20}>
-        {config.description}
-      </Text>
-    </YStack>
-  );
-}
-
-/**
- * Diagnosis display component
- */
-function DiagnosisDisplay({ diagnosis }: { diagnosis: Diagnosis }) {
-  const config = DIAGNOSIS_CONFIG[diagnosis];
-
-  return (
-    <YStack gap="$2">
-      <Text fontSize="$3" color="$textSecondary">
-        Resultado del Análisis
-      </Text>
-      <XStack
-        backgroundColor={diagnosis === 'positive' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)'}
-        padding="$3"
-        borderRadius="$3"
-        alignItems="center"
-        gap="$2"
-      >
-        <Feather
-          name={diagnosis === 'positive' ? 'alert-circle' : 'check-circle'}
-          size={20}
-          color={config.color}
-        />
-        <Text fontSize="$4" fontWeight="600" color={config.color}>
-          {config.label}
-        </Text>
-      </XStack>
-    </YStack>
-  );
-}
-
-/**
- * Medical disclaimer component
- */
-function MedicalDisclaimer() {
-  return (
-    <YStack
-      backgroundColor="rgba(245, 158, 11, 0.1)"
-      padding="$3"
-      borderRadius="$3"
-      borderWidth={1}
-      borderColor="rgba(245, 158, 11, 0.3)"
-    >
-      <XStack gap="$2" alignItems="flex-start">
-        <Feather name="alert-triangle" size={18} color="#f59e0b" style={{ marginTop: 2 }} />
-        <YStack flex={1} gap="$1">
-          <Text fontSize="$3" fontWeight="600" color="#b45309">
-            Aviso Importante
-          </Text>
-          <Text fontSize="$2" color="#92400e" lineHeight={18}>
-            Este resultado es una evaluación preventiva y NO constituye un diagnóstico médico.
-            La detección de anemia requiere pruebas de laboratorio realizadas por profesionales de salud.
-            Consulte siempre a un médico para obtener un diagnóstico definitivo.
-          </Text>
-        </YStack>
-      </XStack>
-    </YStack>
-  );
-}
-
-/**
- * Simulation badge component
- */
-function SimulationBadge() {
-  return (
-    <XStack
-      backgroundColor="rgba(139, 92, 246, 0.1)"
-      paddingHorizontal="$3"
-      paddingVertical="$1"
-      borderRadius="$2"
-      alignItems="center"
-      gap="$1"
-      alignSelf="flex-start"
-    >
-      <Feather name="zap" size={14} color="#8b5cf6" />
-      <Text fontSize="$2" color="#8b5cf6" fontWeight="500">
-        Modo Simulación
-      </Text>
-    </XStack>
-  );
-}
 
 export default function ResultsScreen() {
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     diagnosis: Diagnosis;
     probability: string;
@@ -228,87 +68,233 @@ export default function ResultsScreen() {
     childId: string;
   }>();
 
-  // Parse parameters with defaults
-  const diagnosis = (params.diagnosis || 'negative') as Diagnosis;
+  const _diagnosis = (params.diagnosis || 'negative') as Diagnosis;
   const probability = parseFloat(params.probability || '0');
   const riskLevel = (params.riskLevel || 'low') as RiskLevel;
   const isSimulation = params.isSimulation === 'true';
+  const config = RISK_LEVEL_CONFIG[riskLevel];
+
+  const handleNewCapture = useCallback(() => {
+    router.replace('/(app)/(tabs)/evaluations/select-child');
+  }, []);
 
   const handleGoHome = useCallback(() => {
     router.replace('/(app)/(tabs)/evaluations');
   }, []);
 
-  const handleNewEvaluation = useCallback(() => {
-    router.push('/(app)/(tabs)/evaluations/select-child');
-  }, []);
-
   return (
-    <ScrollView
-      flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{ flexGrow: 1 }}
-      showsVerticalScrollIndicator={false}
-    >
-      <YStack flex={1} padding="$4" gap="$4">
-        {/* Header */}
-        <YStack alignItems="center" gap="$2" paddingVertical="$4">
-          <RNView style={[styles.headerIcon, { backgroundColor: RISK_LEVEL_CONFIG[riskLevel].color }]}>
-            <Feather name="activity" size={32} color="white" />
-          </RNView>
-          <Text fontSize="$6" fontWeight="700" color="$textPrimary">
-            Resultado de Evaluación
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Success icon */}
+        <View style={[styles.iconContainer, { backgroundColor: config.backgroundColor }]}>
+          <Ionicons name={config.icon} size={80} color={config.color} />
+        </View>
+
+        {/* Title */}
+        <Text style={styles.title}>
+          {riskLevel === 'high' || riskLevel === 'medium' 
+            ? 'Resultado de la evaluacion' 
+            : 'Imagen guardada exitosamente!'}
+        </Text>
+
+        {/* Description */}
+        <Text style={styles.description}>
+          {config.description}
+        </Text>
+
+        {/* Simulation badge */}
+        {isSimulation && (
+          <View style={styles.simulationBadge}>
+            <Ionicons name="flash" size={14} color={COLORS.purple} />
+            <Text style={styles.simulationText}>Modo Simulacion</Text>
+          </View>
+        )}
+
+        {/* Result card */}
+        <View style={[styles.resultCard, { borderColor: config.color }]}>
+          <View style={styles.resultHeader}>
+            <View style={[styles.resultIconContainer, { backgroundColor: config.color }]}>
+              <Ionicons name={config.icon} size={24} color={COLORS.white} />
+            </View>
+            <View style={styles.resultInfo}>
+              <Text style={styles.resultLabel}>Nivel de Riesgo</Text>
+              <Text style={[styles.resultValue, { color: config.color }]}>{config.label}</Text>
+            </View>
+          </View>
+
+          {/* Probability bar */}
+          <View style={styles.probabilityContainer}>
+            <View style={styles.probabilityHeader}>
+              <Text style={styles.probabilityLabel}>Probabilidad de anemia</Text>
+              <Text style={styles.probabilityValue}>{probability.toFixed(1)}%</Text>
+            </View>
+            <View style={styles.progressBarContainer}>
+              <View 
+                style={[
+                  styles.progressBarFill, 
+                  { width: `${Math.min(probability, 100)}%`, backgroundColor: config.color }
+                ]} 
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Info card */}
+        <View style={styles.infoCard}>
+          <Text style={styles.infoTitle}>Que sigue?</Text>
+          <Text style={styles.infoText}>
+            {riskLevel === 'high' || riskLevel === 'medium'
+              ? 'Te recomendamos consultar con un profesional de salud para realizar pruebas de laboratorio y obtener un diagnostico definitivo.'
+              : 'Nuestro equipo revisara la imagen y te notificara los resultados en un plazo de 24-48 horas. Recuerda mantener una alimentacion saludable.'}
           </Text>
-          {isSimulation && <SimulationBadge />}
-        </YStack>
+        </View>
 
-        {/* Risk Level Indicator */}
-        <RiskLevelIndicator riskLevel={riskLevel} />
-
-        {/* Probability Bar */}
-        <YStack backgroundColor="$backgroundSecondary" padding="$4" borderRadius="$3">
-          <ProbabilityBar probability={probability} />
-        </YStack>
-
-        {/* Diagnosis Display */}
-        <YStack backgroundColor="$backgroundSecondary" padding="$4" borderRadius="$3">
-          <DiagnosisDisplay diagnosis={diagnosis} />
-        </YStack>
-
-        {/* Recommendations based on risk level */}
-        <RecommendationCard riskLevel={riskLevel} />
-
-        {/* Medical Disclaimer */}
-        <MedicalDisclaimer />
+        {/* Disclaimer */}
+        <View style={styles.disclaimerContainer}>
+          <Ionicons name="information-circle" size={20} color={COLORS.warning} />
+          <Text style={styles.disclaimerText}>
+            Este resultado es una evaluacion preventiva y NO constituye un diagnostico medico.
+            Consulte siempre a un profesional de salud.
+          </Text>
+        </View>
 
         {/* Actions */}
-        <YStack gap="$3" paddingTop="$2">
-          <Button variant="primary" size="large" onPress={handleNewEvaluation}>
-            <XStack gap="$2" alignItems="center">
-              <Feather name="plus-circle" size={18} color="white" />
-              <Text color="white" fontWeight="600">
-                Nueva Evaluación
-              </Text>
-            </XStack>
-          </Button>
+        <View style={styles.actionsContainer}>
+          <Pressable 
+            style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]} 
+            onPress={handleNewCapture}
+          >
+            <Ionicons name="camera" size={20} color={COLORS.white} />
+            <Text style={styles.primaryButtonText}>Nueva captura</Text>
+          </Pressable>
 
-          <Button variant="outline" size="large" onPress={handleGoHome}>
-            <XStack gap="$2" alignItems="center">
-              <Feather name="home" size={18} color="#2196F3" />
-              <Text color="#2196F3" fontWeight="600">
-                Volver al Inicio
-              </Text>
-            </XStack>
-          </Button>
-        </YStack>
-      </YStack>
-    </ScrollView>
+          <Pressable 
+            style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]} 
+            onPress={handleGoHome}
+          >
+            <Ionicons name="home" size={20} color={COLORS.primary} />
+            <Text style={styles.secondaryButtonText}>Ir al inicio</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingBottom: 40,
+  },
+  iconContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 32,
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.black,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  description: {
+    fontSize: 16,
+    color: COLORS.gray,
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 16,
+  },
+  simulationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+    marginBottom: 24,
+  },
+  simulationText: {
+    fontSize: 12,
+    color: COLORS.purple,
+    fontWeight: '500',
+  },
+  resultCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 20,
+    width: '100%',
+    marginBottom: 16,
+    borderWidth: 2,
+    shadowColor: COLORS.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  resultHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  resultIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  resultInfo: {
+    flex: 1,
+  },
+  resultLabel: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  resultValue: {
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  probabilityContainer: {
+    gap: 8,
+  },
+  probabilityHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  probabilityLabel: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  probabilityValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
   progressBarContainer: {
     height: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+    backgroundColor: COLORS.grayLight,
     borderRadius: 6,
     overflow: 'hidden',
   },
@@ -316,18 +302,90 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 6,
   },
-  riskIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
+  infoCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 20,
+    width: '100%',
+    marginBottom: 16,
+    shadowColor: COLORS.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  headerIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+  infoTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.black,
+    marginBottom: 8,
+  },
+  infoText: {
+    fontSize: 14,
+    color: COLORS.gray,
+    lineHeight: 22,
+  },
+  disclaimerContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: COLORS.warningBg,
+    borderRadius: 12,
+    padding: 16,
+    gap: 12,
+    width: '100%',
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+  },
+  disclaimerText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#92400E',
+    lineHeight: 20,
+  },
+  actionsContainer: {
+    width: '100%',
+    gap: 16,
+  },
+  primaryButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+    paddingVertical: 16,
+    borderRadius: 9999,
+    gap: 8,
+    shadowColor: COLORS.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  primaryButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  primaryButtonText: {
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.white,
+    paddingVertical: 16,
+    borderRadius: 9999,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+    gap: 8,
+  },
+  secondaryButtonPressed: {
+    backgroundColor: COLORS.grayLight,
+  },
+  secondaryButtonText: {
+    color: COLORS.primary,
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

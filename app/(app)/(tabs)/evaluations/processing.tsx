@@ -1,285 +1,350 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { StyleSheet, View as RNView } from 'react-native';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { 
+  StyleSheet, 
+  View, 
+  Text, 
+  Pressable,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { YStack, XStack, Text, Spinner } from 'tamagui';
-import { Feather } from '@expo/vector-icons';
+import { Spinner } from 'tamagui';
+import { Ionicons } from '@expo/vector-icons';
+import { CaptureHeader } from '@components/camera';
 import type { RiskLevel, Diagnosis } from '@/types';
 
 const COLORS = {
-  primary: '#2B8B7B',
-  primaryLight: '#B8E0D4',
-  background: '#E8F5F0',
+  primary: '#0D9488',
+  primaryLight: '#14B8A6',
+  background: '#E8F5F3',
   white: '#FFFFFF',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
+  black: '#1A1A1A',
+  gray: '#6B7280',
+  grayLight: '#E2E8F0',
+  textPrimary: '#1E293B',
+  textSecondary: '#64748B',
+  success: '#10B981',
+  warning: '#F59E0B',
+  info: '#0EA5E9',
   danger: '#EF4444',
 };
 
-type ProcessingStep = 'uploading' | 'analyzing' | 'evaluating' | 'complete' | 'error';
-
-interface StepInfo {
-  id: ProcessingStep;
-  icon: keyof typeof Feather.glyphMap;
+interface ProcessingStage {
   title: string;
-  description: string;
+  steps: { text: string }[];
+  disclaimer: string;
 }
 
-const PROCESSING_STEPS: StepInfo[] = [
+const stages: ProcessingStage[] = [
   {
-    id: 'uploading',
-    icon: 'upload-cloud',
-    title: 'Subiendo imagen',
-    description: 'Enviando la imagen de manera segura...',
+    title: 'Preparando imagen\npara el estudio\npreventivo',
+    steps: [
+      { text: 'Verificando calidad de la imagen' },
+      { text: 'Procesando datos de color' },
+      { text: 'Comparando con patrones saludables' },
+    ],
+    disclaimer: 'Este estudio es preventivo y educativo, no reemplaza un diagnostico medico. Gracias por cuidar tu salud!',
   },
   {
-    id: 'analyzing',
-    icon: 'search',
-    title: 'Analizando imagen',
-    description: 'Procesando la calidad de la imagen...',
-  },
-  {
-    id: 'evaluating',
-    icon: 'activity',
-    title: 'Evaluando indicadores',
-    description: 'Analizando la conjuntiva ocular...',
+    title: 'Evaluando\nestudio\npreventivo',
+    steps: [
+      { text: 'Analisis de imagen completado' },
+      { text: 'Comparacion con modelos de salud' },
+      { text: 'Generando resultados personalizados' },
+    ],
+    disclaimer: 'Recuerda: Este analisis es una herramienta preventiva y educativa, no un diagnostico medico profesional. Gracias por confiar en NutriCrece!',
   },
 ];
 
-function StepIndicator({
-  step,
-  currentStep,
-  index,
-}: {
-  step: StepInfo;
-  currentStep: ProcessingStep;
-  index: number;
-}) {
-  const stepOrder = ['uploading', 'analyzing', 'evaluating', 'complete'];
-  const currentIndex = stepOrder.indexOf(currentStep);
-  const stepIndex = stepOrder.indexOf(step.id);
-
-  const isCompleted = stepIndex < currentIndex;
-  const isCurrent = step.id === currentStep;
-
-  return (
-    <XStack gap="$3" alignItems="center" marginBottom="$3">
-      <RNView
-        style={[
-          styles.stepCircle,
-          isCompleted && styles.stepCircleCompleted,
-          isCurrent && styles.stepCircleCurrent,
-        ]}
-      >
-        {isCompleted ? (
-          <Feather name="check" size={20} color={COLORS.white} />
-        ) : (
-          <Text
-            fontSize="$3"
-            fontWeight="600"
-            color={isCurrent ? COLORS.white : COLORS.textSecondary}
-          >
-            {index + 1}
-          </Text>
-        )}
-      </RNView>
-      <YStack flex={1}>
-        <Text
-          fontSize="$3"
-          fontWeight={isCurrent ? '600' : '400'}
-          color={isCompleted || isCurrent ? COLORS.textPrimary : COLORS.textSecondary}
-        >
-          {step.title}
-        </Text>
-        {isCurrent && (
-          <Text fontSize="$2" color={COLORS.textSecondary}>
-            {step.description}
-          </Text>
-        )}
-      </YStack>
-    </XStack>
-  );
-}
-
 export default function ProcessingScreen() {
   const { childId } = useLocalSearchParams<{ childId: string; imageUri: string }>();
-  const [currentStep, setCurrentStep] = useState<ProcessingStep>('uploading');
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const hasStarted = useRef(false);
+  const hasStartedRef = useRef(false);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const simulateProcessing = useCallback(async () => {
-    try {
-      // Step 1: Uploading (simulate)
-      setCurrentStep('uploading');
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+  // Derive stage and completed steps from progress
+  const currentStage = useMemo(() => (progress >= 60 ? 1 : 0), [progress]);
+  
+  const completedSteps = useMemo(() => {
+    if (progress >= 75) return [true, true, true];
+    if (progress >= 45) return [true, true, false];
+    if (progress >= 20) return [true, false, false];
+    return [false, false, false];
+  }, [progress]);
 
-      // Step 2: Analyzing
-      setCurrentStep('analyzing');
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+  const stage = stages[currentStage];
+  const displaySteps = currentStage === 0 ? completedSteps : [true, completedSteps[1], completedSteps[2]];
 
-      // Step 3: Evaluating
-      setCurrentStep('evaluating');
-      await new Promise((resolve) => setTimeout(resolve, 2500));
+  const navigateToResults = useCallback(() => {
+    const probability = Math.random() * 100;
+    let riskLevel: RiskLevel = 'very_low';
+    let diagnosis: Diagnosis = 'negative';
 
-      // Complete - simulate random result for demo
-      setCurrentStep('complete');
-
-      // Generate simulated result
-      const probability = Math.random() * 100;
-      let riskLevel: RiskLevel = 'very_low';
-      let diagnosis: Diagnosis = 'negative';
-
-      if (probability > 70) {
-        riskLevel = 'high';
-        diagnosis = 'positive';
-      } else if (probability > 50) {
-        riskLevel = 'medium';
-        diagnosis = 'positive';
-      } else if (probability > 30) {
-        riskLevel = 'low';
-        diagnosis = 'negative';
-      }
-
-      // Navigate to results
-      setTimeout(() => {
-        router.replace({
-          pathname: '/(app)/(tabs)/evaluations/results',
-          params: {
-            diagnosis,
-            probability: probability.toFixed(1),
-            riskLevel,
-            isSimulation: 'true',
-            childId: childId || '',
-          },
-        });
-      }, 500);
-    } catch (_err) {
-      setCurrentStep('error');
-      setError('Error al procesar la imagen. Por favor, intenta de nuevo.');
+    if (probability > 70) {
+      riskLevel = 'high';
+      diagnosis = 'positive';
+    } else if (probability > 50) {
+      riskLevel = 'medium';
+      diagnosis = 'positive';
+    } else if (probability > 30) {
+      riskLevel = 'low';
+      diagnosis = 'negative';
     }
+
+    setTimeout(() => {
+      router.replace({
+        pathname: '/(app)/(tabs)/evaluations/results',
+        params: {
+          diagnosis,
+          probability: probability.toFixed(1),
+          riskLevel,
+          isSimulation: 'true',
+          childId: childId || '',
+        },
+      });
+    }, 500);
   }, [childId]);
 
   useEffect(() => {
-    // Only start processing once
-    if (!hasStarted.current) {
-      hasStarted.current = true;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      simulateProcessing();
-    }
-  }, [simulateProcessing]);
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
 
-  const handleRetry = () => {
+    intervalRef.current = setInterval(() => {
+      setProgress((prev) => {
+        const newProgress = prev + 1;
+        if (newProgress >= 100) {
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+          }
+          navigateToResults();
+          return 100;
+        }
+        return newProgress;
+      });
+    }, 80);
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, [navigateToResults]);
+
+  const handleRetry = useCallback(() => {
     setError(null);
-    hasStarted.current = false;
-    simulateProcessing();
-  };
+    setProgress(0);
+    hasStartedRef.current = false;
+  }, []);
 
-  const handleCancel = () => {
+  const handleCancel = useCallback(() => {
     router.back();
-  };
+  }, []);
 
-  // Error state
-  if (currentStep === 'error') {
+  if (error) {
     return (
-      <YStack
-        flex={1}
-        backgroundColor={COLORS.background}
-        justifyContent="center"
-        alignItems="center"
-        padding="$4"
-        gap="$4"
-      >
-        <RNView style={styles.errorIconContainer}>
-          <Feather name="alert-circle" size={48} color={COLORS.danger} />
-        </RNView>
-        <Text fontSize="$5" fontWeight="600" color={COLORS.danger} textAlign="center">
-          Error de procesamiento
-        </Text>
-        <Text fontSize="$3" color={COLORS.textSecondary} textAlign="center">
-          {error}
-        </Text>
-        <XStack gap="$3" marginTop="$4">
-          <RNView style={styles.button}>
-            <Text style={styles.buttonTextOutline} onPress={handleCancel}>
-              Cancelar
-            </Text>
-          </RNView>
-          <RNView style={[styles.button, styles.buttonPrimary]}>
-            <Text style={styles.buttonText} onPress={handleRetry}>
-              Reintentar
-            </Text>
-          </RNView>
-        </XStack>
-      </YStack>
+      <View style={styles.container}>
+        <CaptureHeader showCameraButton={false} />
+        <View style={styles.errorContent}>
+          <View style={styles.errorIconContainer}>
+            <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
+          </View>
+          <Text style={styles.errorTitle}>Error de procesamiento</Text>
+          <Text style={styles.errorText}>{error}</Text>
+          <View style={styles.errorButtons}>
+            <Pressable style={styles.errorButtonOutline} onPress={handleCancel}>
+              <Text style={styles.errorButtonOutlineText}>Cancelar</Text>
+            </Pressable>
+            <Pressable style={styles.errorButtonPrimary} onPress={handleRetry}>
+              <Text style={styles.errorButtonPrimaryText}>Reintentar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
     );
   }
 
   return (
-    <YStack flex={1} backgroundColor={COLORS.background} padding="$4">
-      {/* Header */}
-      <YStack alignItems="center" marginTop="$8" marginBottom="$6">
-        <Spinner size="large" color={COLORS.primary} />
-        <Text fontSize="$5" fontWeight="700" color={COLORS.textPrimary} marginTop="$4">
-          Procesando Evaluación
-        </Text>
-        <Text fontSize="$3" color={COLORS.textSecondary} textAlign="center" marginTop="$2">
-          Por favor espera mientras analizamos la imagen...
-        </Text>
-      </YStack>
+    <View style={styles.container}>
+      <CaptureHeader showCameraButton={false} />
 
-      {/* Progress steps */}
-      <YStack
-        backgroundColor={COLORS.white}
-        padding="$4"
-        borderRadius="$4"
-        elevation={2}
-        shadowColor="#000"
-        shadowOffset={{ width: 0, height: 2 }}
-        shadowOpacity={0.1}
-        shadowRadius={8}
-      >
-        {PROCESSING_STEPS.map((step, index) => (
-          <StepIndicator
-            key={step.id}
-            step={step}
-            currentStep={currentStep}
-            index={index}
-          />
-        ))}
-      </YStack>
+      <View style={styles.content}>
+        {/* Progress circle */}
+        <View style={styles.progressContainer}>
+          <View style={styles.progressCircle}>
+            <View style={styles.progressInner}>
+              {currentStage === 0 ? (
+                <View style={styles.iconWrapper}>
+                  <Ionicons name="search" size={48} color={COLORS.primaryLight} />
+                  <View style={styles.eyeIcon}>
+                    <Ionicons name="eye" size={24} color={COLORS.primaryLight} />
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.iconWrapper}>
+                  <Ionicons name="analytics" size={48} color={COLORS.primaryLight} />
+                  <View style={styles.settingsIcon}>
+                    <Ionicons name="settings" size={20} color={COLORS.primaryLight} />
+                  </View>
+                </View>
+              )}
+              <Text style={styles.percentageText}>{progress}%</Text>
+            </View>
+          </View>
+          <Spinner size="large" color={COLORS.primaryLight} style={styles.spinner} />
+        </View>
 
-      {/* Disclaimer */}
-      <YStack
-        backgroundColor="rgba(43, 139, 123, 0.1)"
-        padding="$3"
-        borderRadius="$3"
-        marginTop="$6"
-      >
-        <XStack gap="$2" alignItems="flex-start">
-          <Feather name="info" size={18} color={COLORS.primary} style={{ marginTop: 2 }} />
-          <Text fontSize="$2" color={COLORS.textSecondary} flex={1} lineHeight={18}>
-            Este análisis es solo una evaluación preventiva. No reemplaza un diagnóstico médico
-            profesional. Consulta siempre a un especialista de salud.
-          </Text>
-        </XStack>
-      </YStack>
-    </YStack>
+        {/* Title */}
+        <Text style={styles.title}>{stage.title}</Text>
+
+        {/* Steps */}
+        <View style={styles.stepsContainer}>
+          {stage.steps.map((step, index) => (
+            <View key={index} style={styles.stepRow}>
+              <View style={styles.stepIcon}>
+                {displaySteps[index] ? (
+                  <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
+                ) : (
+                  <Ionicons name="hourglass" size={20} color={COLORS.warning} />
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.stepText,
+                  displaySteps[index] && styles.stepTextCompleted,
+                ]}
+              >
+                {step.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Disclaimer */}
+        <View style={styles.disclaimerContainer}>
+          <View style={styles.disclaimerIcon}>
+            <Ionicons name="bulb" size={20} color={COLORS.info} />
+          </View>
+          <Text style={styles.disclaimerText}>{stage.disclaimer}</Text>
+        </View>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stepCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#E5E7EB',
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 32,
+  },
+  progressContainer: {
+    width: 200,
+    height: 200,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+    position: 'relative',
+  },
+  progressCircle: {
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    borderWidth: 12,
+    borderColor: COLORS.grayLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepCircleCompleted: {
-    backgroundColor: COLORS.primary,
+  progressInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stepCircleCurrent: {
-    backgroundColor: COLORS.primary,
+  spinner: {
+    position: 'absolute',
+  },
+  iconWrapper: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  eyeIcon: {
+    position: 'absolute',
+    bottom: -8,
+    right: -8,
+  },
+  settingsIcon: {
+    position: 'absolute',
+    top: -4,
+    right: -8,
+  },
+  percentageText: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+    lineHeight: 36,
+    marginBottom: 32,
+  },
+  stepsContainer: {
+    width: '100%',
+    gap: 16,
+    marginBottom: 32,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  stepIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    flex: 1,
+  },
+  stepTextCompleted: {
+    color: COLORS.textPrimary,
+    fontWeight: '500',
+  },
+  disclaimerContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#E0F2FE',
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+    marginTop: 'auto',
+    marginBottom: 32,
+  },
+  disclaimerIcon: {
+    marginTop: 2,
+  },
+  disclaimerText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0369A1',
+    lineHeight: 20,
+  },
+  errorContent: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    gap: 16,
   },
   errorIconContainer: {
     width: 80,
@@ -289,24 +354,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  button: {
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: COLORS.danger,
+    textAlign: 'center',
+  },
+  errorText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  errorButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 16,
+  },
+  errorButtonOutline: {
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 25,
     borderWidth: 2,
     borderColor: COLORS.primary,
   },
-  buttonPrimary: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  buttonText: {
-    color: COLORS.white,
+  errorButtonOutlineText: {
+    color: COLORS.primary,
     fontSize: 15,
     fontWeight: '600',
   },
-  buttonTextOutline: {
-    color: COLORS.primary,
+  errorButtonPrimary: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 25,
+    backgroundColor: COLORS.primary,
+  },
+  errorButtonPrimaryText: {
+    color: COLORS.white,
     fontSize: 15,
     fontWeight: '600',
   },

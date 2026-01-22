@@ -26,5 +26,5 @@ module.exports = {
       version: 'detect',
     },
   },
-  ignorePatterns: ['node_modules/', 'api/', '.expo/', 'dist/', 'build/'],
+  ignorePatterns: ['node_modules/', 'api/', 'project/', '.expo/', 'dist/', 'build/'],
 };
