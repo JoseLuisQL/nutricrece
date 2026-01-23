@@ -1,0 +1,762 @@
+{
+  "name": "NutriCrece - Refactorizacion UI y Nuevas Funcionalidades",
+  "branchName": "ralph/nutricrece-refactor",
+  "description": "Refactorizacion integral de la interfaz de usuario de NutriCrece (movil y web) para lograr un diseno profesional, elegante y minimalista siguiendo ISO 25010. Incluye gestion de usuarios/roles, gestion de modelos de IA, y funcionalidad offline completa.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Refactorizar pantalla de inicio con saludo personalizado",
+      "description": "Como usuario, quiero ver un saludo elegante con mi apellido 'Hola, Familia [Apellido]!' para sentir una experiencia personalizada.",
+      "acceptanceCriteria": [
+        "Obtener last_name del usuario logueado desde el store/API",
+        "Mostrar 'Hola, Familia [Apellido]!' con tipografia profesional",
+        "Diseno limpio y minimalista con espaciado adecuado",
+        "Funciona en version movil y web",
+        "Cards de acciones principales bien ordenadas y con iconos consistentes",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-002",
+      "title": "Redisenar cards de acciones principales en Home",
+      "description": "Como usuario, quiero ver las acciones principales (Registrar Nino, Nuevo Estudio, etc.) de forma ordenada y profesional.",
+      "acceptanceCriteria": [
+        "Cards con sombras sutiles y bordes redondeados consistentes",
+        "Iconos uniformes y bien alineados",
+        "Espaciado consistente entre elementos",
+        "Responsive para movil y web",
+        "Animaciones suaves al interactuar",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"]
+    },
+    {
+      "id": "US-003",
+      "title": "Redisenar listado de ninos registrados",
+      "description": "Como usuario, quiero ver la lista de mis ninos de forma ordenada y profesional.",
+      "acceptanceCriteria": [
+        "Cards de ninos con layout consistente (icono genero, nombre, edad)",
+        "Indicadores de genero claros y elegantes",
+        "Espaciado uniforme entre cards",
+        "Eliminar funciones innecesarias del componente",
+        "Funciona en version movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-004",
+      "title": "Mejorar header y contador de ninos",
+      "description": "Como usuario, quiero ver claramente cuantos ninos tengo registrados con un diseno limpio.",
+      "acceptanceCriteria": [
+        "Header 'Mis Ninos' con contador elegante",
+        "Boton '+' para agregar nino bien posicionado",
+        "Tipografia jerarquica clara",
+        "Consistente entre movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-003"]
+    },
+    {
+      "id": "US-005",
+      "title": "Redisenar vista de historial de evaluaciones",
+      "description": "Como usuario, quiero ver el historial de evaluaciones de forma compacta, ordenada y profesional.",
+      "acceptanceCriteria": [
+        "Cards de evaluacion compactas con informacion esencial",
+        "Indicadores de riesgo (Alto/Medio/Bajo) con colores claros",
+        "Porcentaje de probabilidad bien visible",
+        "Fecha formateada correctamente",
+        "Scroll suave y eficiente",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-006",
+      "title": "Corregir grafico de tendencia de probabilidad",
+      "description": "Como usuario, quiero ver el grafico de tendencia sin elementos superpuestos y bien ordenado.",
+      "acceptanceCriteria": [
+        "Titulo 'Tendencia de Probabilidad' sin superposicion",
+        "Leyenda de colores clara y bien posicionada",
+        "Ejes con labels legibles",
+        "Puntos de datos con tooltips informativos",
+        "Responsive para diferentes tamanos de pantalla",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-005"]
+    },
+    {
+      "id": "US-007",
+      "title": "Mejorar filtros de evaluaciones",
+      "description": "Como usuario, quiero filtrar evaluaciones por nino de forma facil e intuitiva.",
+      "acceptanceCriteria": [
+        "Chips de filtro bien espaciados y scrolleables",
+        "Estado activo claramente visible",
+        "Filtro 'Todos' siempre disponible",
+        "Actualizacion de lista fluida al cambiar filtro",
+        "Cumple ISO 25010 en usabilidad",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-005"]
+    },
+    {
+      "id": "US-008",
+      "title": "Redisenar estadisticas resumidas",
+      "description": "Como usuario, quiero ver el resumen de evaluaciones (Total, Bajo, Medio, Alto) de forma clara.",
+      "acceptanceCriteria": [
+        "Cards de estadisticas con numeros prominentes",
+        "Colores semanticos (verde=bajo, amarillo=medio, rojo=alto)",
+        "Layout horizontal bien distribuido",
+        "Consistente entre movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-005"]
+    },
+    {
+      "id": "US-009",
+      "title": "Redisenar vista principal de nueva evaluacion",
+      "description": "Como usuario, quiero ver la pantalla de nueva evaluacion con diseno moderno, limpio y minimalista.",
+      "acceptanceCriteria": [
+        "Eliminar boton 'volver' innecesario de vista principal",
+        "Icono de ojo centrado y elegante",
+        "Texto descriptivo conciso y claro",
+        "Boton 'COMENZAR EVALUACION' prominente",
+        "Seccion 'Como funciona?' bien estructurada",
+        "Funciona en movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-010",
+      "title": "Agregar busqueda en tiempo real en seleccion de nino",
+      "description": "Como usuario, quiero buscar rapidamente entre mis ninos al seleccionar uno para evaluar.",
+      "acceptanceCriteria": [
+        "Campo de busqueda profesional en la parte superior",
+        "Busqueda en tiempo real (debounce 300ms)",
+        "Filtra por nombre del nino",
+        "Mensaje cuando no hay resultados",
+        "Funciona en movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-009"]
+    },
+    {
+      "id": "US-011",
+      "title": "Agregar boton crear nuevo nino en seleccion (movil)",
+      "description": "Como usuario movil, quiero poder crear un nuevo nino directamente desde la pantalla de seleccion.",
+      "acceptanceCriteria": [
+        "Boton 'Agregar Nino' visible en version movil",
+        "Navega al flujo de registro de nino",
+        "Estilo consistente con el resto de la UI",
+        "Posicionado de forma intuitiva",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-009"]
+    },
+    {
+      "id": "US-012",
+      "title": "Redisenar vista principal de configuracion",
+      "description": "Como usuario, quiero ver mis opciones de configuracion de forma organizada, elegante y compacta.",
+      "acceptanceCriteria": [
+        "Secciones agrupadas logicamente (Cuenta, Recursos, etc.)",
+        "Cards de opciones con iconos consistentes",
+        "Avatar de usuario bien posicionado",
+        "Espaciado uniforme y minimalista",
+        "Funciona en movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-013",
+      "title": "Corregir carga de datos en Editar Nombre",
+      "description": "Como usuario, quiero que mis datos actuales se carguen al entrar a Editar Nombre.",
+      "acceptanceCriteria": [
+        "Campos pre-poblados con nombre y apellido actual",
+        "Loading state mientras carga datos",
+        "Manejo de errores si falla la carga",
+        "Funciona en movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-012"]
+    },
+    {
+      "id": "US-014",
+      "title": "Refactorizar vista Cambiar Contrasena",
+      "description": "Como usuario, quiero cambiar mi contrasena con un formulario profesional y claro.",
+      "acceptanceCriteria": [
+        "Campos: contrasena actual, nueva, confirmar nueva",
+        "Validacion en tiempo real",
+        "Indicador de fortaleza de contrasena",
+        "Mensajes de error claros",
+        "Funciona en movil y web",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-012"]
+    },
+    {
+      "id": "US-015",
+      "title": "Redisenar vista Informacion sobre Anemia",
+      "description": "Como usuario, quiero leer informacion sobre anemia en un formato atractivo y bien organizado.",
+      "acceptanceCriteria": [
+        "Contenido estructurado con secciones claras",
+        "Tipografia legible con jerarquia visual",
+        "Imagenes/iconos ilustrativos si aplica",
+        "Scroll suave en contenido largo",
+        "Diseno profesional especialmente en movil",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-012"]
+    },
+    {
+      "id": "US-016",
+      "title": "Crear modelo y migracion para permisos de roles",
+      "description": "Como sistema, necesito almacenar los permisos fijos por rol en la base de datos.",
+      "acceptanceCriteria": [
+        "Tabla role_permissions con permisos por rol",
+        "Permisos: manage_users, manage_children, manage_evaluations, manage_models, view_reports, admin_settings",
+        "Migracion Alembic creada y aplicable",
+        "Roles existentes tienen permisos asignados por defecto",
+        "npm run typecheck passes",
+        "npm run lint passes",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-017",
+      "title": "Crear endpoints API para gestion de usuarios",
+      "description": "Como admin, necesito endpoints para listar, crear, editar y gestionar usuarios.",
+      "acceptanceCriteria": [
+        "GET /api/v1/admin/users - Listar usuarios con paginacion y filtros",
+        "POST /api/v1/admin/users - Crear usuario",
+        "GET /api/v1/admin/users/{id} - Detalle de usuario",
+        "PUT /api/v1/admin/users/{id} - Editar usuario",
+        "DELETE /api/v1/admin/users/{id} - Soft delete usuario",
+        "PUT /api/v1/admin/users/{id}/role - Cambiar rol",
+        "Solo accesible para usuarios con rol admin",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-016"]
+    },
+    {
+      "id": "US-018",
+      "title": "Crear vista web de listado de usuarios",
+      "description": "Como admin, quiero ver la lista de usuarios tecnicos y nutricionistas en tablas separadas.",
+      "acceptanceCriteria": [
+        "Tabla 'Usuarios Tecnicos' con columnas: Nombre, Rol, Ultimo Acceso, Rol (dropdown), Acciones",
+        "Tabla 'Nutricionistas' con mismas columnas",
+        "Boton '+ Crear Nuevo Usuario'",
+        "Boton 'Editar' por cada fila",
+        "Paginacion si hay muchos usuarios",
+        "Solo visible para admin",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-017"]
+    },
+    {
+      "id": "US-019",
+      "title": "Crear formulario de creacion/edicion de usuario",
+      "description": "Como admin, quiero crear y editar usuarios desde un formulario profesional.",
+      "acceptanceCriteria": [
+        "Modal o vista con campos: nombre, email, rol, contrasena (solo creacion)",
+        "Validacion de campos",
+        "Selector de rol con opciones disponibles",
+        "Feedback de exito/error",
+        "Funciona para crear y editar",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-018"]
+    },
+    {
+      "id": "US-020",
+      "title": "Implementar cambio de rol inline",
+      "description": "Como admin, quiero cambiar el rol de un usuario directamente desde la tabla.",
+      "acceptanceCriteria": [
+        "Dropdown de rol funcional en cada fila",
+        "Cambio se guarda automaticamente",
+        "Confirmacion visual del cambio",
+        "No permite cambiar rol de otros admins (proteccion)",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-018"]
+    },
+    {
+      "id": "US-021",
+      "title": "Crear modelo y migracion para modelos de IA",
+      "description": "Como sistema, necesito almacenar la configuracion de modelos de IA.",
+      "acceptanceCriteria": [
+        "Tabla ml_models con campos: id, name, format (onnx/tflite/keras/savedmodel), file_path, config_json, is_active, is_mobile_offline, created_at, updated_at",
+        "Solo un modelo puede estar activo para servidor",
+        "Solo un modelo puede estar activo para mobile offline",
+        "Migracion Alembic creada",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-022",
+      "title": "Crear endpoints API para gestion de modelos",
+      "description": "Como admin, necesito endpoints para gestionar modelos de IA.",
+      "acceptanceCriteria": [
+        "GET /api/v1/admin/models - Listar modelos",
+        "POST /api/v1/admin/models - Crear/subir modelo",
+        "PUT /api/v1/admin/models/{id} - Editar configuracion",
+        "DELETE /api/v1/admin/models/{id} - Eliminar modelo",
+        "PUT /api/v1/admin/models/{id}/activate - Activar modelo servidor",
+        "PUT /api/v1/admin/models/{id}/activate-mobile - Activar modelo mobile offline",
+        "POST /api/v1/admin/models/{id}/test - Testear modelo con imagen",
+        "Solo accesible para admin",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-021"]
+    },
+    {
+      "id": "US-023",
+      "title": "Crear vista web de gestion de modelos",
+      "description": "Como admin, quiero ver y gestionar mis modelos de IA desde el panel web.",
+      "acceptanceCriteria": [
+        "Lista de modelos con: nombre, formato, estado (activo/inactivo), tipo (servidor/mobile)",
+        "Indicador visual de modelo activo",
+        "Boton 'Subir Nuevo Modelo'",
+        "Acciones: Editar, Activar, Testear, Eliminar",
+        "Solo visible para admin",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-022"]
+    },
+    {
+      "id": "US-024",
+      "title": "Crear formulario de subida de modelo",
+      "description": "Como admin, quiero subir nuevos modelos de IA con su configuracion.",
+      "acceptanceCriteria": [
+        "Campos: nombre, formato (selector), archivo del modelo, configuracion JSON",
+        "Validacion de formato de archivo segun tipo seleccionado",
+        "Progress bar durante subida",
+        "Checkbox para marcar como modelo mobile offline (solo TFLite)",
+        "Feedback de exito/error",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-023"]
+    },
+    {
+      "id": "US-025",
+      "title": "Implementar testeo de modelo desde panel",
+      "description": "Como admin, quiero probar un modelo subiendo una imagen y viendo el resultado.",
+      "acceptanceCriteria": [
+        "Boton 'Testear' abre modal",
+        "Permite subir imagen de prueba",
+        "Muestra resultado: prediccion, confianza, tiempo de inferencia",
+        "Compara con modelo activo actual si es diferente",
+        "Manejo de errores claro",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-023"]
+    },
+    {
+      "id": "US-026",
+      "title": "Implementar detector de estado de conexion",
+      "description": "Como usuario movil, quiero que la app detecte automaticamente cuando pierdo conexion.",
+      "acceptanceCriteria": [
+        "Hook useNetworkStatus que monitorea conectividad",
+        "Detecta conexion a internet y conexion al servidor API",
+        "Actualiza estado en tiempo real",
+        "Funciona en background",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-027",
+      "title": "Mostrar banner de estado offline",
+      "description": "Como usuario, quiero ver un banner elegante cuando pierdo conexion.",
+      "acceptanceCriteria": [
+        "Banner aparece al perder conexion",
+        "Mensaje claro: 'Sin conexion a internet' o 'Sin conexion al servidor'",
+        "Diseno elegante y no intrusivo",
+        "Desaparece automaticamente al recuperar conexion",
+        "Animacion suave de entrada/salida",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-026"]
+    },
+    {
+      "id": "US-028",
+      "title": "Mantener sesion activa en modo offline",
+      "description": "Como usuario logueado, quiero seguir usando la app offline si no cierro sesion.",
+      "acceptanceCriteria": [
+        "Datos de sesion persisten localmente (SecureStore)",
+        "Al abrir app sin conexion, mantiene sesion si no expiro",
+        "Si intenta login sin conexion, muestra mensaje apropiado",
+        "Al cerrar sesion, requiere conexion para nuevo login",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-026"]
+    },
+    {
+      "id": "US-029",
+      "title": "Implementar cache local de datos cargados",
+      "description": "Como usuario, quiero que los datos que ya cargue esten disponibles offline.",
+      "acceptanceCriteria": [
+        "Cache de lista de ninos en AsyncStorage/MMKV",
+        "Cache de historial de evaluaciones",
+        "Cache de datos de perfil de usuario",
+        "Datos se actualizan cuando hay conexion",
+        "Indicador visual cuando se muestran datos cacheados",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-026"]
+    },
+    {
+      "id": "US-030",
+      "title": "Manejar intentos de actualizacion offline",
+      "description": "Como usuario offline, quiero un mensaje claro si intento refrescar datos.",
+      "acceptanceCriteria": [
+        "Pull-to-refresh muestra toast 'Sin conexion, mostrando datos guardados'",
+        "No muestra error generico, mensaje amigable",
+        "Sugiere reintentar cuando haya conexion",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-029"]
+    },
+    {
+      "id": "US-031",
+      "title": "Crear sistema de cola para capturas pendientes",
+      "description": "Como sistema, necesito almacenar capturas de evaluacion cuando no hay conexion.",
+      "acceptanceCriteria": [
+        "Modelo local para cola: id, child_id, image_base64, created_at, status",
+        "Almacenamiento en AsyncStorage/SQLite local",
+        "Maximo de items en cola configurable",
+        "Metadatos de cada captura preservados",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-026"]
+    },
+    {
+      "id": "US-032",
+      "title": "Implementar flujo de captura offline con confirmacion",
+      "description": "Como usuario offline, quiero confirmar si deseo guardar la captura en cola.",
+      "acceptanceCriteria": [
+        "Al capturar imagen sin conexion, mostrar dialogo elegante",
+        "Mensaje: 'Sin conexion. La captura se guardara localmente y se procesara cuando se restablezca la conexion.'",
+        "Botones: 'Aceptar' (guarda en cola) y 'Cancelar' (descarta)",
+        "Si acepta, confirmar que se guardo exitosamente",
+        "Si cancela, volver a camara sin guardar",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-031"]
+    },
+    {
+      "id": "US-033",
+      "title": "Crear vista de cola de sincronizacion pendiente",
+      "description": "Como usuario, quiero ver cuantas capturas tengo pendientes de sincronizar.",
+      "acceptanceCriteria": [
+        "Indicador en Home o Configuracion con numero de pendientes",
+        "Vista detallada con lista de capturas en cola",
+        "Muestra: miniatura, nino, fecha de captura",
+        "Opcion de eliminar items de la cola",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-031"]
+    },
+    {
+      "id": "US-034",
+      "title": "Implementar sincronizacion automatica al recuperar conexion",
+      "description": "Como sistema, necesito procesar la cola automaticamente cuando hay conexion.",
+      "acceptanceCriteria": [
+        "Detectar cuando se recupera conexion",
+        "Verificar configuracion admin (auto vs manual)",
+        "Si es auto: procesar cola en background",
+        "Notificar progreso y resultados al usuario",
+        "Manejar errores individuales sin detener cola",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-031", "US-035"]
+    },
+    {
+      "id": "US-035",
+      "title": "Crear configuracion admin para modo sincronizacion",
+      "description": "Como admin, quiero configurar si la sincronizacion es automatica o manual para los usuarios.",
+      "acceptanceCriteria": [
+        "Opcion en Configuracion del Sistema (web admin)",
+        "Toggle: 'Sincronizacion automatica de capturas offline'",
+        "Si desactivado, usuarios deben sincronizar manualmente",
+        "Configuracion se aplica a todos los usuarios no-admin",
+        "npm run typecheck passes",
+        "npm run lint passes",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": []
+    },
+    {
+      "id": "US-036",
+      "title": "Implementar sincronizacion manual desde app",
+      "description": "Como usuario con sync manual, quiero poder sincronizar mi cola cuando yo decida.",
+      "acceptanceCriteria": [
+        "Boton 'Sincronizar Ahora' en vista de cola",
+        "Solo visible si hay items pendientes y hay conexion",
+        "Progress bar durante sincronizacion",
+        "Resumen al finalizar: exitosos, fallidos",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-033"]
+    },
+    {
+      "id": "US-037",
+      "title": "Implementar descarga de modelo TFLite para offline",
+      "description": "Como usuario movil, quiero descargar el modelo TFLite para evaluaciones sin conexion.",
+      "acceptanceCriteria": [
+        "Endpoint GET /api/v1/models/mobile-offline para descargar modelo activo",
+        "App detecta si hay modelo mobile configurado",
+        "Descarga modelo cuando hay WiFi disponible",
+        "Almacena modelo en filesystem local",
+        "Indicador de modelo descargado en Configuracion",
+        "npm run typecheck passes",
+        "npm run lint passes",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-022"]
+    },
+    {
+      "id": "US-038",
+      "title": "Integrar inferencia TFLite en app movil",
+      "description": "Como sistema movil, necesito ejecutar inferencia con modelo TFLite local.",
+      "acceptanceCriteria": [
+        "Usar react-native-tflite o similar para inferencia",
+        "Cargar modelo desde filesystem local",
+        "Preprocesar imagen segun configuracion del modelo",
+        "Ejecutar inferencia y obtener resultado",
+        "Mismo formato de resultado que API servidor",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-037"]
+    },
+    {
+      "id": "US-039",
+      "title": "Implementar fallback automatico a modelo local",
+      "description": "Como usuario sin conexion, quiero que la evaluacion use el modelo local automaticamente.",
+      "acceptanceCriteria": [
+        "Si no hay conexion y hay modelo local, usar TFLite",
+        "Resultado marcado como processed_locally: true",
+        "Si no hay modelo local, ofrecer guardar en cola",
+        "Transicion transparente para el usuario",
+        "Mostrar indicador sutil de 'Procesado localmente'",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-038", "US-031"]
+    },
+    {
+      "id": "US-040",
+      "title": "Sincronizar resultados locales con servidor",
+      "description": "Como sistema, necesito enviar al servidor las evaluaciones procesadas localmente.",
+      "acceptanceCriteria": [
+        "Al recuperar conexion, enviar resultados locales",
+        "Servidor almacena con flag processed_offline: true",
+        "Opcionalmente re-procesar con modelo servidor para comparar",
+        "Mantener historial consistente entre local y servidor",
+        "npm run typecheck passes",
+        "npm run lint passes",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-039"]
+    },
+    {
+      "id": "US-041",
+      "title": "Agregar seccion Gestion de Modelos en Configuracion web",
+      "description": "Como admin, quiero acceder a la gestion de modelos desde Configuracion del Sistema.",
+      "acceptanceCriteria": [
+        "Nueva seccion 'Modelos de IA' en Configuracion del Sistema",
+        "Link a vista completa de gestion de modelos",
+        "Resumen: modelo activo servidor, modelo activo mobile",
+        "Solo visible para admin",
+        "npm run typecheck passes",
+        "npm run lint passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-023"]
+    },
+    {
+      "id": "US-042",
+      "title": "Agregar configuracion de sincronizacion offline",
+      "description": "Como admin, quiero configurar el comportamiento de sincronizacion offline.",
+      "acceptanceCriteria": [
+        "Toggle 'Sincronizacion automatica' en Configuracion del Sistema",
+        "Descripcion clara de cada opcion",
+        "Cambio se aplica inmediatamente",
+        "Solo visible para admin",
+        "npm run typecheck passes",
+        "npm run lint passes",
+        "cd api && ruff check . passes",
+        "cd api && pytest passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-035"]
+    }
+  ]
+}
