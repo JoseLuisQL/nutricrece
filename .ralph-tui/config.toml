@@ -3,8 +3,8 @@
 # See: ralph-tui config help
 
 configVersion = "2.1"
-tracker = "json"
-agent = "droid"
+tracker = "beads-rust"
+agent = "claude"
 maxIterations = 10
 autoCommit = true
 
