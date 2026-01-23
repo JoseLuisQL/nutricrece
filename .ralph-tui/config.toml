@@ -4,7 +4,7 @@
 
 configVersion = "2.1"
 tracker = "beads-rust"
-agent = "claude"
+agent = "droid"
 maxIterations = 10
 autoCommit = true
 
