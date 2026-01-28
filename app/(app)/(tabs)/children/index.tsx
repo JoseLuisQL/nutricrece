@@ -12,11 +12,7 @@ import {
 import { router, useFocusEffect, Href } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  Layout,
-} from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import type { Child, ChildrenListResponse } from '@/types';
 
@@ -66,43 +62,33 @@ const Header = memo(function Header() {
   );
 });
 
-// Child Card Component - Updated to match results module style
+// Child Card Component - Clean horizontal layout
 interface ChildCardProps {
   child: Child;
   onPress: () => void;
-  index: number;
 }
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-const ChildCard = memo(function ChildCard({ child, onPress, index }: ChildCardProps) {
+const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
   const age = calculateAge(child.birth_date);
   const isMale = child.gender === 'male';
   const genderColor = isMale ? COLORS.male : COLORS.female;
-  const genderBgColor = isMale ? COLORS.maleLight : COLORS.femaleLight;
 
   return (
-    <AnimatedPressable
+    <Pressable
       style={({ pressed }) => [styles.childCard, pressed && styles.childCardPressed]}
       onPress={onPress}
-      entering={FadeInDown.delay(index * 100).duration(400).springify()}
-      layout={Layout.springify()}
     >
-      <View style={[styles.avatar, { backgroundColor: genderBgColor }]}>
-        <View style={[styles.avatarInner, { backgroundColor: genderColor }]}>
-          <Ionicons name={isMale ? 'male' : 'female'} size={20} color={COLORS.white} />
-        </View>
+      <View style={[styles.avatar, { backgroundColor: genderColor }]}>
+        <Ionicons name={isMale ? 'male' : 'female'} size={20} color={COLORS.white} />
       </View>
       <View style={styles.childInfo}>
-        <Text style={styles.childName}>{child.name}</Text>
+        <Text style={styles.childName} numberOfLines={1}>{child.name}</Text>
         <Text style={styles.childDetails}>
-          {age} {age === 1 ? 'ano' : 'anos'} • {isMale ? 'Nino' : 'Nina'}
+          {age} {age === 1 ? 'ano' : 'anos'} - {isMale ? 'Nino' : 'Nina'}
         </Text>
       </View>
-      <View style={styles.arrowContainer}>
-        <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
-      </View>
-    </AnimatedPressable>
+      <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
+    </Pressable>
   );
 });
 
@@ -254,46 +240,37 @@ export default function ChildrenScreen() {
             ) : (
               /* Children grid */
               <View style={styles.webGrid}>
-                {children.map((child, index) => (
-                  <Animated.View
+              {children.map((child) => (
+                  <Pressable
                     key={child.id}
-                    entering={FadeInDown.delay(index * 100).duration(400)}
+                    style={({ pressed }) => [styles.webChildCard, pressed && styles.webChildCardPressed]}
+                    onPress={() => handleChildPress(child.id)}
                   >
+                    <View style={[
+                      styles.webAvatar,
+                      { backgroundColor: child.gender === 'male' ? COLORS.male : COLORS.female }
+                    ]}>
+                      <Ionicons
+                        name={child.gender === 'male' ? 'male' : 'female'}
+                        size={28}
+                        color={COLORS.white}
+                      />
+                    </View>
+                    <Text style={styles.webChildName}>{child.name}</Text>
+                    <Text style={styles.webChildDetails}>
+                      {calculateAge(child.birth_date)} anos - {child.gender === 'male' ? 'Nino' : 'Nina'}
+                    </Text>
                     <Pressable
-                      style={({ pressed }) => [styles.webChildCard, pressed && styles.webChildCardPressed]}
+                      style={({ pressed }) => [
+                        styles.webViewButton,
+                        pressed && styles.webViewButtonPressed
+                      ]}
                       onPress={() => handleChildPress(child.id)}
                     >
-                      <View style={[
-                        styles.webAvatar,
-                        { backgroundColor: child.gender === 'male' ? COLORS.maleLight : COLORS.femaleLight }
-                      ]}>
-                        <View style={[
-                          styles.webAvatarInner,
-                          { backgroundColor: child.gender === 'male' ? COLORS.male : COLORS.female }
-                        ]}>
-                          <Ionicons
-                            name={child.gender === 'male' ? 'male' : 'female'}
-                            size={28}
-                            color={COLORS.white}
-                          />
-                        </View>
-                      </View>
-                      <Text style={styles.webChildName}>{child.name}</Text>
-                      <Text style={styles.webChildDetails}>
-                        {calculateAge(child.birth_date)} anos • {child.gender === 'male' ? 'Nino' : 'Nina'}
-                      </Text>
-                      <Pressable
-                        style={({ pressed }) => [
-                          styles.webViewButton,
-                          pressed && styles.webViewButtonPressed
-                        ]}
-                        onPress={() => handleChildPress(child.id)}
-                      >
-                        <Text style={styles.webViewButtonText}>Ver detalles</Text>
-                        <Ionicons name="chevron-forward" size={14} color={COLORS.primary} />
-                      </Pressable>
+                      <Text style={styles.webViewButtonText}>Ver detalles</Text>
+                      <Ionicons name="chevron-forward" size={14} color={COLORS.primary} />
                     </Pressable>
-                  </Animated.View>
+                  </Pressable>
                 ))}
               </View>
             )}
@@ -345,12 +322,11 @@ export default function ChildrenScreen() {
             <EmptyState onAddChild={handleAddChild} />
           ) : (
             <View style={styles.childrenList}>
-              {children.map((child, index) => (
+              {children.map((child) => (
                 <ChildCard
                   key={child.id}
                   child={child}
                   onPress={() => handleChildPress(child.id)}
-                  index={index}
                 />
               ))}
             </View>
@@ -358,15 +334,12 @@ export default function ChildrenScreen() {
 
           {/* Info tip */}
           {children.length > 0 && (
-            <Animated.View
-              style={styles.infoContainer}
-              entering={FadeIn.delay(children.length * 100 + 200).duration(400)}
-            >
+            <View style={styles.infoContainer}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.infoText}>
                 Toca en un nino para ver su perfil y realizar evaluaciones.
               </Text>
-            </Animated.View>
+            </View>
           )}
         </Animated.View>
       </ScrollView>
@@ -483,52 +456,37 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
-  // Child Card - Updated to match results module style
+  // Child Card - Clean horizontal layout
   childCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 12,
+    padding: 12,
+    gap: 12,
   },
   childCardPressed: {
     backgroundColor: COLORS.border,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInner: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   childInfo: {
     flex: 1,
-    marginLeft: 14,
   },
   childName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
   childDetails: {
-    fontSize: 14,
+    fontSize: 13,
     color: COLORS.textSecondary,
-  },
-  arrowContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 
   // Info container
@@ -706,19 +664,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
   webAvatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
-  },
-  webAvatarInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   webChildName: {
     fontSize: 18,

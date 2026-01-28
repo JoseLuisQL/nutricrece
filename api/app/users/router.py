@@ -15,6 +15,24 @@ from .schemas import ChangePasswordRequest, UpdateConsentRequest, UpdateProfileR
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 
+@router.get(
+    "/me",
+    response_model=UserResponse,
+)
+async def get_current_user_profile(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Get the current authenticated user's profile.
+
+    Args:
+        current_user: The authenticated user.
+
+    Returns:
+        The user data.
+    """
+    return current_user
+
+
 @router.put(
     "/me/consent",
     response_model=UserResponse,

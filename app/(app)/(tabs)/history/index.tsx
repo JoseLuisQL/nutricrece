@@ -12,11 +12,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  Layout,
-} from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { TrendChart } from '@components/charts';
 import type {
@@ -78,64 +74,57 @@ interface EvaluationCardProps {
   evaluation: EvaluationResult;
   childName: string;
   onPress: () => void;
-  delay?: number;
 }
 
 const EvaluationCard = memo(function EvaluationCard({
   evaluation,
   childName,
   onPress,
-  delay = 0
 }: EvaluationCardProps) {
   const riskConfig = RISK_LEVEL_CONFIG[evaluation.risk_level];
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(delay).duration(400)}
-      layout={Layout.springify()}
+    <Pressable
+      style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
+      onPress={onPress}
     >
-      <Pressable
-        style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
-        onPress={onPress}
-      >
-        <View style={styles.evaluationHeader}>
-          <View style={[styles.evaluationBadge, { backgroundColor: riskConfig.bgColor }]}>
-            <Ionicons name={riskConfig.icon} size={20} color={riskConfig.color} />
-          </View>
-          <View style={styles.evaluationInfo}>
-            <Text style={styles.childName}>{childName}</Text>
-            <Text style={styles.evaluationDate}>{formatDateTime(evaluation.evaluated_at)}</Text>
-          </View>
-          <View style={styles.evaluationArrow}>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
-          </View>
+      <View style={styles.evaluationHeader}>
+        <View style={[styles.evaluationBadge, { backgroundColor: riskConfig.bgColor }]}>
+          <Ionicons name={riskConfig.icon} size={20} color={riskConfig.color} />
+        </View>
+        <View style={styles.evaluationInfo}>
+          <Text style={styles.childName}>{childName}</Text>
+          <Text style={styles.evaluationDate}>{formatDateTime(evaluation.evaluated_at)}</Text>
+        </View>
+        <View style={styles.evaluationArrow}>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+        </View>
+      </View>
+
+      <View style={styles.badgesContainer}>
+        <View style={[styles.badge, { backgroundColor: riskConfig.bgColor }]}>
+          <Ionicons name={riskConfig.icon} size={14} color={riskConfig.color} />
+          <Text style={[styles.badgeText, { color: riskConfig.color }]}>Riesgo: {riskConfig.label}</Text>
         </View>
 
-        <View style={styles.badgesContainer}>
-          <View style={[styles.badge, { backgroundColor: riskConfig.bgColor }]}>
-            <Ionicons name={riskConfig.icon} size={14} color={riskConfig.color} />
-            <Text style={[styles.badgeText, { color: riskConfig.color }]}>Riesgo: {riskConfig.label}</Text>
-          </View>
-
-          <View style={[styles.badge, { backgroundColor: diagnosisConfig.bgColor }]}>
-            <Ionicons name={diagnosisConfig.icon} size={14} color={diagnosisConfig.color} />
-            <Text style={[styles.badgeText, { color: diagnosisConfig.color }]}>{diagnosisConfig.label}</Text>
-          </View>
-
-          <View style={styles.probabilityBadge}>
-            <Text style={styles.probabilityText}>{evaluation.probability.toFixed(1)}%</Text>
-          </View>
+        <View style={[styles.badge, { backgroundColor: diagnosisConfig.bgColor }]}>
+          <Ionicons name={diagnosisConfig.icon} size={14} color={diagnosisConfig.color} />
+          <Text style={[styles.badgeText, { color: diagnosisConfig.color }]}>{diagnosisConfig.label}</Text>
         </View>
 
-        {evaluation.is_simulation && (
-          <View style={styles.simulationBadge}>
-            <Ionicons name="flash" size={12} color={COLORS.purple} />
-            <Text style={styles.simulationText}>Simulacion</Text>
-          </View>
-        )}
-      </Pressable>
-    </Animated.View>
+        <View style={styles.probabilityBadge}>
+          <Text style={styles.probabilityText}>{evaluation.probability.toFixed(1)}%</Text>
+        </View>
+      </View>
+
+      {evaluation.is_simulation && (
+        <View style={styles.simulationBadge}>
+          <Ionicons name="flash" size={12} color={COLORS.purple} />
+          <Text style={styles.simulationText}>Simulacion</Text>
+        </View>
+      )}
+    </Pressable>
   );
 });
 
@@ -406,10 +395,7 @@ export default function HistoryScreen() {
           >
             {/* Stats Summary */}
             {stats && (
-              <Animated.View
-                style={styles.statsContainer}
-                entering={FadeInDown.delay(100).duration(400)}
-              >
+              <View style={styles.statsContainer}>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue}>{stats.total}</Text>
                   <Text style={styles.statLabel}>Total</Text>
@@ -429,52 +415,43 @@ export default function HistoryScreen() {
                   <Text style={[styles.statValue, { color: COLORS.danger }]}>{stats.highRisk}</Text>
                   <Text style={styles.statLabel}>Alto</Text>
                 </View>
-              </Animated.View>
+              </View>
             )}
 
             {/* Trend Chart */}
             {chartData.length >= 2 && (
-              <Animated.View entering={FadeInDown.delay(200).duration(400)}>
-                <TrendChart data={chartData} height={180} />
-              </Animated.View>
+              <TrendChart data={chartData} height={180} />
             )}
 
             {/* Section Title */}
-            <Animated.View
-              style={styles.sectionHeader}
-              entering={FadeInDown.delay(300).duration(400)}
-            >
+            <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
                 {selectedChildName ? `Evaluaciones de ${selectedChildName}` : 'Todas las Evaluaciones'}
               </Text>
               <Text style={styles.sectionSubtitle}>
                 {filteredEvaluations.length} {filteredEvaluations.length === 1 ? 'evaluacion' : 'evaluaciones'}
               </Text>
-            </Animated.View>
+            </View>
 
             {/* Evaluations list */}
             <View style={styles.evaluationsList}>
-              {filteredEvaluations.map((item, index) => (
+              {filteredEvaluations.map((item) => (
                 <EvaluationCard
                   key={item.id}
                   evaluation={item}
                   childName={childMap[item.child_id]?.name || 'Nino'}
                   onPress={() => handleEvaluationPress(item)}
-                  delay={400 + index * 80}
                 />
               ))}
             </View>
 
             {/* Info Tip */}
-            <Animated.View
-              style={styles.infoTip}
-              entering={FadeIn.delay(600).duration(400)}
-            >
+            <View style={styles.infoTip}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.infoTipText}>
                 Toca una evaluacion para ver mas detalles y recomendaciones.
               </Text>
-            </Animated.View>
+            </View>
           </ScrollView>
         )}
       </>

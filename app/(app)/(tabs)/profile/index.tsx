@@ -11,7 +11,7 @@ import {
 import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import type { UserRole } from '@/types';
 
@@ -59,66 +59,50 @@ const Header = memo(function Header() {
   );
 });
 
-// Menu Item Component - Consistent with other modules
+// Menu Item Component - Clean horizontal layout
 interface MenuItemProps {
   icon: keyof typeof Ionicons.glyphMap;
   iconColor: string;
-  iconBgColor: string;
   title: string;
   subtitle: string;
   onPress: () => void;
-  index: number;
 }
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const MenuItem = memo(function MenuItem({
   icon,
   iconColor,
-  iconBgColor,
   title,
   subtitle,
   onPress,
-  index,
 }: MenuItemProps) {
   return (
-    <AnimatedPressable
+    <Pressable
       style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
       onPress={onPress}
-      entering={FadeInDown.delay(index * 100).duration(400).springify()}
-      layout={Layout.springify()}
     >
-      <View style={[styles.menuIconContainer, { backgroundColor: iconBgColor }]}>
-        <View style={[styles.menuIconInner, { backgroundColor: iconColor }]}>
-          <Ionicons name={icon} size={18} color={COLORS.white} />
-        </View>
+      <View style={[styles.menuIcon, { backgroundColor: iconColor }]}>
+        <Ionicons name={icon} size={18} color={COLORS.white} />
       </View>
       <View style={styles.menuTextContainer}>
         <Text style={styles.menuTitle}>{title}</Text>
         <Text style={styles.menuSubtitle}>{subtitle}</Text>
       </View>
-      <View style={styles.menuArrowContainer}>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
-      </View>
-    </AnimatedPressable>
+      <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+    </Pressable>
   );
 });
 
 // Section Title Component
-const SectionTitle = memo(function SectionTitle({ title, delay }: { title: string; delay: number }) {
+const SectionTitle = memo(function SectionTitle({ title }: { title: string }) {
   return (
-    <Animated.View
-      entering={FadeIn.delay(delay).duration(400)}
-      style={styles.sectionTitleContainer}
-    >
+    <View style={styles.sectionTitleContainer}>
       <Text style={styles.sectionTitle}>{title}</Text>
-    </Animated.View>
+    </View>
   );
 });
 
 // User Profile Card Component
 interface ProfileCardProps {
-  index: number;
   initials: string;
   firstName?: string;
   lastName?: string;
@@ -127,7 +111,6 @@ interface ProfileCardProps {
 }
 
 const ProfileCard = memo(function ProfileCard({
-  index,
   initials,
   firstName,
   lastName,
@@ -135,29 +118,23 @@ const ProfileCard = memo(function ProfileCard({
   role,
 }: ProfileCardProps) {
   return (
-    <Animated.View
-      style={styles.profileCard}
-      entering={FadeInDown.delay(index * 100).duration(400).springify()}
-      layout={Layout.springify()}
-    >
-      <View style={styles.profileAvatarContainer}>
-        <View style={styles.profileAvatarInner}>
-          <Text style={styles.profileAvatarText}>{initials}</Text>
-        </View>
+    <View style={styles.profileCard}>
+      <View style={styles.profileAvatar}>
+        <Text style={styles.profileAvatarText}>{initials}</Text>
       </View>
       <View style={styles.profileInfo}>
-        <Text style={styles.profileName}>
+        <Text style={styles.profileName} numberOfLines={1}>
           {firstName} {lastName}
         </Text>
-        <Text style={styles.profileEmail}>{email}</Text>
-        <View style={styles.roleBadge}>
-          <Ionicons name="shield-checkmark" size={12} color={COLORS.blue} />
-          <Text style={styles.roleBadgeText}>
-            {role ? ROLE_LABELS[role] : ''}
-          </Text>
-        </View>
+        <Text style={styles.profileEmail} numberOfLines={1}>{email}</Text>
+        {role && (
+          <View style={styles.roleBadge}>
+            <Ionicons name="shield-checkmark" size={12} color={COLORS.blue} />
+            <Text style={styles.roleBadgeText}>{ROLE_LABELS[role]}</Text>
+          </View>
+        )}
       </View>
-    </Animated.View>
+    </View>
   );
 });
 
@@ -206,7 +183,6 @@ export default function ProfileScreen() {
 
             {/* Profile Card */}
             <ProfileCard
-              index={0}
               initials={getInitials()}
               firstName={user?.first_name}
               lastName={user?.last_name}
@@ -215,43 +191,38 @@ export default function ProfileScreen() {
             />
 
             {/* Account Section */}
-            <SectionTitle title="CUENTA" delay={100} />
-            <MenuItem
-              icon="person-outline"
-              iconColor={COLORS.success}
-              iconBgColor={COLORS.successLight}
-              title="Editar Nombre"
-              subtitle="Cambiar tu nombre y apellido"
-              onPress={openEditName}
-              index={1}
-            />
-            <MenuItem
-              icon="lock-closed-outline"
-              iconColor={COLORS.warning}
-              iconBgColor={COLORS.warningLight}
-              title="Cambiar Contrasena"
-              subtitle="Actualiza tu contrasena de acceso"
-              onPress={openChangePassword}
-              index={2}
-            />
+            <SectionTitle title="CUENTA" />
+            <View style={styles.menuList}>
+              <MenuItem
+                icon="person-outline"
+                iconColor={COLORS.success}
+                title="Editar Nombre"
+                subtitle="Cambiar tu nombre y apellido"
+                onPress={openEditName}
+              />
+              <MenuItem
+                icon="lock-closed-outline"
+                iconColor={COLORS.warning}
+                title="Cambiar Contrasena"
+                subtitle="Actualiza tu contrasena de acceso"
+                onPress={openChangePassword}
+              />
+            </View>
 
             {/* Resources Section */}
-            <SectionTitle title="RECURSOS" delay={300} />
-            <MenuItem
-              icon="book-outline"
-              iconColor={COLORS.blue}
-              iconBgColor={COLORS.blueLight}
-              title="Informacion sobre Anemia"
-              subtitle="Aprende sobre prevencion y sintomas"
-              onPress={handleEducation}
-              index={3}
-            />
+            <SectionTitle title="RECURSOS" />
+            <View style={styles.menuList}>
+              <MenuItem
+                icon="book-outline"
+                iconColor={COLORS.blue}
+                title="Informacion sobre Anemia"
+                subtitle="Aprende sobre prevencion y sintomas"
+                onPress={handleEducation}
+              />
+            </View>
 
             {/* Logout Button */}
-            <Animated.View
-              entering={FadeIn.delay(500).duration(400)}
-              style={styles.logoutContainer}
-            >
+            <View style={styles.logoutContainer}>
               <Pressable
                 style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutButtonPressed]}
                 onPress={handleLogout}
@@ -259,7 +230,7 @@ export default function ProfileScreen() {
                 <Ionicons name="log-out-outline" size={20} color={COLORS.danger} />
                 <Text style={styles.logoutButtonText}>Cerrar Sesion</Text>
               </Pressable>
-            </Animated.View>
+            </View>
           </View>
         </ScrollView>
       </View>
@@ -285,7 +256,6 @@ export default function ProfileScreen() {
 
           {/* Profile Card */}
           <ProfileCard
-            index={0}
             initials={getInitials()}
             firstName={user?.first_name}
             lastName={user?.last_name}
@@ -294,47 +264,38 @@ export default function ProfileScreen() {
           />
 
           {/* Account Section */}
-          <SectionTitle title="CUENTA" delay={200} />
+          <SectionTitle title="CUENTA" />
           <View style={styles.menuList}>
             <MenuItem
               icon="person-outline"
               iconColor={COLORS.success}
-              iconBgColor={COLORS.successLight}
               title="Editar Nombre"
               subtitle="Cambiar tu nombre y apellido"
               onPress={openEditName}
-              index={1}
             />
             <MenuItem
               icon="lock-closed-outline"
               iconColor={COLORS.warning}
-              iconBgColor={COLORS.warningLight}
               title="Cambiar Contrasena"
               subtitle="Actualiza tu contrasena de acceso"
               onPress={openChangePassword}
-              index={2}
             />
           </View>
 
           {/* Resources Section */}
-          <SectionTitle title="RECURSOS" delay={400} />
+          <SectionTitle title="RECURSOS" />
           <View style={styles.menuList}>
             <MenuItem
               icon="book-outline"
               iconColor={COLORS.blue}
-              iconBgColor={COLORS.blueLight}
               title="Informacion sobre Anemia"
               subtitle="Aprende sobre prevencion y sintomas"
               onPress={handleEducation}
-              index={3}
             />
           </View>
 
           {/* Logout Button */}
-          <Animated.View
-            entering={FadeIn.delay(600).duration(400)}
-            style={styles.logoutContainer}
-          >
+          <View style={styles.logoutContainer}>
             <Pressable
               style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutButtonPressed]}
               onPress={handleLogout}
@@ -342,7 +303,7 @@ export default function ProfileScreen() {
               <Ionicons name="log-out-outline" size={20} color={COLORS.danger} />
               <Text style={styles.logoutButtonText}>Cerrar Sesion</Text>
             </Pressable>
-          </Animated.View>
+          </View>
         </Animated.View>
       </ScrollView>
     </View>
@@ -409,19 +370,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: 24,
+    gap: 12,
   },
-  profileAvatarContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileAvatarInner: {
+  profileAvatar: {
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -436,7 +390,6 @@ const styles = StyleSheet.create({
   },
   profileInfo: {
     flex: 1,
-    marginLeft: 14,
   },
   profileName: {
     fontSize: 18,
@@ -483,34 +436,27 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  // Menu Item
+  // Menu Item - Clean horizontal layout
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 12,
+    padding: 12,
+    gap: 12,
   },
   menuItemPressed: {
     backgroundColor: COLORS.border,
   },
-  menuIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuIconInner: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  menuIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuTextContainer: {
     flex: 1,
-    marginLeft: 12,
   },
   menuTitle: {
     fontSize: 15,
@@ -521,14 +467,6 @@ const styles = StyleSheet.create({
   menuSubtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
-  },
-  menuArrowContainer: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 
   // Logout Button

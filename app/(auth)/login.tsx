@@ -176,7 +176,7 @@ export default function LoginScreen() {
   
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const { login } = useAuthStore();
+  const { login, setUser } = useAuthStore();
   const media = useMedia();
 
   const handleEmailChange = useCallback((text: string) => {
@@ -254,6 +254,22 @@ export default function LoginScreen() {
         token_type: data.token_type,
       });
 
+      // Fetch user profile
+      try {
+        const userResponse = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
+          headers: {
+            Authorization: `Bearer ${data.access_token}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        if (userResponse.ok) {
+          const userData = await userResponse.json();
+          setUser(userData);
+        }
+      } catch {
+        // Continue even if user fetch fails - tokens are valid
+      }
+
       router.replace('/(app)/(tabs)/home');
     } catch (_err) {
       setErrors({
@@ -262,7 +278,7 @@ export default function LoginScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [validateForm, login]);
+  }, [validateForm, login, setUser]);
 
   const renderForm = () => (
     <YStack gap="$3" width="100%" maxWidth={400} alignSelf="center" padding="$5">

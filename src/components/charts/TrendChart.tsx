@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Path, Circle, Line, Text as SvgText } from 'react-native-svg';
 
 const COLORS = {
@@ -47,7 +47,9 @@ function getRiskColor(riskLevel: string): string {
   }
 }
 
-function TrendChartComponent({ data, height = 160, showLabels = true }: TrendChartProps) {
+function TrendChartComponent({ data, height = 180, showLabels = true }: TrendChartProps) {
+  const { width: screenWidth } = useWindowDimensions();
+
   const chartData = useMemo(() => {
     if (data.length === 0) return null;
 
@@ -56,13 +58,15 @@ function TrendChartComponent({ data, height = 160, showLabels = true }: TrendCha
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 
-    // Chart dimensions
-    const paddingLeft = 40;
-    const paddingRight = 20;
-    const paddingTop = 20;
-    const paddingBottom = showLabels ? 40 : 20;
-    const chartWidth = 320;
+    // Responsive chart width
+    const chartWidth = Math.min(screenWidth - 80, 360);
     const chartHeight = height;
+    
+    // Chart dimensions with proper padding
+    const paddingLeft = 36;
+    const paddingRight = 16;
+    const paddingTop = 16;
+    const paddingBottom = showLabels ? 32 : 16;
     const plotWidth = chartWidth - paddingLeft - paddingRight;
     const plotHeight = chartHeight - paddingTop - paddingBottom;
 
@@ -78,29 +82,25 @@ function TrendChartComponent({ data, height = 160, showLabels = true }: TrendCha
       return { x, y, ...point };
     });
 
-    // Create path
+    // Create smooth path using simple lines (more reliable than bezier)
     let pathD = '';
     points.forEach((point, index) => {
       if (index === 0) {
         pathD += `M ${point.x} ${point.y}`;
       } else {
-        // Smooth curve using quadratic bezier
-        const prev = points[index - 1];
-        const cpX = (prev.x + point.x) / 2;
-        pathD += ` Q ${cpX} ${prev.y} ${cpX} ${(prev.y + point.y) / 2}`;
-        pathD += ` Q ${cpX} ${point.y} ${point.x} ${point.y}`;
+        pathD += ` L ${point.x} ${point.y}`;
       }
     });
 
-    // Create area path (for gradient fill effect)
+    // Create area path for fill
     let areaD = pathD;
     if (points.length > 0) {
       areaD += ` L ${points[points.length - 1].x} ${paddingTop + plotHeight}`;
       areaD += ` L ${points[0].x} ${paddingTop + plotHeight} Z`;
     }
 
-    // Grid lines (horizontal)
-    const gridLines = [0, 25, 50, 75, 100].map(value => ({
+    // Grid lines (horizontal) - only 0%, 50%, 100%
+    const gridLines = [0, 50, 100].map(value => ({
       y: paddingTop + plotHeight - (value / 100) * plotHeight,
       label: `${value}%`,
     }));
@@ -113,15 +113,16 @@ function TrendChartComponent({ data, height = 160, showLabels = true }: TrendCha
       chartWidth,
       chartHeight,
       paddingLeft,
+      paddingRight,
       paddingTop,
       plotWidth,
       plotHeight,
     };
-  }, [data, height, showLabels]);
+  }, [data, height, showLabels, screenWidth]);
 
   if (!chartData || data.length === 0) {
     return (
-      <View style={[styles.container, { height }]}>
+      <View style={[styles.container, { minHeight: height }]}>
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>No hay datos suficientes para mostrar tendencia</Text>
         </View>
@@ -132,93 +133,97 @@ function TrendChartComponent({ data, height = 160, showLabels = true }: TrendCha
   const { points, pathD, areaD, gridLines, chartWidth, chartHeight, paddingLeft, plotWidth } = chartData;
 
   return (
-    <View style={[styles.container, { height }]}>
+    <View style={styles.container}>
       <Text style={styles.title}>Tendencia de Probabilidad</Text>
-      <Svg width="100%" height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
-        {/* Grid lines */}
-        {gridLines.map((line, index) => (
-          <Line
-            key={index}
-            x1={paddingLeft - 5}
-            y1={line.y}
-            x2={paddingLeft + plotWidth}
-            y2={line.y}
-            stroke={COLORS.border}
-            strokeWidth={1}
-            strokeDasharray="4,4"
-          />
-        ))}
+      <View style={styles.chartWrapper}>
+        <Svg width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
+          {/* Grid lines */}
+          {gridLines.map((line, index) => (
+            <Line
+              key={index}
+              x1={paddingLeft}
+              y1={line.y}
+              x2={paddingLeft + plotWidth}
+              y2={line.y}
+              stroke={COLORS.border}
+              strokeWidth={1}
+            />
+          ))}
 
-        {/* Y-axis labels */}
-        {gridLines.filter((_, i) => i % 2 === 0).map((line, index) => (
-          <SvgText
-            key={`label-${index}`}
-            x={paddingLeft - 10}
-            y={line.y + 4}
-            fontSize={10}
-            fill={COLORS.textMuted}
-            textAnchor="end"
-          >
-            {line.label}
-          </SvgText>
-        ))}
-
-        {/* Area under curve */}
-        <Path
-          d={areaD}
-          fill={COLORS.primaryLight}
-          opacity={0.5}
-        />
-
-        {/* Line */}
-        <Path
-          d={pathD}
-          stroke={COLORS.primary}
-          strokeWidth={3}
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        {/* Data points */}
-        {points.map((point, index) => (
-          <Circle
-            key={index}
-            cx={point.x}
-            cy={point.y}
-            r={6}
-            fill={getRiskColor(point.riskLevel)}
-            stroke={COLORS.white}
-            strokeWidth={2}
-          />
-        ))}
-
-        {/* X-axis labels (only first, middle, and last if more than 3) */}
-        {showLabels && points.length > 0 && (
-          <>
+          {/* Y-axis labels */}
+          {gridLines.map((line, index) => (
             <SvgText
-              x={points[0].x}
-              y={chartHeight - 10}
+              key={`label-${index}`}
+              x={paddingLeft - 8}
+              y={line.y + 4}
               fontSize={10}
               fill={COLORS.textMuted}
-              textAnchor="start"
+              textAnchor="end"
+              fontFamily="System"
             >
-              {formatDateLabel(points[0].date)}
+              {line.label}
             </SvgText>
-            {points.length > 2 && (
+          ))}
+
+          {/* Area under curve */}
+          <Path
+            d={areaD}
+            fill={COLORS.primaryLight}
+            opacity={0.6}
+          />
+
+          {/* Line */}
+          <Path
+            d={pathD}
+            stroke={COLORS.primary}
+            strokeWidth={2.5}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Data points */}
+          {points.map((point, index) => (
+            <Circle
+              key={index}
+              cx={point.x}
+              cy={point.y}
+              r={5}
+              fill={getRiskColor(point.riskLevel)}
+              stroke={COLORS.white}
+              strokeWidth={2}
+            />
+          ))}
+
+          {/* X-axis labels */}
+          {showLabels && points.length > 0 && (
+            <>
               <SvgText
-                x={points[points.length - 1].x}
-                y={chartHeight - 10}
-                fontSize={10}
+                x={points[0].x}
+                y={chartHeight - 8}
+                fontSize={9}
                 fill={COLORS.textMuted}
-                textAnchor="end"
+                textAnchor="start"
+                fontFamily="System"
               >
-                {formatDateLabel(points[points.length - 1].date)}
+                {formatDateLabel(points[0].date)}
               </SvgText>
-            )}
-          </>
-        )}
-      </Svg>
+              {points.length > 1 && (
+                <SvgText
+                  x={points[points.length - 1].x}
+                  y={chartHeight - 8}
+                  fontSize={9}
+                  fill={COLORS.textMuted}
+                  textAnchor="end"
+                  fontFamily="System"
+                >
+                  {formatDateLabel(points[points.length - 1].date)}
+                </SvgText>
+              )}
+            </>
+          )}
+        </Svg>
+      </View>
 
       {/* Legend */}
       <View style={styles.legend}>
@@ -247,15 +252,19 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
     marginBottom: 12,
+  },
+  chartWrapper: {
+    alignItems: 'center',
   },
   emptyState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 32,
   },
   emptyText: {
     fontSize: 13,
@@ -265,8 +274,8 @@ const styles = StyleSheet.create({
   legend: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 16,
-    marginTop: 8,
+    gap: 20,
+    marginTop: 12,
   },
   legendItem: {
     flexDirection: 'row',
@@ -279,7 +288,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   legendText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
 });
