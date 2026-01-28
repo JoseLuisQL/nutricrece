@@ -60,13 +60,13 @@ const SECTIONS: SectionData[] = [
     icon: 'information-circle',
     iconColor: COLORS.blue,
     iconBgColor: COLORS.blueLight,
-    title: '¿Que es la Anemia?',
+    title: '¿Qué es la Anemia?',
     content:
-      'La anemia ocurre cuando el cuerpo no tiene suficientes globulos rojos sanos o hemoglobina para transportar oxigeno adecuadamente a los tejidos del cuerpo.',
+      'La anemia ocurre cuando el cuerpo no tiene suficientes glóbulos rojos sanos o hemoglobina para transportar oxígeno adecuadamente a los tejidos del cuerpo.',
     bullets: [
-      'La hemoglobina es una proteina rica en hierro en los globulos rojos que transporta oxigeno desde los pulmones al resto del cuerpo.',
-      'La causa mas comun en ninos es la deficiencia de hierro, aunque puede tener otras causas como deficiencias vitaminicas.',
-      'Los ninos entre 6 meses y 3 anos tienen mayor riesgo debido a su rapido crecimiento y necesidades nutricionales.',
+      'La hemoglobina es una proteína rica en hierro en los glóbulos rojos que transporta oxígeno desde los pulmones al resto del cuerpo.',
+      'La causa más común en niños es la deficiencia de hierro, aunque puede tener otras causas como deficiencias vitamínicas.',
+      'Los niños entre 6 meses y 3 años tienen mayor riesgo debido a su rápido crecimiento y necesidades nutricionales.',
     ],
   },
   {
@@ -74,17 +74,17 @@ const SECTIONS: SectionData[] = [
     icon: 'alert-circle',
     iconColor: COLORS.warning,
     iconBgColor: COLORS.warningLight,
-    title: 'Sintomas',
+    title: 'Síntomas',
     content:
-      'Los sintomas de anemia pueden variar segun la gravedad. Es importante estar atento a las siguientes senales:',
+      'Los síntomas de anemia pueden variar según la gravedad. Es importante estar atento a las siguientes señales:',
     bullets: [
-      'Palidez en la piel, labios, unas y conjuntiva de los ojos',
+      'Palidez en la piel, labios, uñas y conjuntiva de los ojos',
       'Cansancio, fatiga y debilidad inusuales',
       'Irritabilidad y cambios de humor frecuentes',
       'Falta de apetito o deseo de comer sustancias no alimenticias (pica)',
       'Dificultad para concentrarse y bajo rendimiento escolar',
-      'Manos y pies frios, mareos o dolores de cabeza',
-      'Latidos cardiacos rapidos o irregulares',
+      'Manos y pies fríos, mareos o dolores de cabeza',
+      'Latidos cardíacos rápidos o irregulares',
     ],
   },
   {
@@ -92,15 +92,15 @@ const SECTIONS: SectionData[] = [
     icon: 'shield-checkmark',
     iconColor: COLORS.success,
     iconBgColor: COLORS.successLight,
-    title: 'Prevencion',
-    content: 'La prevencion es clave para evitar la anemia. Sigue estas recomendaciones:',
+    title: 'Prevención',
+    content: 'La prevención es clave para evitar la anemia. Sigue estas recomendaciones:',
     bullets: [
-      'Asegura una alimentacion rica en hierro desde los primeros meses de alimentacion complementaria (a partir de los 6 meses).',
-      'Mantener la lactancia materna exclusiva hasta los 6 meses y complementada hasta los 2 anos o mas.',
-      'Realizar controles medicos periodicos que incluyan analisis de sangre para detectar anemia tempranamente.',
-      'Seguir el esquema de suplementacion con hierro recomendado por el pediatra, especialmente en zonas de alta prevalencia de anemia.',
-      'Evitar el consumo excesivo de leche de vaca en ninos pequenos, ya que puede interferir con la absorcion de hierro.',
-      'Tratar las infecciones parasitarias que pueden causar perdida de sangre y contribuir a la anemia.',
+      'Asegura una alimentación rica en hierro desde los primeros meses de alimentación complementaria (a partir de los 6 meses).',
+      'Mantener la lactancia materna exclusiva hasta los 6 meses y complementada hasta los 2 años o más.',
+      'Realizar controles médicos periódicos que incluyan análisis de sangre para detectar anemia tempranamente.',
+      'Seguir el esquema de suplementación con hierro recomendado por el pediatra, especialmente en zonas de alta prevalencia de anemia.',
+      'Evitar el consumo excesivo de leche de vaca en niños pequeños, ya que puede interferir con la absorción de hierro.',
+      'Tratar las infecciones parasitarias que pueden causar pérdida de sangre y contribuir a la anemia.',
     ],
   },
   {
@@ -108,16 +108,16 @@ const SECTIONS: SectionData[] = [
     icon: 'nutrition',
     iconColor: COLORS.pink,
     iconBgColor: COLORS.pinkLight,
-    title: 'Alimentacion Rica en Hierro',
+    title: 'Alimentación Rica en Hierro',
     content:
       'Una dieta balanceada es fundamental para prevenir y tratar la anemia. Incluye estos alimentos:',
     bullets: [],
     subSections: [
       {
-        title: 'Alimentos con hierro hemo (mejor absorcion):',
+        title: 'Alimentos con hierro hemo (mejor absorción):',
         bullets: [
           'Carnes rojas magras (res, cordero)',
-          'Higado y visceras (en cantidades moderadas)',
+          'Hígado y vísceras (en cantidades moderadas)',
           'Pollo, pavo y otras aves',
           'Pescados y mariscos',
         ],
@@ -126,16 +126,16 @@ const SECTIONS: SectionData[] = [
         title: 'Alimentos con hierro no hemo:',
         bullets: [
           'Legumbres: lentejas, frijoles, garbanzos',
-          'Vegetales de hoja verde: espinacas, acelgas, brocoli',
+          'Vegetales de hoja verde: espinacas, acelgas, brócoli',
           'Cereales fortificados con hierro',
           'Frutos secos y semillas',
         ],
       },
       {
-        title: 'Consejos para mejorar la absorcion:',
+        title: 'Consejos para mejorar la absorción:',
         bullets: [
-          'Acompana los alimentos ricos en hierro con vitamina C (naranja, limon, tomate, kiwi) para mejorar la absorcion.',
-          'Evita dar te, cafe o lacteos junto con las comidas principales, ya que dificultan la absorcion del hierro.',
+          'Acompaña los alimentos ricos en hierro con vitamina C (naranja, limón, tomate, kiwi) para mejorar la absorción.',
+          'Evita dar té, café o lácteos junto con las comidas principales, ya que dificultan la absorción del hierro.',
         ],
       },
     ],
@@ -146,22 +146,22 @@ const SECTIONS: SectionData[] = [
 const EXTERNAL_RESOURCES = [
   {
     id: 'minsa',
-    title: 'Ministerio de Salud - Peru',
+    title: 'Ministerio de Salud - Perú',
     description: 'Plan Nacional de Lucha Contra la Anemia',
     url: 'https://www.gob.pe/minsa',
     icon: 'globe-outline' as keyof typeof Ionicons.glyphMap,
   },
   {
     id: 'oms',
-    title: 'Organizacion Mundial de la Salud',
-    description: 'Informacion global sobre anemia',
+    title: 'Organización Mundial de la Salud',
+    description: 'Información global sobre anemia',
     url: 'https://www.who.int/es/health-topics/anaemia',
     icon: 'globe-outline' as keyof typeof Ionicons.glyphMap,
   },
   {
     id: 'unicef',
     title: 'UNICEF',
-    description: 'Nutricion infantil y anemia',
+    description: 'Nutrición infantil y anemia',
     url: 'https://www.unicef.org/es/nutricion',
     icon: 'globe-outline' as keyof typeof Ionicons.glyphMap,
   },
@@ -360,8 +360,8 @@ export default function EducationScreen() {
             {/* Description */}
             <Animated.View entering={FadeIn.delay(150).duration(400)} style={styles.descriptionContainer}>
               <Text style={styles.description}>
-                La anemia es una condicion comun en ninos que puede afectar su desarrollo y bienestar.
-                Aqui encontraras informacion importante para entender, prevenir y detectar la anemia
+                La anemia es una condición común en niños que puede afectar su desarrollo y bienestar.
+                Aquí encontrarás información importante para entender, prevenir y detectar la anemia
                 en tus hijos.
               </Text>
             </Animated.View>
@@ -423,8 +423,8 @@ export default function EducationScreen() {
           {/* Description */}
           <Animated.View entering={FadeIn.delay(150).duration(400)} style={styles.descriptionContainer}>
             <Text style={styles.description}>
-              La anemia es una condicion comun en ninos que puede afectar su desarrollo y bienestar.
-              Aqui encontraras informacion importante para entender, prevenir y detectar la anemia.
+              La anemia es una condición común en niños que puede afectar su desarrollo y bienestar.
+              Aquí encontrarás información importante para entender, prevenir y detectar la anemia.
             </Text>
           </Animated.View>
 

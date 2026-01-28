@@ -65,7 +65,7 @@ const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
       <View style={styles.childInfo}>
         <Text style={styles.childName}>{child.name}</Text>
         <Text style={styles.childDetails}>
-          {age} {age === 1 ? 'ano' : 'anos'} {isMale ? 'Nino' : 'Nina'}
+          {age} {age === 1 ? 'año' : 'años'} {isMale ? 'Niño' : 'Niña'}
         </Text>
       </View>
       <View style={styles.selectIndicator}>
@@ -86,16 +86,16 @@ const EmptyState = memo(function EmptyState({ onAddChild }: EmptyStateProps) {
       <View style={styles.emptyIconContainer}>
         <Ionicons name="people-outline" size={48} color={COLORS.primary} />
       </View>
-      <Text style={styles.emptyTitle}>No hay ninos registrados</Text>
+      <Text style={styles.emptyTitle}>No hay niños registrados</Text>
       <Text style={styles.emptySubtitle}>
-        Para realizar una evaluacion, primero debes registrar un nino.
+        Para realizar una evaluación, primero debes registrar un niño.
       </Text>
       <Pressable
         style={({ pressed }) => [styles.emptyButton, pressed && styles.emptyButtonPressed]}
         onPress={onAddChild}
       >
         <Ionicons name="add" size={20} color={COLORS.white} />
-        <Text style={styles.emptyButtonText}>Agregar Nino</Text>
+        <Text style={styles.emptyButtonText}>Agregar Niño</Text>
       </Pressable>
     </View>
   );
@@ -126,7 +126,7 @@ export default function SelectChildScreen() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          setError('Tu sesion ha expirado.');
+          setError('Tu sesión ha expirado.');
           return;
         }
         throw new Error('Error al cargar');
@@ -136,7 +136,7 @@ export default function SelectChildScreen() {
       const childrenWithConsent = data.children.filter(child => child.consent_given);
       setChildren(childrenWithConsent);
     } catch (_err) {
-      setError('No se pudieron cargar los ninos.');
+      setError('No se pudieron cargar los niños.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -197,7 +197,7 @@ export default function SelectChildScreen() {
     return (
       <>
         <Text style={styles.title}>Selecciona un</Text>
-        <Text style={styles.subtitle}>nino para evaluar</Text>
+        <Text style={styles.subtitle}>niño para evaluar</Text>
 
         <View style={styles.childrenList}>
           {children.map((child) => (
@@ -212,7 +212,7 @@ export default function SelectChildScreen() {
         <View style={styles.infoNote}>
           <Ionicons name="information-circle-outline" size={18} color={COLORS.primary} />
           <Text style={styles.infoText}>
-            Solo se muestran los ninos con consentimiento activo
+            Solo se muestran los niños con consentimiento activo
           </Text>
         </View>
       </>
@@ -245,9 +245,9 @@ export default function SelectChildScreen() {
             </Pressable>
 
             {/* Title */}
-            <Text style={styles.webTitle}>Selecciona un nino</Text>
+            <Text style={styles.webTitle}>Selecciona un niño</Text>
             <Text style={styles.webSubtitle}>
-              Elige cual de tus hijos sera evaluado
+              Elige cuál de tus hijos será evaluado
             </Text>
 
             {/* Loading/Error/Content */}
@@ -272,16 +272,16 @@ export default function SelectChildScreen() {
                 <View style={styles.emptyIconContainer}>
                   <Ionicons name="people-outline" size={40} color={COLORS.primary} />
                 </View>
-                <Text style={styles.webEmptyTitle}>No hay ninos registrados</Text>
+                <Text style={styles.webEmptyTitle}>No hay niños registrados</Text>
                 <Text style={styles.webEmptySubtitle}>
-                  Para realizar una evaluacion, primero debes registrar un nino.
+                  Para realizar una evaluación, primero debes registrar un niño.
                 </Text>
                 <Pressable
                   style={({ pressed }) => [styles.webAddButton, pressed && styles.webAddButtonPressed]}
                   onPress={handleAddChild}
                 >
                   <Ionicons name="add" size={18} color={COLORS.white} />
-                  <Text style={styles.webAddButtonText}>Agregar Nino</Text>
+                  <Text style={styles.webAddButtonText}>Agregar Niño</Text>
                 </Pressable>
               </View>
             ) : (
@@ -306,7 +306,7 @@ export default function SelectChildScreen() {
                         <View style={styles.webChildInfo}>
                           <Text style={styles.webChildName}>{child.name}</Text>
                           <Text style={styles.webChildDetails}>
-                            {age} {age === 1 ? 'ano' : 'anos'} {isMale ? 'Nino' : 'Nina'}
+                            {age} {age === 1 ? 'año' : 'años'} {isMale ? 'Niño' : 'Niña'}
                           </Text>
                         </View>
                         <View style={styles.webSelectButton}>
@@ -323,14 +323,14 @@ export default function SelectChildScreen() {
                   onPress={handleAddChild}
                 >
                   <Ionicons name="add-circle-outline" size={18} color={COLORS.primary} />
-                  <Text style={styles.webAddChildLinkText}>Agregar otro nino</Text>
+                  <Text style={styles.webAddChildLinkText}>Agregar otro niño</Text>
                 </Pressable>
               </>
             )}
 
             {/* Disclaimer */}
             <Text style={styles.webDisclaimer}>
-              Solo se muestran los ninos con consentimiento activo para evaluaciones.
+              Solo se muestran los niños con consentimiento activo para evaluaciones.
             </Text>
           </View>
         </ScrollView>
@@ -350,7 +350,7 @@ export default function SelectChildScreen() {
               resizeMode="contain"
             />
             <Text style={styles.webImageTagline}>
-              Cuidando la nutricion de tus pequenos
+              Cuidando la nutrición de tus pequeños
             </Text>
           </View>
         </View>

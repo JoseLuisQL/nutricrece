@@ -75,7 +75,7 @@ const RISK_LEVEL_CONFIG: Record<RiskLevel, {
     color: COLORS.danger, 
     bgColor: COLORS.dangerLight, 
     label: 'Alto',
-    description: 'Se recomienda consulta medica inmediata para evaluacion adicional.',
+    description: 'Se recomienda consulta médica inmediata para evaluación adicional.',
     icon: 'warning' 
   },
 };
@@ -175,7 +175,7 @@ export default function EvaluationDetailScreen() {
 
   const fetchData = useCallback(async () => {
     if (!id) {
-      setError('ID de evaluacion no proporcionado');
+      setError('ID de evaluación no proporcionado');
       setIsLoading(false);
       return;
     }
@@ -198,7 +198,7 @@ export default function EvaluationDetailScreen() {
           setIsLoading(false);
           return;
         }
-        throw new Error('Error al cargar la evaluacion');
+        throw new Error('Error al cargar la evaluación');
       }
 
       const evalData: EvaluationResult = await evalResponse.json();
@@ -245,7 +245,7 @@ export default function EvaluationDetailScreen() {
         setPreviousEvaluations(sorted);
       }
     } catch {
-      setError('No se pudo cargar la evaluacion. Intenta de nuevo.');
+      setError('No se pudo cargar la evaluación. Intenta de nuevo.');
     } finally {
       setIsLoading(false);
     }
@@ -282,7 +282,7 @@ export default function EvaluationDetailScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando evaluacion...</Text>
+        <Text style={styles.loadingText}>Cargando evaluación...</Text>
       </View>
     );
   }
@@ -378,7 +378,7 @@ export default function EvaluationDetailScreen() {
       <View style={styles.disclaimerContainer}>
         <Ionicons name="information-circle" size={18} color={COLORS.primary} />
         <Text style={styles.disclaimerText}>
-          Este resultado es una evaluacion preventiva y NO constituye un diagnostico medico.
+          Este resultado es una evaluación preventiva y NO constituye un diagnóstico médico.
         </Text>
       </View>
 

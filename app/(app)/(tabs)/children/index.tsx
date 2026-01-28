@@ -84,7 +84,7 @@ const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
       <View style={styles.childInfo}>
         <Text style={styles.childName} numberOfLines={1}>{child.name}</Text>
         <Text style={styles.childDetails}>
-          {age} {age === 1 ? 'ano' : 'anos'} - {isMale ? 'Nino' : 'Nina'}
+          {age} {age === 1 ? 'año' : 'años'} - {isMale ? 'Niño' : 'Niña'}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
@@ -101,7 +101,7 @@ const EmptyState = memo(function EmptyState({ onAddChild }: { onAddChild: () => 
           <Ionicons name="people-outline" size={40} color={COLORS.primary} />
         </View>
       </View>
-      <Text style={styles.emptyTitle}>No tienes ninos registrados</Text>
+      <Text style={styles.emptyTitle}>No tienes niños registrados</Text>
       <Text style={styles.emptySubtitle}>
         Agrega a tus hijos para comenzar a realizar evaluaciones de anemia.
       </Text>
@@ -150,7 +150,7 @@ export default function ChildrenScreen() {
       const data: ChildrenListResponse = await response.json();
       setChildren(data.children);
     } catch (_err) {
-      setError('No se pudieron cargar los ninos.');
+      setError('No se pudieron cargar los niños.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -220,9 +220,9 @@ export default function ChildrenScreen() {
             {/* Header */}
             <View style={styles.webHeader}>
               <View>
-                <Text style={styles.webTitle}>Mis Ninos</Text>
+                <Text style={styles.webTitle}>Mis Niños</Text>
                 <Text style={styles.webSubtitle}>
-                  {children.length} {children.length === 1 ? 'nino registrado' : 'ninos registrados'}
+                  {children.length} {children.length === 1 ? 'niño registrado' : 'niños registrados'}
                 </Text>
               </View>
               <Pressable
@@ -258,7 +258,7 @@ export default function ChildrenScreen() {
                     </View>
                     <Text style={styles.webChildName}>{child.name}</Text>
                     <Text style={styles.webChildDetails}>
-                      {calculateAge(child.birth_date)} anos - {child.gender === 'male' ? 'Nino' : 'Nina'}
+                      {calculateAge(child.birth_date)} años - {child.gender === 'male' ? 'Niño' : 'Niña'}
                     </Text>
                     <Pressable
                       style={({ pressed }) => [
@@ -304,9 +304,9 @@ export default function ChildrenScreen() {
           {/* Card Header */}
           <View style={styles.cardHeader}>
             <View>
-              <Text style={styles.cardTitle}>Mis Ninos</Text>
+              <Text style={styles.cardTitle}>Mis Niños</Text>
               <Text style={styles.cardSubtitle}>
-                {children.length} {children.length === 1 ? 'nino registrado' : 'ninos registrados'}
+                {children.length} {children.length === 1 ? 'niño registrado' : 'niños registrados'}
               </Text>
             </View>
             <Pressable
@@ -337,7 +337,7 @@ export default function ChildrenScreen() {
             <View style={styles.infoContainer}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.infoText}>
-                Toca en un nino para ver su perfil y realizar evaluaciones.
+                Toca en un niño para ver su perfil y realizar evaluaciones.
               </Text>
             </View>
           )}

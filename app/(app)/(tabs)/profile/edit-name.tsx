@@ -254,7 +254,7 @@ export default function EditNameScreen() {
             >
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.infoText}>
-                Tu nombre sera visible para otros usuarios en evaluaciones compartidas y en el historial.
+                Tu nombre será visible para otros usuarios en evaluaciones compartidas y en el historial.
               </Text>
             </Animated.View>
 
@@ -369,7 +369,7 @@ export default function EditNameScreen() {
           >
             <Ionicons name="information-circle" size={18} color={COLORS.primary} />
             <Text style={styles.infoText}>
-              Tu nombre sera visible en evaluaciones compartidas y en el historial.
+              Tu nombre será visible en evaluaciones compartidas y en el historial.
             </Text>
           </Animated.View>
 

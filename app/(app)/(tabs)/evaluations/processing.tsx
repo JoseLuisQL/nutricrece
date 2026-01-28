@@ -59,16 +59,16 @@ const stages: ProcessingStage[] = [
       { text: 'Procesando datos de color' },
       { text: 'Analizando patrones' },
     ],
-    disclaimer: 'Este estudio es preventivo y educativo, no reemplaza un diagnostico medico.',
+    disclaimer: 'Este estudio es preventivo y educativo, no reemplaza un diagnóstico médico.',
   },
   {
     title: 'Evaluando estudio preventivo',
     steps: [
-      { text: 'Analisis de imagen completado' },
-      { text: 'Comparacion con modelos de salud' },
+      { text: 'Análisis de imagen completado' },
+      { text: 'Comparación con modelos de salud' },
       { text: 'Generando resultados' },
     ],
-    disclaimer: 'Recuerda: Este analisis es una herramienta preventiva, no un diagnostico medico.',
+    disclaimer: 'Recuerda: Este análisis es una herramienta preventiva, no un diagnóstico médico.',
   },
 ];
 
@@ -200,7 +200,7 @@ export default function ProcessingScreen() {
     } catch (err) {
       clearInterval(progressInterval);
       clearTimeout(stageTimeout);
-      setError(err instanceof Error ? err.message : 'Error al procesar la evaluacion');
+      setError(err instanceof Error ? err.message : 'Error al procesar la evaluación');
     }
   }, [childId, imageUri, token]);
 

@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -8,34 +8,55 @@ import {
   Platform,
   Image,
   StatusBar,
+  ImageBackground,
+  Dimensions,
 } from 'react-native';
 import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+  FadeInUp,
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  withSpring,
+  Easing,
+  runOnJS,
+} from 'react-native-reanimated';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const COLORS = {
   primary: '#2B8B7B',
   primaryDark: '#1E6B5E',
   primaryLight: '#E8F5F0',
   white: '#FFFFFF',
+  background: '#F8FAFB',
   textPrimary: '#1F2937',
   textSecondary: '#6B7280',
   textMuted: '#9CA3AF',
   border: '#E5E7EB',
+  overlay: 'rgba(43, 139, 123, 0.85)',
+  overlayLight: 'rgba(43, 139, 123, 0.75)',
 };
 
-// Step Item Component
-interface StepItemProps {
+interface StepCardProps {
   number: number;
+  icon: keyof typeof Ionicons.glyphMap;
   title: string;
   description: string;
 }
 
-const StepItem = memo(function StepItem({ number, title, description }: StepItemProps) {
+const StepCard = memo(function StepCard({ number, icon, title, description }: StepCardProps) {
   return (
-    <View style={styles.stepItem}>
-      <View style={styles.stepNumber}>
-        <Text style={styles.stepNumberText}>{number}</Text>
+    <View style={styles.stepCard}>
+      <View style={styles.stepNumberContainer}>
+        <Text style={styles.stepNumber}>{number}</Text>
+      </View>
+      <View style={styles.stepIconContainer}>
+        <Ionicons name={icon} size={24} color={COLORS.primary} />
       </View>
       <View style={styles.stepContent}>
         <Text style={styles.stepTitle}>{title}</Text>
@@ -47,6 +68,39 @@ const StepItem = memo(function StepItem({ number, title, description }: StepItem
 
 export default function EvaluationsScreen() {
   const media = useMedia();
+  
+  // Animated button scale for pulse effect
+  const buttonScale = useSharedValue(1);
+  const isPressed = useSharedValue(false);
+
+  // Start pulse animation on mount
+  useEffect(() => {
+    buttonScale.value = withRepeat(
+      withSequence(
+        withTiming(1.03, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      true
+    );
+  }, []);
+
+  // Animated style for button
+  const animatedButtonStyle = useAnimatedStyle(() => {
+    return {
+      transform: [
+        { scale: isPressed.value ? withSpring(0.96, { damping: 15, stiffness: 300 }) : buttonScale.value }
+      ],
+    };
+  });
+
+  const handlePressIn = useCallback(() => {
+    isPressed.value = true;
+  }, []);
+
+  const handlePressOut = useCallback(() => {
+    isPressed.value = false;
+  }, []);
 
   const handleNewEvaluation = useCallback(() => {
     router.push('/(app)/(tabs)/evaluations/select-child');
@@ -56,156 +110,83 @@ export default function EvaluationsScreen() {
     router.push('/(app)/(tabs)/history');
   }, []);
 
-  const handleGoBack = useCallback(() => {
-    router.push('/(app)/(tabs)/home');
-  }, []);
-
-  // Form Content (shared between mobile and web)
-  const renderContent = () => (
-    <>
-      {/* Title */}
-      <Text style={styles.title}>Nueva Evaluacion</Text>
-      <Text style={styles.subtitle}>Preventiva de Anemia</Text>
-
-      {/* Hero Icon */}
-      <View style={styles.heroContainer}>
-        <View style={styles.heroIconCircle}>
-          <Ionicons name="eye" size={48} color={COLORS.primary} />
-        </View>
-        <Text style={styles.heroText}>
-          Evaluacion rapida y sin dolor mediante analisis de imagen ocular
-        </Text>
-      </View>
-
-      {/* Start Button */}
-      <Pressable
-        style={({ pressed }) => [
-          styles.startButton,
-          pressed && styles.startButtonPressed,
-        ]}
-        onPress={handleNewEvaluation}
-      >
-        <Text style={styles.startButtonText}>COMENZAR EVALUACION</Text>
-      </Pressable>
-
-      {/* How it works section */}
-      <View style={styles.stepsSection}>
-        <Text style={styles.stepsSectionTitle}>Como funciona?</Text>
-        <StepItem
-          number={1}
-          title="Selecciona al nino/a"
-          description="Elige cual de tus hijos sera evaluado"
-        />
-        <StepItem
-          number={2}
-          title="Captura la imagen"
-          description="Fotografia la conjuntiva ocular siguiendo las instrucciones"
-        />
-        <StepItem
-          number={3}
-          title="Recibe el resultado"
-          description="Obten una evaluacion preventiva con recomendaciones"
-        />
-      </View>
-
-      {/* History Button */}
-      <Pressable
-        style={({ pressed }) => [
-          styles.historyButton,
-          pressed && styles.historyButtonPressed,
-        ]}
-        onPress={handleViewHistory}
-      >
-        <View style={styles.historyIconContainer}>
-          <Ionicons name="time-outline" size={22} color={COLORS.primary} />
-        </View>
-        <View style={styles.historyTextContainer}>
-          <Text style={styles.historyTitle}>Ver Historial de Estudios</Text>
-          <Text style={styles.historySubtitle}>Consulta evaluaciones anteriores</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={COLORS.textMuted} />
-      </Pressable>
-
-      {/* Disclaimer */}
-      <View style={styles.disclaimer}>
-        <Ionicons name="information-circle-outline" size={18} color={COLORS.primary} />
-        <Text style={styles.disclaimerText}>
-          <Text style={styles.disclaimerBold}>Importante: </Text>
-          Esta evaluacion es preventiva y educativa. No reemplaza un diagnostico medico profesional.
-        </Text>
-      </View>
-    </>
-  );
-
   // Web Layout
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
-        {/* Left side - Content */}
         <ScrollView 
           style={styles.webFormSection}
           contentContainerStyle={styles.webFormScrollContent}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.webFormWrapper}>
-            {/* Back Button */}
-            <Pressable style={styles.webBackButton} onPress={handleGoBack}>
-              <Ionicons name="arrow-back" size={20} color="#64748B" />
-              <Text style={styles.webBackText}>Inicio</Text>
-            </Pressable>
-
-            {/* Title */}
-            <Text style={styles.webTitle}>Nueva Evaluacion</Text>
-            <Text style={styles.webSubtitle}>
-              Realiza un estudio preventivo de anemia para tu hijo/a
-            </Text>
-
-            {/* Hero Section */}
+            {/* Hero Section with Background */}
             <View style={styles.webHeroCard}>
-              <View style={styles.webHeroIcon}>
-                <Ionicons name="eye" size={40} color={COLORS.white} />
-              </View>
-              <View style={styles.webHeroContent}>
-                <Text style={styles.webHeroTitle}>Analisis de Imagen Ocular</Text>
-                <Text style={styles.webHeroText}>
-                  Evaluacion rapida y sin dolor mediante inteligencia artificial
-                </Text>
-              </View>
+              <ImageBackground
+                source={require('../../../../assets/images/ilustracion_familia.png')}
+                style={styles.webHeroBackground}
+                imageStyle={styles.webHeroBackgroundImage}
+              >
+                <View style={styles.webHeroOverlay}>
+                  <View style={styles.webHeroIconCircle}>
+                    <Image
+                      source={require('../../../../assets/images/logo.png')}
+                      style={styles.webHeroLogo}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <Text style={styles.webHeroTitle}>Nueva Evaluación de Anemia</Text>
+                  <Text style={styles.webHeroSubtitle}>
+                    Análisis rápido y sin dolor mediante inteligencia artificial
+                  </Text>
+                </View>
+              </ImageBackground>
             </View>
 
-            {/* Start Button */}
-            <Pressable
-              style={({ pressed }) => [
-                styles.webStartButton,
-                pressed && styles.webStartButtonPressed,
-              ]}
-              onPress={handleNewEvaluation}
+            {/* CTA Button - Animated */}
+            <Animated.View
+              entering={FadeInUp.delay(200).duration(500).springify()}
+              style={animatedButtonStyle}
             >
-              <Ionicons name="play" size={18} color={COLORS.white} />
-              <Text style={styles.webStartButtonText}>Comenzar Evaluacion</Text>
-            </Pressable>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.webStartButton,
+                  pressed && styles.webStartButtonPressed,
+                ]}
+                onPress={handleNewEvaluation}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+              >
+                <Ionicons name="scan" size={22} color={COLORS.primary} />
+                <Text style={styles.webStartButtonText}>Comenzar Evaluación</Text>
+              </Pressable>
+            </Animated.View>
 
-            {/* How it works */}
-            <Text style={styles.webSectionTitle}>Como funciona?</Text>
-            <View style={styles.webStepsContainer}>
-              <StepItem
+            {/* Steps Section */}
+            <View style={styles.webStepsSection}>
+              <Text style={styles.webStepsTitle}>¿Cómo funciona?</Text>
+              
+              <StepCard
                 number={1}
-                title="Selecciona al nino/a"
-                description="Elige cual de tus hijos sera evaluado"
+                icon="person-outline"
+                title="Selecciona al niño/a"
+                description="Elige cuál de tus hijos será evaluado"
               />
-              <StepItem
+              <StepCard
                 number={2}
+                icon="camera-outline"
                 title="Captura la imagen"
-                description="Fotografia la conjuntiva ocular"
+                description="Fotografía la conjuntiva ocular siguiendo las instrucciones"
               />
-              <StepItem
+              <StepCard
                 number={3}
+                icon="checkmark-circle-outline"
                 title="Recibe el resultado"
-                description="Obten recomendaciones preventivas"
+                description="Obtén una evaluación preventiva con recomendaciones"
               />
             </View>
 
-            {/* History Link */}
+            {/* History Button */}
             <Pressable
               style={({ pressed }) => [
                 styles.webHistoryButton,
@@ -213,26 +194,29 @@ export default function EvaluationsScreen() {
               ]}
               onPress={handleViewHistory}
             >
-              <Ionicons name="time-outline" size={18} color={COLORS.primary} />
+              <Ionicons name="time-outline" size={20} color={COLORS.primary} />
               <Text style={styles.webHistoryText}>Ver historial de evaluaciones</Text>
-              <Ionicons name="arrow-forward" size={16} color={COLORS.primary} />
+              <Ionicons name="arrow-forward" size={18} color={COLORS.primary} />
             </Pressable>
 
             {/* Disclaimer */}
-            <Text style={styles.webDisclaimer}>
-              Esta evaluacion es preventiva y educativa. No reemplaza un diagnostico medico profesional.
-            </Text>
+            <View style={styles.webDisclaimer}>
+              <Ionicons name="information-circle-outline" size={16} color={COLORS.textMuted} />
+              <Text style={styles.webDisclaimerText}>
+                Esta evaluación es preventiva y educativa. No reemplaza un diagnóstico médico profesional.
+              </Text>
+            </View>
           </View>
         </ScrollView>
 
-        {/* Right side - Illustration */}
+        {/* Right Image Section */}
         <View style={styles.webImageSection}>
           <Image
             source={require('../../../../assets/images/ilustracion_familia.png')}
             style={styles.familyImage}
             resizeMode="cover"
           />
-          <View style={styles.webImageGradient} />
+          <View style={styles.webImageOverlay} />
           <View style={styles.webImageContent}>
             <Image
               source={require('../../../../assets/images/logo.png')}
@@ -240,7 +224,7 @@ export default function EvaluationsScreen() {
               resizeMode="contain"
             />
             <Text style={styles.webImageTagline}>
-              Cuidando la nutricion de tus pequenos
+              Cuidando la nutrición de tus pequeños
             </Text>
           </View>
         </View>
@@ -256,22 +240,116 @@ export default function EvaluationsScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        bounces={false}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleGoBack}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-          </Pressable>
-          <Image
-            source={require('../../../../assets/images/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
+        {/* Hero Section with Background Image */}
+        <ImageBackground
+          source={require('../../../../assets/images/ilustracion_familia.png')}
+          style={styles.heroBackground}
+          imageStyle={styles.heroBackgroundImage}
+        >
+          <View style={styles.heroOverlay}>
+            {/* Logo */}
+            <Image
+              source={require('../../../../assets/images/logo.png')}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+            
+            {/* Hero Content */}
+            <View style={styles.heroContent}>
+              <View style={styles.heroIconCircle}>
+                <Image
+                  source={require('../../../../assets/images/logo.png')}
+                  style={styles.heroLogo}
+                  resizeMode="contain"
+                />
+              </View>
+              <Text style={styles.heroTitle}>Nueva Evaluación</Text>
+              <Text style={styles.heroTitleSecond}>de Anemia</Text>
+              <Text style={styles.heroSubtitle}>
+                Análisis rápido y sin dolor mediante imagen ocular
+              </Text>
+            </View>
 
-        {/* Content Card */}
-        <View style={styles.contentCard}>
-          {renderContent()}
+            {/* CTA Button - Animated */}
+            <Animated.View
+              entering={FadeInUp.delay(300).duration(600).springify()}
+              style={animatedButtonStyle}
+            >
+              <Pressable
+                style={({ pressed }) => [
+                  styles.startButton,
+                  pressed && styles.startButtonPressed,
+                ]}
+                onPress={handleNewEvaluation}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+              >
+                <Ionicons name="scan" size={22} color={COLORS.primary} />
+                <Text style={styles.startButtonText}>COMENZAR EVALUACIÓN</Text>
+              </Pressable>
+            </Animated.View>
+          </View>
+        </ImageBackground>
+
+        {/* Content Section */}
+        <View style={styles.contentSection}>
+          {/* How it works - Compact Card */}
+          <View style={styles.stepsCard}>
+            <Text style={styles.stepsSectionTitle}>¿Cómo funciona?</Text>
+            
+            <View style={styles.stepsContainer}>
+              <StepCard
+                number={1}
+                icon="person-outline"
+                title="Selecciona al niño/a"
+                description="Elige cuál de tus hijos será evaluado"
+              />
+              <View style={styles.stepDivider} />
+              <StepCard
+                number={2}
+                icon="camera-outline"
+                title="Captura la imagen"
+                description="Fotografía la conjuntiva ocular"
+              />
+              <View style={styles.stepDivider} />
+              <StepCard
+                number={3}
+                icon="checkmark-circle-outline"
+                title="Recibe el resultado"
+                description="Obtén recomendaciones preventivas"
+              />
+            </View>
+          </View>
+
+          {/* History Link */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.historyButton,
+              pressed && styles.historyButtonPressed,
+            ]}
+            onPress={handleViewHistory}
+          >
+            <View style={styles.historyIconContainer}>
+              <Ionicons name="time-outline" size={20} color={COLORS.white} />
+            </View>
+            <View style={styles.historyTextContainer}>
+              <Text style={styles.historyTitle}>Historial de evaluaciones</Text>
+              <Text style={styles.historySubtitle}>Revisa evaluaciones anteriores</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
+          </Pressable>
+
+          {/* Disclaimer */}
+          <View style={styles.disclaimer}>
+            <View style={styles.disclaimerIcon}>
+              <Ionicons name="shield-checkmark" size={14} color={COLORS.primary} />
+            </View>
+            <Text style={styles.disclaimerText}>
+              Evaluación preventiva y educativa. No reemplaza un diagnóstico médico profesional.
+            </Text>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -281,168 +359,205 @@ export default function EvaluationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.background,
   },
   scrollContent: {
     flexGrow: 1,
   },
-  
-  // Header
-  header: {
-    backgroundColor: COLORS.primary,
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    paddingBottom: 50,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+
+  // Hero Section with Background
+  heroBackground: {
+    width: '100%',
+    minHeight: 420,
   },
-  backButton: {
-    position: 'absolute',
-    left: 20,
-    top: Platform.OS === 'ios' ? 60 : 40,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  heroBackgroundImage: {
+    resizeMode: 'cover',
+  },
+  heroOverlay: {
+    flex: 1,
+    backgroundColor: COLORS.overlay,
+    paddingTop: Platform.OS === 'ios' ? 60 : 48,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   logo: {
-    width: 180,
-    height: 70,
-  },
-
-  // Content Card
-  contentCard: {
-    backgroundColor: COLORS.white,
-    marginHorizontal: 20,
-    marginTop: -24,
-    borderRadius: 24,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
-    marginBottom: 32,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    textAlign: 'center',
+    width: 140,
+    height: 48,
     marginBottom: 24,
   },
-
-  // Hero
-  heroContainer: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  heroIconCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    borderWidth: 3,
-    borderColor: COLORS.primary,
-  },
-  heroText: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-
-  // Start Button
-  startButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 28,
-    paddingVertical: 18,
+  heroContent: {
     alignItems: 'center',
     marginBottom: 28,
   },
+  heroIconCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  heroLogo: {
+    width: 70,
+    height: 70,
+  },
+  heroTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.white,
+    textAlign: 'center',
+  },
+  heroTitleSecond: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.white,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  heroSubtitle: {
+    fontSize: 15,
+    color: 'rgba(255, 255, 255, 0.9)',
+    textAlign: 'center',
+    lineHeight: 22,
+    maxWidth: 280,
+  },
+
+  // Start Button - White pill on overlay
+  startButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: 50,
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 10,
+    minWidth: 280,
+  },
   startButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
+    backgroundColor: COLORS.primaryLight,
+    transform: [{ scale: 0.98 }],
   },
   startButtonText: {
-    color: COLORS.white,
+    color: COLORS.primary,
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
 
-  // Steps Section
-  stepsSection: {
-    marginBottom: 20,
+  // Content Section
+  contentSection: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 32,
+    backgroundColor: COLORS.background,
+  },
+
+  // Steps Card - Single container
+  stepsCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  stepsContainer: {
+    marginTop: 4,
   },
   stepsSectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: 16,
+    textAlign: 'center',
   },
-  stepItem: {
+  stepCard: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 14,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  stepDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginLeft: 40,
+  },
+  stepNumberContainer: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
+  stepIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
-  stepNumberText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
   stepContent: {
     flex: 1,
   },
   stepTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
   stepDescription: {
-    fontSize: 13,
+    fontSize: 12,
     color: COLORS.textSecondary,
-    lineHeight: 18,
+    lineHeight: 16,
   },
 
   // History Button
   historyButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     borderRadius: 16,
     padding: 14,
-    marginBottom: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   historyButtonPressed: {
-    backgroundColor: '#D1EDE5',
+    backgroundColor: COLORS.primaryLight,
   },
   historyIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.white,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -451,31 +566,38 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   historyTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: COLORS.textPrimary,
+    marginBottom: 2,
   },
   historySubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: COLORS.textSecondary,
-    marginTop: 2,
   },
 
   // Disclaimer
   disclaimer: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: 12,
+    padding: 12,
     gap: 10,
   },
-  disclaimerText: {
-    flex: 1,
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    lineHeight: 19,
+  disclaimerIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  disclaimerBold: {
-    fontWeight: '600',
-    color: COLORS.textPrimary,
+  disclaimerText: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    flex: 1,
+    lineHeight: 16,
   },
 
   // Web Styles
@@ -486,152 +608,172 @@ const styles = StyleSheet.create({
   },
   webFormSection: {
     flex: 1,
-    maxWidth: 520,
-    minWidth: 360,
+    maxWidth: 580,
+    minWidth: 420,
     backgroundColor: COLORS.white,
   },
   webFormScrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 64,
+    paddingHorizontal: 56,
     paddingVertical: 48,
   },
   webFormWrapper: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 460,
   },
-  webBackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 40,
-    alignSelf: 'flex-start',
-  },
-  webBackText: {
-    fontSize: 14,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  webTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  webSubtitle: {
-    fontSize: 15,
-    color: '#6B7280',
-    marginBottom: 32,
-  },
+
+  // Web Hero Card with Background
   webHeroCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: 20,
+    overflow: 'hidden',
     marginBottom: 24,
-    gap: 16,
   },
-  webHeroIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  webHeroBackground: {
+    width: '100%',
+    height: 220,
+  },
+  webHeroBackgroundImage: {
+    borderRadius: 20,
+  },
+  webHeroOverlay: {
+    flex: 1,
+    backgroundColor: COLORS.overlay,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 24,
   },
-  webHeroContent: {
-    flex: 1,
+  webHeroIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+  },
+  webHeroLogo: {
+    width: 52,
+    height: 52,
   },
   webHeroTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 22,
+    fontWeight: '700',
     color: COLORS.white,
-    marginBottom: 4,
+    marginBottom: 8,
+    textAlign: 'center',
   },
-  webHeroText: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.85)',
-    lineHeight: 18,
+  webHeroSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.9)',
+    textAlign: 'center',
+    lineHeight: 20,
   },
+
+  // Web Start Button
   webStartButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    borderRadius: 8,
-    paddingVertical: 14,
-    marginBottom: 32,
-    gap: 8,
+    backgroundColor: COLORS.white,
+    borderRadius: 50,
+    paddingVertical: 18,
+    marginBottom: 36,
+    gap: 12,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
   },
   webStartButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
+    backgroundColor: COLORS.primaryLight,
+    transform: [{ scale: 0.98 }],
   },
   webStartButtonText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '600',
+    color: COLORS.primary,
+    fontSize: 17,
+    fontWeight: '700',
   },
-  webSectionTitle: {
+
+  // Web Steps Section
+  webStepsSection: {
+    marginBottom: 28,
+  },
+  webStepsTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: COLORS.textSecondary,
     marginBottom: 16,
+    textAlign: 'center',
   },
-  webStepsContainer: {
-    marginBottom: 24,
-  },
+
+  // Web History Button
   webHistoryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 14,
     marginBottom: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   webHistoryButtonPressed: {
-    opacity: 0.7,
+    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
   },
   webHistoryText: {
-    flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
     color: COLORS.primary,
   },
+
+  // Web Disclaimer
   webDisclaimer: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    lineHeight: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
+  webDisclaimerText: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+
+  // Web Image Section
   webImageSection: {
     flex: 1,
     position: 'relative',
-    display: 'flex',
   },
-  webImageGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 200,
-    backgroundColor: 'transparent',
-    zIndex: 1,
+  webImageOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: COLORS.overlayLight,
   },
   webImageContent: {
     position: 'absolute',
-    bottom: 40,
-    left: 40,
+    bottom: 48,
+    left: 48,
     zIndex: 2,
   },
   webImageLogo: {
-    width: 160,
-    height: 64,
-    marginBottom: 8,
+    width: 180,
+    height: 72,
+    marginBottom: 12,
   },
   webImageTagline: {
-    fontSize: 16,
+    fontSize: 18,
+    fontWeight: '500',
     color: COLORS.white,
-    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowColor: 'rgba(0,0,0,0.3)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },

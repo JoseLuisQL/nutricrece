@@ -436,7 +436,7 @@ export default function NewUserScreen() {
           >
             <Text style={styles.sectionTitle}>Rol del Usuario</Text>
             <Text style={styles.sectionDescription}>
-              Selecciona el rol que tendra el usuario en el sistema
+              Selecciona el rol que tendrá el usuario en el sistema
             </Text>
             {errors.role && (
               <Text style={styles.roleError}>{errors.role}</Text>

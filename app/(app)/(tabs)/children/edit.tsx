@@ -156,10 +156,10 @@ export default function EditChildScreen() {
           setWebDateText(childData.birth_date);
           setGender(childData.gender);
         } else {
-          setError({ message: 'No se pudo cargar los datos del nino', field: 'general' });
+          setError({ message: 'No se pudo cargar los datos del niño', field: 'general' });
         }
       } catch {
-        setError({ message: 'Error de conexion', field: 'general' });
+        setError({ message: 'Error de conexión', field: 'general' });
       } finally {
         setIsLoading(false);
       }
@@ -178,7 +178,7 @@ export default function EditChildScreen() {
       return false;
     }
     if (!gender) {
-      setError({ message: 'Selecciona el genero', field: 'gender' });
+      setError({ message: 'Selecciona el género', field: 'gender' });
       return false;
     }
     return true;
@@ -327,7 +327,7 @@ export default function EditChildScreen() {
   const renderFormContent = () => (
     <>
       <Text style={styles.title}>Editar datos</Text>
-      <Text style={styles.subtitle}>de tu nino/a</Text>
+      <Text style={styles.subtitle}>de tu niño/a</Text>
 
       {error?.field === 'general' && (
         <View style={styles.errorBanner}>
@@ -383,7 +383,7 @@ export default function EditChildScreen() {
       {error?.field === 'birthDate' && <Text style={styles.fieldError}>{error.message}</Text>}
 
       {Platform.OS === 'web' && (
-        <Text style={styles.dateHint}>El nino debe tener entre 2 y 18 anos</Text>
+        <Text style={styles.dateHint}>El niño debe tener entre 2 y 18 años</Text>
       )}
 
       {/* Gender Selection */}
@@ -459,9 +459,9 @@ export default function EditChildScreen() {
             </Pressable>
 
             {/* Title */}
-            <Text style={styles.webTitle}>Editar nino</Text>
+            <Text style={styles.webTitle}>Editar niño</Text>
             <Text style={styles.webSubtitle}>
-              Modifica la informacion de tu hijo/a
+              Modifica la información de tu hijo/a
             </Text>
 
             {error?.field === 'general' && (

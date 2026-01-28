@@ -163,12 +163,12 @@ function EmptyState({ hasFilter, onNewEvaluation }: { hasFilter: boolean; onNewE
         <Ionicons name="bar-chart-outline" size={48} color={COLORS.primary} />
       </View>
       <Text style={styles.emptyTitle}>
-        {hasFilter ? 'No hay evaluaciones para este nino' : 'No hay evaluaciones'}
+        {hasFilter ? 'No hay evaluaciones para este niño' : 'No hay evaluaciones'}
       </Text>
       <Text style={styles.emptyDescription}>
         {hasFilter
-          ? 'Selecciona otro nino o realiza una nueva evaluacion.'
-          : 'Realiza la primera evaluacion para ver el historial aqui.'}
+          ? 'Selecciona otro niño o realiza una nueva evaluación.'
+          : 'Realiza la primera evaluación para ver el historial aquí.'}
       </Text>
       <Pressable
         style={({ pressed }) => [styles.newEvaluationButton, pressed && styles.newEvaluationButtonPressed]}
@@ -356,7 +356,7 @@ export default function HistoryScreen() {
             style={styles.filterSection}
             entering={FadeIn.duration(300)}
           >
-            <Text style={styles.filterLabel}>Filtrar por nino:</Text>
+            <Text style={styles.filterLabel}>Filtrar por niño:</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={styles.filterChipsContainer}>
                 <FilterChip
@@ -429,7 +429,7 @@ export default function HistoryScreen() {
                 {selectedChildName ? `Evaluaciones de ${selectedChildName}` : 'Todas las Evaluaciones'}
               </Text>
               <Text style={styles.sectionSubtitle}>
-                {filteredEvaluations.length} {filteredEvaluations.length === 1 ? 'evaluacion' : 'evaluaciones'}
+                {filteredEvaluations.length} {filteredEvaluations.length === 1 ? 'evaluación' : 'evaluaciones'}
               </Text>
             </View>
 
@@ -449,7 +449,7 @@ export default function HistoryScreen() {
             <View style={styles.infoTip}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.infoTipText}>
-                Toca una evaluacion para ver mas detalles y recomendaciones.
+                Toca una evaluación para ver más detalles y recomendaciones.
               </Text>
             </View>
           </ScrollView>

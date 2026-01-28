@@ -48,28 +48,28 @@ const RISK_LEVEL_CONFIG: Record<
     color: COLORS.success,
     bgColor: COLORS.successLight,
     label: 'Muy Bajo',
-    description: 'Los indicadores estan dentro de los rangos normales. Continua con los habitos saludables.',
+    description: 'Los indicadores están dentro de los rangos normales. Continúa con los hábitos saludables.',
     icon: 'checkmark-circle',
   },
   low: {
     color: COLORS.success,
     bgColor: COLORS.successLight,
     label: 'Bajo',
-    description: 'Los indicadores sugieren bajo riesgo de anemia. Mantiene una alimentacion balanceada.',
+    description: 'Los indicadores sugieren bajo riesgo de anemia. Mantén una alimentación balanceada.',
     icon: 'checkmark-circle',
   },
   medium: {
     color: COLORS.warning,
     bgColor: COLORS.warningLight,
     label: 'Medio',
-    description: 'Se recomienda seguimiento y consulta con un profesional de salud para evaluacion.',
+    description: 'Se recomienda seguimiento y consulta con un profesional de salud para evaluación.',
     icon: 'alert-circle',
   },
   high: {
     color: COLORS.danger,
     bgColor: COLORS.dangerLight,
     label: 'Alto',
-    description: 'Se recomienda consulta medica inmediata para evaluacion adicional y pruebas de laboratorio.',
+    description: 'Se recomienda consulta médica inmediata para evaluación adicional y pruebas de laboratorio.',
     icon: 'warning',
   },
 };
@@ -153,7 +153,7 @@ export default function ResultsScreen() {
               {/* Title */}
               <Text style={styles.webTitle}>
                 {riskLevel === 'high' || riskLevel === 'medium' 
-                  ? 'Resultado de la evaluacion' 
+                  ? 'Resultado de la evaluación' 
                   : 'Imagen guardada exitosamente!'}
               </Text>
 
@@ -202,12 +202,12 @@ export default function ResultsScreen() {
               <View style={styles.webInfoCard}>
                 <View style={styles.webInfoHeader}>
                   <Ionicons name="bulb" size={20} color={COLORS.primary} />
-                  <Text style={styles.webInfoTitle}>Que sigue?</Text>
+                  <Text style={styles.webInfoTitle}>¿Qué sigue?</Text>
                 </View>
                 <Text style={styles.infoText}>
                   {riskLevel === 'high' || riskLevel === 'medium'
-                    ? 'Te recomendamos consultar con un profesional de salud para realizar pruebas de laboratorio y obtener un diagnostico definitivo.'
-                    : 'Nuestro equipo revisara la imagen y te notificara los resultados en un plazo de 24-48 horas. Recuerda mantener una alimentacion saludable.'}
+                    ? 'Te recomendamos consultar con un profesional de salud para realizar pruebas de laboratorio y obtener un diagnóstico definitivo.'
+                    : 'Nuestro equipo revisará la imagen y te notificará los resultados en un plazo de 24-48 horas. Recuerda mantener una alimentación saludable.'}
                 </Text>
               </View>
 
@@ -215,7 +215,7 @@ export default function ResultsScreen() {
               <View style={styles.disclaimerContainer}>
                 <Ionicons name="information-circle" size={18} color={COLORS.primary} />
                 <Text style={styles.disclaimerText}>
-                  Este resultado es una evaluacion preventiva y NO constituye un diagnostico medico.
+                  Este resultado es una evaluación preventiva y NO constituye un diagnóstico médico.
                 </Text>
               </View>
 
@@ -277,7 +277,7 @@ export default function ResultsScreen() {
             {/* Title */}
             <Text style={styles.title}>
               {riskLevel === 'high' || riskLevel === 'medium' 
-                ? 'Resultado de la evaluacion' 
+                ? 'Resultado de la evaluación' 
                 : 'Imagen guardada exitosamente!'}
             </Text>
 
@@ -326,11 +326,11 @@ export default function ResultsScreen() {
 
             {/* Info card */}
             <View style={styles.infoCard}>
-              <Text style={styles.infoTitle}>Que sigue?</Text>
+              <Text style={styles.infoTitle}>¿Qué sigue?</Text>
               <Text style={styles.infoText}>
                 {riskLevel === 'high' || riskLevel === 'medium'
-                  ? 'Te recomendamos consultar con un profesional de salud para realizar pruebas de laboratorio y obtener un diagnostico definitivo.'
-                  : 'Nuestro equipo revisara la imagen y te notificara los resultados en un plazo de 24-48 horas. Recuerda mantener una alimentacion saludable.'}
+                  ? 'Te recomendamos consultar con un profesional de salud para realizar pruebas de laboratorio y obtener un diagnóstico definitivo.'
+                  : 'Nuestro equipo revisará la imagen y te notificará los resultados en un plazo de 24-48 horas. Recuerda mantener una alimentación saludable.'}
               </Text>
             </View>
 
@@ -338,7 +338,7 @@ export default function ResultsScreen() {
             <View style={styles.disclaimerContainer}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.disclaimerText}>
-                Este resultado es una evaluacion preventiva y NO constituye un diagnostico medico.
+                Este resultado es una evaluación preventiva y NO constituye un diagnóstico médico.
               </Text>
             </View>
 

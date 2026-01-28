@@ -293,8 +293,8 @@ export default function ChildDetailScreen() {
       setShowDeleteModal(true);
     } else {
       Alert.alert(
-        'Eliminar nino',
-        `¿Estas seguro de que deseas eliminar a ${child?.name}? Esta accion no se puede deshacer.`,
+        'Eliminar niño',
+        `¿Estás seguro de que deseas eliminar a ${child?.name}? Esta acción no se puede deshacer.`,
         [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Eliminar', style: 'destructive', onPress: handleDelete },
@@ -320,7 +320,7 @@ export default function ChildDetailScreen() {
         <View style={styles.errorIconContainer}>
           <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
         </View>
-        <Text style={styles.errorText}>{error || 'Nino no encontrado'}</Text>
+        <Text style={styles.errorText}>{error || 'Niño no encontrado'}</Text>
         <Pressable
           style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
           onPress={handleGoBack}
@@ -344,9 +344,9 @@ export default function ChildDetailScreen() {
           <View style={styles.modalIcon}>
             <Ionicons name="warning" size={32} color={COLORS.danger} />
           </View>
-          <Text style={styles.modalTitle}>Eliminar nino</Text>
+          <Text style={styles.modalTitle}>Eliminar niño</Text>
           <Text style={styles.modalText}>
-            ¿Estas seguro de que deseas eliminar a {child.name}? Esta accion no se puede deshacer.
+            ¿Estás seguro de que deseas eliminar a {child.name}? Esta acción no se puede deshacer.
           </Text>
           <View style={styles.modalButtons}>
             <Pressable
@@ -377,7 +377,7 @@ export default function ChildDetailScreen() {
             {/* Back button */}
             <Pressable style={styles.webBackButton} onPress={handleGoBack}>
               <Ionicons name="arrow-back" size={20} color={COLORS.gray} />
-              <Text style={styles.webBackText}>Mis Ninos</Text>
+              <Text style={styles.webBackText}>Mis Niños</Text>
             </Pressable>
 
             {/* Profile Header */}
@@ -422,7 +422,7 @@ export default function ChildDetailScreen() {
                 <Text style={styles.webHistoryButtonSubtext}>
                   {recentEvaluations.length > 0
                     ? `${recentEvaluations.length} evaluaciones recientes`
-                    : 'Sin evaluaciones aun'}
+                    : 'Sin evaluaciones aún'}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={COLORS.white} />
@@ -489,7 +489,7 @@ export default function ChildDetailScreen() {
               ) : (
                 <>
                   <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
-                  <Text style={styles.webDeleteButtonText}>Eliminar nino</Text>
+                  <Text style={styles.webDeleteButtonText}>Eliminar niño</Text>
                 </>
               )}
             </Pressable>
@@ -569,7 +569,7 @@ export default function ChildDetailScreen() {
                 <Text style={styles.historyButtonSubtext}>
                   {recentEvaluations.length > 0
                     ? `${recentEvaluations.length} evaluaciones recientes`
-                    : 'Sin evaluaciones aun'}
+                    : 'Sin evaluaciones aún'}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={COLORS.white} />
@@ -621,7 +621,7 @@ export default function ChildDetailScreen() {
               ) : (
                 <>
                   <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                  <Text style={styles.deleteButtonText}>Eliminar nino</Text>
+                  <Text style={styles.deleteButtonText}>Eliminar niño</Text>
                 </>
               )}
             </Pressable>
@@ -634,7 +634,7 @@ export default function ChildDetailScreen() {
           >
             <Ionicons name="information-circle" size={18} color={COLORS.primary} />
             <Text style={styles.infoTipText}>
-              Las evaluaciones se usan unicamente para seguimiento nutricional preventivo.
+              Las evaluaciones se usan únicamente para seguimiento nutricional preventivo.
             </Text>
           </Animated.View>
         </Animated.View>
