@@ -159,6 +159,13 @@ export default function ProfileScreen() {
     router.push('/(app)/(tabs)/profile/change-password');
   };
 
+  const openAIModels = () => {
+    router.push('/(app)/(tabs)/profile/ai-models/' as never);
+  };
+
+  // Check if user is admin for showing admin-only options
+  const isAdmin = user?.role === 'admin';
+
   // Get user initials for avatar
   const getInitials = () => {
     const firstInitial = user?.first_name?.charAt(0) || '';
@@ -208,6 +215,22 @@ export default function ProfileScreen() {
                 onPress={openChangePassword}
               />
             </View>
+
+            {/* Admin Section - Only visible for admin users */}
+            {isAdmin && (
+              <>
+                <SectionTitle title="ADMINISTRACION" />
+                <View style={styles.menuList}>
+                  <MenuItem
+                    icon="cube-outline"
+                    iconColor="#8B5CF6"
+                    title="Gestion de Modelos IA"
+                    subtitle="Configurar y administrar modelos de ML"
+                    onPress={openAIModels}
+                  />
+                </View>
+              </>
+            )}
 
             {/* Resources Section */}
             <SectionTitle title="RECURSOS" />
@@ -281,6 +304,22 @@ export default function ProfileScreen() {
               onPress={openChangePassword}
             />
           </View>
+
+          {/* Admin Section - Only visible for admin users */}
+          {isAdmin && (
+            <>
+              <SectionTitle title="ADMINISTRACION" />
+              <View style={styles.menuList}>
+                <MenuItem
+                  icon="cube-outline"
+                  iconColor="#8B5CF6"
+                  title="Gestion de Modelos IA"
+                  subtitle="Configurar y administrar modelos de ML"
+                  onPress={openAIModels}
+                />
+              </View>
+            </>
+          )}
 
           {/* Resources Section */}
           <SectionTitle title="RECURSOS" />

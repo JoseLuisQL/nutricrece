@@ -4,6 +4,13 @@ from .audit_log import AuditLog
 from .base import Base, TimestampMixin
 from .child import Child, Gender
 from .evaluation import Diagnosis, Evaluation, RiskLevel
+from .ml_model import (
+    MLModel,
+    MLModelTest,
+    ModelFormat,
+    ModelType,
+    MODEL_FORMAT_EXTENSIONS,
+)
 from .refresh_token import RefreshToken
 from .system_config import SystemConfig
 from .user import User, UserRole
@@ -15,6 +22,11 @@ __all__ = [
     "Diagnosis",
     "Evaluation",
     "Gender",
+    "MLModel",
+    "MLModelTest",
+    "ModelFormat",
+    "ModelType",
+    "MODEL_FORMAT_EXTENSIONS",
     "RefreshToken",
     "RiskLevel",
     "SystemConfig",

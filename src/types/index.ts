@@ -131,3 +131,186 @@ export interface AdminUsersListResponse {
   skip: number;
   limit: number;
 }
+
+// ============================================
+// ML Model Types
+// ============================================
+
+/**
+ * Model type enumeration matching backend ModelType.
+ */
+export type ModelType = 'classification' | 'detection' | 'segmentation';
+
+/**
+ * Model format enumeration matching backend ModelFormat.
+ */
+export type ModelFormat =
+  | 'onnx'
+  | 'tflite'
+  | 'pytorch'
+  | 'tensorflow'
+  | 'coreml'
+  | 'torchscript';
+
+/**
+ * Input shape configuration for ML models.
+ */
+export interface InputShape {
+  width: number;
+  height: number;
+  channels: number;
+}
+
+/**
+ * Preprocessing configuration for ML models.
+ */
+export interface PreprocessingConfig {
+  normalize?: boolean;
+  mean?: number[];
+  std?: number[];
+  resize_mode?: 'bilinear' | 'nearest' | 'bicubic';
+}
+
+/**
+ * Test results summary for ML models.
+ */
+export interface TestResults {
+  samples_tested: number;
+  correct: number;
+  accuracy: number;
+}
+
+/**
+ * ML Model type matching backend MLModelResponse schema.
+ */
+export interface MLModel {
+  id: string;
+  name: string;
+  description: string | null;
+  version: string;
+  model_type: ModelType;
+  model_format: ModelFormat;
+  file_path: string;
+  file_size: number;
+  file_hash: string;
+  input_shape: InputShape;
+  labels: string[];
+  preprocessing: PreprocessingConfig | null;
+  is_active: boolean;
+  offline_enabled: boolean;
+  accuracy: number | null;
+  precision_score: number | null;
+  recall: number | null;
+  f1_score: number | null;
+  training_date: string | null;
+  test_results: TestResults | null;
+  last_tested_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Response from GET /api/v1/ml-models endpoint.
+ */
+export interface MLModelsListResponse {
+  models: MLModel[];
+  total: number;
+  skip: number;
+  limit: number;
+}
+
+/**
+ * Prediction item from model inference.
+ */
+export interface PredictionItem {
+  label: string;
+  confidence: number;
+}
+
+/**
+ * ML Model test result type.
+ */
+export interface MLModelTest {
+  id: string;
+  model_id: string;
+  test_image_path: string;
+  expected_label: string | null;
+  predicted_label: string;
+  confidence: number;
+  all_predictions: PredictionItem[];
+  inference_time_ms: number | null;
+  tested_by: string | null;
+  created_at: string;
+}
+
+/**
+ * Response from GET /api/v1/ml-models/{id}/tests endpoint.
+ */
+export interface MLModelTestsListResponse {
+  tests: MLModelTest[];
+  total: number;
+  skip: number;
+  limit: number;
+}
+
+/**
+ * Active model status response.
+ */
+export interface ActiveModelResponse {
+  has_active_model: boolean;
+  model: MLModel | null;
+  simulation_mode: boolean;
+}
+
+/**
+ * Model download info response.
+ */
+export interface ModelDownloadInfo {
+  id: string;
+  name: string;
+  version: string;
+  model_format: ModelFormat;
+  file_size: number;
+  file_hash: string;
+  download_url: string;
+  input_shape: InputShape;
+  labels: string[];
+  preprocessing: PreprocessingConfig | null;
+}
+
+/**
+ * Request to create a new ML model.
+ */
+export interface CreateMLModelRequest {
+  name: string;
+  description?: string;
+  version: string;
+  model_type: ModelType;
+  model_format: ModelFormat;
+  input_width: number;
+  input_height: number;
+  input_channels?: number;
+  labels: string;
+  offline_enabled?: boolean;
+  accuracy?: number;
+  precision_score?: number;
+  recall?: number;
+  f1_score?: number;
+}
+
+/**
+ * Request to update an ML model.
+ */
+export interface UpdateMLModelRequest {
+  name?: string;
+  description?: string;
+  version?: string;
+  labels?: string[];
+  preprocessing?: PreprocessingConfig;
+  offline_enabled?: boolean;
+  accuracy?: number;
+  precision_score?: number;
+  recall?: number;
+  f1_score?: number;
+}

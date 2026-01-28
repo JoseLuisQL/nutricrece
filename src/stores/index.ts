@@ -7,3 +7,6 @@ export type {
   LocalEvaluation,
   SyncQueueItem,
 } from './evaluationsStore';
+
+export { useMLModelStore } from './mlModelStore';
+export type { MLModelStore, LocalModelInfo } from './mlModelStore';

@@ -15,3 +15,22 @@ export type {
 
 export { listUsers, getUser, deleteUser, createUser, updateUser } from './userService';
 export type { ListUsersParams, DeleteUserResult, CreateUserRequest, CreateUserResult, TechnicalUserRole, UpdateUserRequest, UpdateUserResult } from './userService';
+
+export {
+  listMLModels,
+  getMLModel,
+  getActiveModel,
+  createMLModel,
+  updateMLModel,
+  deleteMLModel,
+  activateMLModel,
+  deactivateMLModel,
+  testMLModel,
+  listMLModelTests,
+  getModelDownloadInfo,
+  getModelDownloadUrl,
+  MODEL_TYPE_LABELS,
+  MODEL_FORMAT_LABELS,
+  MODEL_FORMAT_EXTENSIONS,
+  formatFileSize,
+} from './mlModelService';
