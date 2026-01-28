@@ -7,8 +7,7 @@ import {
 } from 'expo-file-system/legacy';
 import { useEvaluationsStore, LocalEvaluation } from '@stores/evaluationsStore';
 import { useAuthStore } from '@stores/authStore';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+import { api } from './apiClient';
 
 /**
  * Sync request item for batch synchronization.
@@ -86,10 +85,9 @@ class SyncService {
   /**
    * Perform synchronization of pending evaluations.
    *
-   * @param token - JWT access token for authentication
    * @returns Number of successfully synced evaluations
    */
-  async syncPendingEvaluations(token: string): Promise<number> {
+  async syncPendingEvaluations(): Promise<number> {
     if (this.isSyncing) {
       return 0;
     }
@@ -105,7 +103,6 @@ class SyncService {
         return 0;
       }
 
-      // Filter out evaluations that have exceeded max retry attempts
       const evaluationsToSync = unsyncedEvaluations.filter(
         (e) => e.syncAttempts < MAX_RETRY_ATTEMPTS
       );
@@ -116,10 +113,9 @@ class SyncService {
 
       let totalSynced = 0;
 
-      // Process in batches
       for (let i = 0; i < evaluationsToSync.length; i += BATCH_SIZE) {
         const batch = evaluationsToSync.slice(i, i + BATCH_SIZE);
-        const synced = await this.syncBatch(batch, token);
+        const synced = await this.syncBatch(batch);
         totalSynced += synced;
       }
 
@@ -138,18 +134,15 @@ class SyncService {
    * Sync a batch of evaluations.
    */
   private async syncBatch(
-    evaluations: LocalEvaluation[],
-    token: string
+    evaluations: LocalEvaluation[]
   ): Promise<number> {
     const store = useEvaluationsStore.getState();
 
-    // Mark all items as in progress
     evaluations.forEach((e) => {
       store.markQueueItemInProgress(e.localId, true);
     });
 
     try {
-      // Prepare sync request items
       const syncItems = await Promise.all(
         evaluations.map(async (e) => {
           const imageBase64 = await fileToBase64(e.imageUri);
@@ -167,41 +160,31 @@ class SyncService {
         })
       );
 
-      // Send batch sync request
-      const response = await fetch(`${API_BASE_URL}/api/v1/evaluations/sync`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ evaluations: syncItems }),
-      });
+      const response = await api.post<BatchSyncResponse>(
+        '/api/v1/evaluations/sync',
+        { evaluations: syncItems }
+      );
 
-      if (!response.ok) {
-        // Mark all as failed
+      if (response.error) {
         evaluations.forEach((e) => {
-          store.markSyncFailed(e.localId, `HTTP ${response.status}`);
+          store.markSyncFailed(e.localId, response.error!);
           store.markQueueItemInProgress(e.localId, false);
         });
         return 0;
       }
 
-      const result: BatchSyncResponse = await response.json();
+      const result = response.data!;
       let syncedCount = 0;
 
-      // Process each result
       for (const item of result.results) {
         if (item.status === 'created' && item.server_id) {
-          // Successfully created on server
           store.markSynced(item.local_id, item.server_id);
           syncedCount++;
         } else if (item.status === 'conflict' && item.server_data) {
-          // Server wins - update local data with server data
           this.applyServerData(item.local_id, item.server_data);
           store.markSynced(item.local_id, item.server_data.id);
           syncedCount++;
         } else {
-          // Error
           store.markSyncFailed(item.local_id, item.error || 'Unknown error');
           store.markQueueItemInProgress(item.local_id, false);
         }
@@ -209,7 +192,6 @@ class SyncService {
 
       return syncedCount;
     } catch (error) {
-      // Mark all as failed
       evaluations.forEach((e) => {
         store.markSyncFailed(
           e.localId,
@@ -228,10 +210,8 @@ class SyncService {
     localId: string,
     serverData: NonNullable<SyncResponseItem['server_data']>
   ): void {
-    const store = useEvaluationsStore.getState();
-    const state = store;
+    const state = useEvaluationsStore.getState();
 
-    // Find and update the local evaluation with server data
     const evaluations = state.evaluations.map((e) => {
       if (e.localId === localId) {
         return {
@@ -248,7 +228,6 @@ class SyncService {
       return e;
     });
 
-    // Update the store directly (we need to add this action)
     useEvaluationsStore.setState({ evaluations });
   }
 
@@ -275,7 +254,6 @@ class SyncService {
   }
 }
 
-// Export singleton instance
 export const syncService = new SyncService();
 
 /**

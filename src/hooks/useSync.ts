@@ -3,8 +3,9 @@
  */
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useNetworkState } from './useNetworkState';
-import { syncService, getAuthToken } from '@services/syncService';
+import { syncService } from '@services/syncService';
 import { useEvaluationsStore } from '@stores/evaluationsStore';
+import { useAuthStore } from '@stores/authStore';
 
 export interface SyncState {
   /** Whether sync is currently in progress */
@@ -28,12 +29,12 @@ export interface SyncState {
 export function useSync(): SyncState {
   const networkState = useNetworkState();
   const { isSyncing, lastSyncAt, syncQueue } = useEvaluationsStore();
+  const { isAuthenticated } = useAuthStore();
   const safeQueue = syncQueue ?? [];
   const [pendingCount, setPendingCount] = useState(safeQueue.length);
   const wasOfflineRef = useRef(false);
   const syncInProgressRef = useRef(false);
 
-  // Update pending count when sync queue changes
   useEffect(() => {
     setPendingCount(safeQueue.length);
   }, [safeQueue.length]);
@@ -46,8 +47,7 @@ export function useSync(): SyncState {
       return 0;
     }
 
-    const token = getAuthToken();
-    if (!token) {
+    if (!isAuthenticated) {
       return 0;
     }
 
@@ -57,29 +57,26 @@ export function useSync(): SyncState {
 
     syncInProgressRef.current = true;
     try {
-      return await syncService.syncPendingEvaluations(token);
+      return await syncService.syncPendingEvaluations();
     } finally {
       syncInProgressRef.current = false;
     }
-  }, [networkState.isConnected]);
+  }, [networkState.isConnected, isAuthenticated]);
 
   /**
    * Auto-sync when connection is restored.
    */
   useEffect(() => {
-    // Track offline state
     if (!networkState.isConnected && !networkState.isLoading) {
       wasOfflineRef.current = true;
     }
 
-    // Sync when coming back online
     if (
       networkState.isConnected &&
       wasOfflineRef.current &&
       !networkState.isLoading
     ) {
       wasOfflineRef.current = false;
-      // Trigger sync after a short delay to allow connection to stabilize
       const timeout = setTimeout(() => {
         triggerSync();
       }, 1000);
@@ -98,7 +95,6 @@ export function useSync(): SyncState {
     ) {
       triggerSync();
     }
-    // Only run on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [networkState.isLoading]);
 

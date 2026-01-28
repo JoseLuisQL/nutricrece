@@ -1,12 +1,15 @@
 import { Redirect, Stack } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
 import { useAuthStore } from '@stores/authStore';
-import { useSync } from '@hooks/useSync';
+import { useSync, useTokenRefresh } from '@hooks/index';
 import { SyncIndicator } from '@components/ui';
 
 export default function AppLayout() {
   const { isAuthenticated } = useAuthStore();
   const { isSyncing, pendingCount, isOnline, triggerSync } = useSync();
+
+  // Enable proactive token refresh while authenticated
+  useTokenRefresh();
 
   // Redirect to login if not authenticated
   if (!isAuthenticated) {

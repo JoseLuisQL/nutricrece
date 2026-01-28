@@ -1,3 +1,5 @@
+export { api, apiRequest, API_BASE_URL } from './apiClient';
+
 export { syncService, getAuthToken } from './syncService';
 export type {
   SyncRequestItem,

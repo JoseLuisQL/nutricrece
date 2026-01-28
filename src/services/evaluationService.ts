@@ -3,8 +3,7 @@
  */
 import { Platform } from 'react-native';
 import type { Diagnosis, RiskLevel } from '@/types';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+import { api } from './apiClient';
 
 /**
  * Response from the evaluation API.
@@ -25,13 +24,6 @@ export interface EvaluationResponse {
 }
 
 /**
- * Error response from the API.
- */
-export interface ApiError {
-  detail: string;
-}
-
-/**
  * Result of creating an evaluation.
  */
 export type CreateEvaluationResult = 
@@ -41,13 +33,13 @@ export type CreateEvaluationResult =
 /**
  * Create a new evaluation by sending an image to the API.
  * 
- * @param token - JWT access token
+ * @param _token - JWT access token (handled by apiClient)
  * @param childId - UUID of the child
  * @param imageUri - Local URI of the image to upload
  * @returns Evaluation result or error
  */
 export async function createEvaluation(
-  token: string,
+  _token: string,
   childId: string,
   imageUri: string
 ): Promise<CreateEvaluationResult> {
@@ -55,14 +47,11 @@ export async function createEvaluation(
     const formData = new FormData();
     formData.append('child_id', childId);
 
-    // Handle image based on platform
     if (Platform.OS === 'web') {
-      // For web, fetch the image and create a blob
       const response = await fetch(imageUri);
       const blob = await response.blob();
       formData.append('image', blob, 'conjunctiva.jpg');
     } else {
-      // For mobile, create a file object from URI
       const filename = imageUri.split('/').pop() || 'conjunctiva.jpg';
       const match = /\.(\w+)$/.exec(filename);
       const type = match ? `image/${match[1]}` : 'image/jpeg';
@@ -74,25 +63,13 @@ export async function createEvaluation(
       } as unknown as Blob);
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/v1/evaluations`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        // Don't set Content-Type for FormData - browser/RN will set it with boundary
-      },
-      body: formData,
-    });
+    const response = await api.postForm<EvaluationResponse>('/api/v1/evaluations', formData);
 
-    if (!response.ok) {
-      const errorData: ApiError = await response.json().catch(() => ({ detail: 'Error desconocido' }));
-      return {
-        success: false,
-        error: errorData.detail || `Error ${response.status}`,
-      };
+    if (response.error) {
+      return { success: false, error: response.error };
     }
 
-    const data: EvaluationResponse = await response.json();
-    return { success: true, data };
+    return { success: true, data: response.data! };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Error de conexion';
     return { success: false, error: message };
