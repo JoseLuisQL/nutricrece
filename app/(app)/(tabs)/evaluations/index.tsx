@@ -249,13 +249,6 @@ export default function EvaluationsScreen() {
           imageStyle={styles.heroBackgroundImage}
         >
           <View style={styles.heroOverlay}>
-            {/* Logo */}
-            <Image
-              source={require('../../../../assets/images/logo.png')}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-            
             {/* Hero Content */}
             <View style={styles.heroContent}>
               <View style={styles.heroIconCircle}>
