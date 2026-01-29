@@ -14,14 +14,16 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 const COLORS = {
   primary: '#2B8B7B',
   primaryHover: '#247A6B',
-  primaryLight: '#B8E0D4',
-  background: '#E8F5F0',
-  backgroundGradient: '#D4EDE5',
+  primaryLight: '#E8F5F0',
+  primaryLighter: '#B8E0D4',
+  background: '#F8FAFB',
+  backgroundAlt: '#E8F5F0',
   white: '#FFFFFF',
   textPrimary: '#1F2937',
   textSecondary: '#6B7280',
   textMuted: '#9CA3AF',
   border: '#E5E7EB',
+  borderLight: 'rgba(43, 139, 123, 0.1)',
   danger: '#EF4444',
 };
 
@@ -103,7 +105,7 @@ const QuickAccessButton = memo(function QuickAccessButton({ icon, label, onPress
   );
 });
 
-// Card de acceso rapido para web
+// Card de acceso rapido para web con hover profesional
 interface WebAccessCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -114,20 +116,34 @@ interface WebAccessCardProps {
 
 const WebAccessCard = memo(function WebAccessCard({ icon, title, description, onPress, variant = 'primary' }: WebAccessCardProps) {
   const isPrimary = variant === 'primary';
+  const [isHovered, setIsHovered] = useState(false);
+  
   return (
     <Pressable
       onPress={onPress}
+      onHoverIn={() => setIsHovered(true)}
+      onHoverOut={() => setIsHovered(false)}
       style={({ pressed }) => [
         styles.webAccessCard,
         isPrimary ? styles.webAccessCardPrimary : styles.webAccessCardSecondary,
+        isHovered && (isPrimary ? styles.webAccessCardPrimaryHover : styles.webAccessCardSecondaryHover),
         pressed && styles.webAccessCardPressed,
       ]}
     >
-      <View style={[styles.webAccessIconContainer, isPrimary ? styles.webAccessIconPrimary : styles.webAccessIconSecondary]}>
+      <View style={[
+        styles.webAccessIconContainer, 
+        isPrimary ? styles.webAccessIconPrimary : styles.webAccessIconSecondary,
+        isHovered && !isPrimary && styles.webAccessIconSecondaryHover,
+      ]}>
         <Ionicons name={icon} size={32} color={isPrimary ? COLORS.white : COLORS.primary} />
       </View>
       <Text style={[styles.webAccessTitle, isPrimary && styles.webAccessTitlePrimary]}>{title}</Text>
       <Text style={[styles.webAccessDescription, isPrimary && styles.webAccessDescriptionPrimary]}>{description}</Text>
+      {isHovered && (
+        <View style={styles.webAccessArrow}>
+          <Ionicons name="arrow-forward" size={16} color={isPrimary ? COLORS.white : COLORS.primary} />
+        </View>
+      )}
     </Pressable>
   );
 });
@@ -686,9 +702,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 2,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  webAccessCardPrimaryHover: {
+    backgroundColor: COLORS.primaryHover,
+    transform: [{ translateY: -2 }],
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+  },
+  webAccessCardSecondaryHover: {
+    transform: [{ translateY: -2 }],
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    borderColor: COLORS.borderLight,
   },
   webAccessCardPressed: {
-    opacity: 0.9,
+    opacity: 0.95,
+    transform: [{ scale: 0.98 }],
   },
   webAccessIconContainer: {
     width: 64,
@@ -703,6 +737,9 @@ const styles = StyleSheet.create({
   },
   webAccessIconSecondary: {
     backgroundColor: COLORS.primaryLight,
+  },
+  webAccessIconSecondaryHover: {
+    backgroundColor: COLORS.primaryLighter,
   },
   webAccessTitle: {
     fontSize: 14,
@@ -721,5 +758,9 @@ const styles = StyleSheet.create({
   },
   webAccessDescriptionPrimary: {
     color: 'rgba(255,255,255,0.8)',
+  },
+  webAccessArrow: {
+    marginTop: 12,
+    opacity: 0.8,
   },
 });

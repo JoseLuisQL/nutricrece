@@ -556,6 +556,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1F2937',
     paddingVertical: 12,
+    ...(Platform.OS === 'web' ? {
+      outline: 'none',
+      border: 'none',
+      background: 'transparent',
+    } : {}),
   },
   eyeButton: {
     padding: 8,

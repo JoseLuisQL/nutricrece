@@ -15,6 +15,8 @@ import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
+  FadeIn,
+  FadeInDown,
   FadeInUp,
   useSharedValue,
   useAnimatedStyle,
@@ -23,45 +25,84 @@ import Animated, {
   withTiming,
   withSpring,
   Easing,
-  runOnJS,
 } from 'react-native-reanimated';
+import {
+  COLORS,
+  SHADOWS,
+  RADIUS,
+  SPACING,
+  ActionButton,
+  InfoTip,
+} from '@components/children';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  background: '#F8FAFB',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  overlay: 'rgba(43, 139, 123, 0.85)',
-  overlayLight: 'rgba(43, 139, 123, 0.75)',
-};
-
+// Step Card Component
 interface StepCardProps {
   number: number;
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   description: string;
+  color: string;
+  bgColor: string;
+  delay?: number;
 }
 
-const StepCard = memo(function StepCard({ number, icon, title, description }: StepCardProps) {
+const StepCard = memo(function StepCard({ 
+  number, 
+  icon, 
+  title, 
+  description, 
+  color, 
+  bgColor,
+  delay = 0,
+}: StepCardProps) {
+  const [isHovered, setIsHovered] = React.useState(false);
+  
   return (
-    <View style={styles.stepCard}>
-      <View style={styles.stepNumberContainer}>
-        <Text style={styles.stepNumber}>{number}</Text>
-      </View>
-      <View style={styles.stepIconContainer}>
-        <Ionicons name={icon} size={24} color={COLORS.primary} />
-      </View>
-      <View style={styles.stepContent}>
+    <Animated.View 
+      style={styles.stepCardWrapper} 
+      entering={FadeInDown.delay(delay).duration(400)}
+    >
+      <Pressable
+        style={[
+          styles.stepCard,
+          isHovered && styles.stepCardHover,
+        ]}
+        onHoverIn={() => setIsHovered(true)}
+        onHoverOut={() => setIsHovered(false)}
+      >
+        <View style={[styles.stepNumber, { backgroundColor: COLORS.primary }]}>
+          <Text style={styles.stepNumberText}>{number}</Text>
+        </View>
+        <View style={[styles.stepIconContainer, { backgroundColor: bgColor }]}>
+          <Ionicons name={icon} size={28} color={color} />
+        </View>
         <Text style={styles.stepTitle}>{title}</Text>
         <Text style={styles.stepDescription}>{description}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+});
+
+import React from 'react';
+
+// Stats Card Component
+interface StatsCardProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  value: string | number;
+  label: string;
+  color?: string;
+}
+
+const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.primary }: StatsCardProps) {
+  return (
+    <View style={styles.statsCard}>
+      <View style={[styles.statsIconContainer, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon} size={24} color={color} />
       </View>
+      <Text style={styles.statsValue}>{value}</Text>
+      <Text style={styles.statsLabel}>{label}</Text>
     </View>
   );
 });
@@ -110,44 +151,23 @@ export default function EvaluationsScreen() {
     router.push('/(app)/(tabs)/history');
   }, []);
 
-  // Web Layout
+  // Web Layout - Full width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
-        <ScrollView 
-          style={styles.webFormSection}
-          contentContainerStyle={styles.webFormScrollContent}
+        <ScrollView
+          contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webFormWrapper}>
-            {/* Hero Section with Background */}
-            <View style={styles.webHeroCard}>
-              <ImageBackground
-                source={require('../../../../assets/images/ilustracion_familia.png')}
-                style={styles.webHeroBackground}
-                imageStyle={styles.webHeroBackgroundImage}
-              >
-                <View style={styles.webHeroOverlay}>
-                  <View style={styles.webHeroIconCircle}>
-                    <Image
-                      source={require('../../../../assets/images/logo.png')}
-                      style={styles.webHeroLogo}
-                      resizeMode="contain"
-                    />
-                  </View>
-                  <Text style={styles.webHeroTitle}>Nueva Evaluación de Anemia</Text>
-                  <Text style={styles.webHeroSubtitle}>
-                    Análisis rápido y sin dolor mediante inteligencia artificial
-                  </Text>
-                </View>
-              </ImageBackground>
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View style={styles.webTitleSection}>
+              <Text style={styles.webTitle}>Evaluaciones</Text>
+              <Text style={styles.webSubtitle}>
+                Realiza evaluaciones preventivas de anemia mediante análisis de imagen ocular
+              </Text>
             </View>
-
-            {/* CTA Button - Animated */}
-            <Animated.View
-              entering={FadeInUp.delay(200).duration(500).springify()}
-              style={animatedButtonStyle}
-            >
+            <Animated.View style={animatedButtonStyle}>
               <Pressable
                 style={({ pressed }) => [
                   styles.webStartButton,
@@ -157,36 +177,72 @@ export default function EvaluationsScreen() {
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
               >
-                <Ionicons name="scan" size={22} color={COLORS.primary} />
+                <Ionicons name="scan" size={20} color={COLORS.white} />
                 <Text style={styles.webStartButtonText}>Comenzar Evaluación</Text>
               </Pressable>
             </Animated.View>
+          </Animated.View>
 
-            {/* Steps Section */}
-            <View style={styles.webStepsSection}>
-              <Text style={styles.webStepsTitle}>¿Cómo funciona?</Text>
-              
-              <StepCard
-                number={1}
-                icon="person-outline"
-                title="Selecciona al niño/a"
-                description="Elige cuál de tus hijos será evaluado"
-              />
-              <StepCard
-                number={2}
-                icon="camera-outline"
-                title="Captura la imagen"
-                description="Fotografía la conjuntiva ocular siguiendo las instrucciones"
-              />
-              <StepCard
-                number={3}
-                icon="checkmark-circle-outline"
-                title="Recibe el resultado"
-                description="Obtén una evaluación preventiva con recomendaciones"
-              />
-            </View>
+          {/* Stats Row */}
+          <Animated.View style={styles.statsRow} entering={FadeInDown.delay(100).duration(400)}>
+            <StatsCard 
+              icon="analytics" 
+              value="--" 
+              label="Total evaluaciones" 
+            />
+            <StatsCard 
+              icon="today" 
+              value="--" 
+              label="Evaluaciones hoy" 
+              color="#F59E0B"
+            />
+            <StatsCard 
+              icon="people" 
+              value="--" 
+              label="Niños registrados" 
+              color="#3B82F6"
+            />
+          </Animated.View>
 
-            {/* History Button */}
+          {/* Section Header */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>¿Cómo funciona?</Text>
+            <Text style={styles.sectionSubtitle}>Proceso simple en 3 pasos</Text>
+          </View>
+
+          {/* Steps Grid */}
+          <View style={styles.stepsGrid}>
+            <StepCard
+              number={1}
+              icon="person-outline"
+              title="Selecciona al niño/a"
+              description="Elige cuál de tus hijos será evaluado del listado de niños registrados"
+              color="#3B82F6"
+              bgColor="#DBEAFE"
+              delay={200}
+            />
+            <StepCard
+              number={2}
+              icon="camera-outline"
+              title="Captura la imagen"
+              description="Fotografía la conjuntiva ocular siguiendo las instrucciones en pantalla"
+              color="#F59E0B"
+              bgColor="#FEF3C7"
+              delay={300}
+            />
+            <StepCard
+              number={3}
+              icon="checkmark-circle-outline"
+              title="Recibe el resultado"
+              description="Obtén una evaluación preventiva con nivel de riesgo y recomendaciones"
+              color="#10B981"
+              bgColor="#D1FAE5"
+              delay={400}
+            />
+          </View>
+
+          {/* History Link */}
+          <Animated.View entering={FadeInDown.delay(500).duration(400)}>
             <Pressable
               style={({ pressed }) => [
                 styles.webHistoryButton,
@@ -194,40 +250,23 @@ export default function EvaluationsScreen() {
               ]}
               onPress={handleViewHistory}
             >
-              <Ionicons name="time-outline" size={20} color={COLORS.primary} />
-              <Text style={styles.webHistoryText}>Ver historial de evaluaciones</Text>
-              <Ionicons name="arrow-forward" size={18} color={COLORS.primary} />
+              <View style={styles.webHistoryIconContainer}>
+                <Ionicons name="time-outline" size={22} color={COLORS.primary} />
+              </View>
+              <View style={styles.webHistoryContent}>
+                <Text style={styles.webHistoryTitle}>Historial de evaluaciones</Text>
+                <Text style={styles.webHistorySubtitle}>Revisa evaluaciones anteriores y su evolución</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={20} color={COLORS.primary} />
             </Pressable>
+          </Animated.View>
 
-            {/* Disclaimer */}
-            <View style={styles.webDisclaimer}>
-              <Ionicons name="information-circle-outline" size={16} color={COLORS.textMuted} />
-              <Text style={styles.webDisclaimerText}>
-                Esta evaluación es preventiva y educativa. No reemplaza un diagnóstico médico profesional.
-              </Text>
-            </View>
-          </View>
-        </ScrollView>
-
-        {/* Right Image Section */}
-        <View style={styles.webImageSection}>
-          <Image
-            source={require('../../../../assets/images/ilustracion_familia.png')}
-            style={styles.familyImage}
-            resizeMode="cover"
+          {/* Disclaimer */}
+          <InfoTip 
+            text="Esta evaluación es preventiva y educativa. No reemplaza un diagnóstico médico profesional. Consulta siempre con un especialista."
+            style={{ marginTop: SPACING.xl }}
           />
-          <View style={styles.webImageOverlay} />
-          <View style={styles.webImageContent}>
-            <Image
-              source={require('../../../../assets/images/logo.png')}
-              style={styles.webImageLogo}
-              resizeMode="contain"
-            />
-            <Text style={styles.webImageTagline}>
-              Cuidando la nutrición de tus pequeños
-            </Text>
-          </View>
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -293,26 +332,48 @@ export default function EvaluationsScreen() {
             <Text style={styles.stepsSectionTitle}>¿Cómo funciona?</Text>
             
             <View style={styles.stepsContainer}>
-              <StepCard
-                number={1}
-                icon="person-outline"
-                title="Selecciona al niño/a"
-                description="Elige cuál de tus hijos será evaluado"
-              />
+              <View style={styles.mobileStepCard}>
+                <View style={[styles.mobileStepNumber, { backgroundColor: COLORS.primary }]}>
+                  <Text style={styles.stepNumberText}>1</Text>
+                </View>
+                <View style={[styles.mobileStepIcon, { backgroundColor: '#DBEAFE' }]}>
+                  <Ionicons name="person-outline" size={20} color="#3B82F6" />
+                </View>
+                <View style={styles.mobileStepContent}>
+                  <Text style={styles.mobileStepTitle}>Selecciona al niño/a</Text>
+                  <Text style={styles.mobileStepDescription}>Elige cuál de tus hijos será evaluado</Text>
+                </View>
+              </View>
+              
               <View style={styles.stepDivider} />
-              <StepCard
-                number={2}
-                icon="camera-outline"
-                title="Captura la imagen"
-                description="Fotografía la conjuntiva ocular"
-              />
+              
+              <View style={styles.mobileStepCard}>
+                <View style={[styles.mobileStepNumber, { backgroundColor: COLORS.primary }]}>
+                  <Text style={styles.stepNumberText}>2</Text>
+                </View>
+                <View style={[styles.mobileStepIcon, { backgroundColor: '#FEF3C7' }]}>
+                  <Ionicons name="camera-outline" size={20} color="#F59E0B" />
+                </View>
+                <View style={styles.mobileStepContent}>
+                  <Text style={styles.mobileStepTitle}>Captura la imagen</Text>
+                  <Text style={styles.mobileStepDescription}>Fotografía la conjuntiva ocular</Text>
+                </View>
+              </View>
+              
               <View style={styles.stepDivider} />
-              <StepCard
-                number={3}
-                icon="checkmark-circle-outline"
-                title="Recibe el resultado"
-                description="Obtén recomendaciones preventivas"
-              />
+              
+              <View style={styles.mobileStepCard}>
+                <View style={[styles.mobileStepNumber, { backgroundColor: COLORS.primary }]}>
+                  <Text style={styles.stepNumberText}>3</Text>
+                </View>
+                <View style={[styles.mobileStepIcon, { backgroundColor: '#D1FAE5' }]}>
+                  <Ionicons name="checkmark-circle-outline" size={20} color="#10B981" />
+                </View>
+                <View style={styles.mobileStepContent}>
+                  <Text style={styles.mobileStepTitle}>Recibe el resultado</Text>
+                  <Text style={styles.mobileStepDescription}>Obtén recomendaciones preventivas</Text>
+                </View>
+              </View>
             </View>
           </View>
 
@@ -352,7 +413,7 @@ export default function EvaluationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.gray100,
   },
   scrollContent: {
     flexGrow: 1,
@@ -368,16 +429,11 @@ const styles = StyleSheet.create({
   },
   heroOverlay: {
     flex: 1,
-    backgroundColor: COLORS.overlay,
+    backgroundColor: 'rgba(43, 139, 123, 0.85)',
     paddingTop: Platform.OS === 'ios' ? 60 : 48,
     paddingHorizontal: 24,
     paddingBottom: 32,
     alignItems: 'center',
-  },
-  logo: {
-    width: 140,
-    height: 48,
-    marginBottom: 24,
   },
   heroContent: {
     alignItems: 'center',
@@ -391,11 +447,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
+    ...SHADOWS.lg,
   },
   heroLogo: {
     width: 70,
@@ -422,7 +474,7 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
 
-  // Start Button - White pill on overlay
+  // Start Button - Mobile
   startButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -432,11 +484,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 32,
     gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 10,
+    ...SHADOWS.lg,
     minWidth: 280,
   },
   startButtonPressed: {
@@ -456,20 +504,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 32,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.gray100,
   },
 
-  // Steps Card - Single container
+  // Steps Card - Mobile
   stepsCard: {
     backgroundColor: COLORS.white,
-    borderRadius: 20,
+    borderRadius: RADIUS.xl,
     padding: 20,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    ...SHADOWS.md,
   },
   stepsContainer: {
     marginTop: 4,
@@ -481,67 +525,61 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     textAlign: 'center',
   },
-  stepCard: {
+  mobileStepCard: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
   },
-  stepDivider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginLeft: 40,
-  },
-  stepNumberContainer: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.primary,
+  mobileStepNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
-  stepNumber: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.white,
-  },
-  stepIconContainer: {
+  mobileStepIcon: {
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
-  stepContent: {
+  mobileStepContent: {
     flex: 1,
   },
-  stepTitle: {
+  mobileStepTitle: {
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.textPrimary,
     marginBottom: 2,
   },
-  stepDescription: {
+  mobileStepDescription: {
     fontSize: 12,
     color: COLORS.textSecondary,
     lineHeight: 16,
   },
+  stepDivider: {
+    height: 1,
+    backgroundColor: COLORS.gray200,
+    marginLeft: 74,
+  },
+  stepNumberText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
 
-  // History Button
+  // History Button - Mobile
   historyButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.white,
-    borderRadius: 16,
+    borderRadius: RADIUS.lg,
     padding: 14,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    ...SHADOWS.sm,
   },
   historyButtonPressed: {
     backgroundColor: COLORS.primaryLight,
@@ -569,12 +607,12 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Disclaimer
+  // Disclaimer - Mobile
   disclaimer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     padding: 12,
     gap: 10,
   },
@@ -593,78 +631,41 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 
-  // Web Styles
+  // Web Styles - Full Width Dashboard
   webContainer: {
     flex: 1,
-    flexDirection: 'row',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.primaryLight,
   },
-  webFormSection: {
-    flex: 1,
-    maxWidth: 580,
-    minWidth: 420,
-    backgroundColor: COLORS.white,
-  },
-  webFormScrollContent: {
+  webScrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 56,
-    paddingVertical: 48,
-  },
-  webFormWrapper: {
-    width: '100%',
-    maxWidth: 460,
+    paddingHorizontal: 48,
+    paddingVertical: 40,
   },
 
-  // Web Hero Card with Background
-  webHeroCard: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    marginBottom: 24,
+  // Web Page Header
+  webPageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 32,
+    paddingBottom: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.gray200,
   },
-  webHeroBackground: {
-    width: '100%',
-    height: 220,
-  },
-  webHeroBackgroundImage: {
-    borderRadius: 20,
-  },
-  webHeroOverlay: {
+  webTitleSection: {
     flex: 1,
-    backgroundColor: COLORS.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
   },
-  webHeroIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: COLORS.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-  },
-  webHeroLogo: {
-    width: 52,
-    height: 52,
-  },
-  webHeroTitle: {
-    fontSize: 22,
+  webTitle: {
+    fontSize: 32,
     fontWeight: '700',
-    color: COLORS.white,
+    color: COLORS.textPrimary,
     marginBottom: 8,
-    textAlign: 'center',
   },
-  webHeroSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.9)',
-    textAlign: 'center',
-    lineHeight: 20,
+  webSubtitle: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    lineHeight: 24,
+    maxWidth: 500,
   },
 
   // Web Start Button
@@ -672,106 +673,179 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    borderRadius: 50,
-    paddingVertical: 18,
-    marginBottom: 36,
-    gap: 12,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.button,
+    paddingVertical: 16,
+    paddingHorizontal: 28,
+    gap: 10,
+    ...SHADOWS.md,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms ease-out',
+      cursor: 'pointer',
+    } : {}),
   },
   webStartButtonPressed: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.primaryDark,
     transform: [{ scale: 0.98 }],
   },
   webStartButtonText: {
-    color: COLORS.primary,
-    fontSize: 17,
-    fontWeight: '700',
-  },
-
-  // Web Steps Section
-  webStepsSection: {
-    marginBottom: 28,
-  },
-  webStepsTitle: {
+    color: COLORS.white,
     fontSize: 16,
     fontWeight: '600',
+  },
+
+  // Stats Row
+  statsRow: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: 40,
+  },
+  statsCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xxl,
+    alignItems: 'center',
+    ...SHADOWS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  statsIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  statsValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  statsLabel: {
+    fontSize: 14,
     color: COLORS.textSecondary,
-    marginBottom: 16,
+  },
+
+  // Section Header
+  sectionHeader: {
+    marginBottom: SPACING.xl,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    color: COLORS.textMuted,
+  },
+
+  // Steps Grid - Web
+  stepsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xl,
+    marginBottom: 32,
+  },
+  stepCardWrapper: {
+    flex: 1,
+    minWidth: 280,
+    maxWidth: 400,
+  },
+  stepCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.xxl,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    height: '100%',
+    ...SHADOWS.sm,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms ease-out',
+      cursor: 'pointer',
+    } : {}),
+  },
+  stepCardHover: {
+    borderColor: COLORS.primary,
+    transform: [{ translateY: -4 }],
+    ...SHADOWS.lg,
+  },
+  stepNumber: {
+    position: 'absolute',
+    top: 16,
+    left: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.lg,
+  },
+  stepTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
     textAlign: 'center',
+    marginBottom: 8,
+  },
+  stepDescription: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
   },
 
   // Web History Button
   webHistoryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    marginBottom: 24,
-    borderRadius: 12,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderLight,
+    ...SHADOWS.sm,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms ease-out',
+      cursor: 'pointer',
+    } : {}),
   },
   webHistoryButtonPressed: {
     backgroundColor: COLORS.primaryLight,
     borderColor: COLORS.primary,
   },
-  webHistoryText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: COLORS.primary,
-  },
-
-  // Web Disclaimer
-  webDisclaimer: {
-    flexDirection: 'row',
+  webHistoryIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    marginRight: SPACING.lg,
   },
-  webDisclaimerText: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-
-  // Web Image Section
-  webImageSection: {
+  webHistoryContent: {
     flex: 1,
-    position: 'relative',
   },
-  webImageOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: COLORS.overlayLight,
+  webHistoryTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
   },
-  webImageContent: {
-    position: 'absolute',
-    bottom: 48,
-    left: 48,
-    zIndex: 2,
-  },
-  webImageLogo: {
-    width: 180,
-    height: 72,
-    marginBottom: 12,
-  },
-  webImageTagline: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: COLORS.white,
-    textShadowColor: 'rgba(0,0,0,0.3)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  familyImage: {
-    width: '100%',
-    height: '100%',
+  webHistorySubtitle: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
   },
 });

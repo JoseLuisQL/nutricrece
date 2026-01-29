@@ -21,28 +21,8 @@ import {
   createMLModel,
   MODEL_FORMAT_EXTENSIONS,
 } from '@services/mlModelService';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 import type { ModelType, ModelFormat, CreateMLModelRequest } from '@/types';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  warning: '#F59E0B',
-  blue: '#3B82F6',
-  blueLight: '#DBEAFE',
-};
 
 const MODEL_TYPES: { value: ModelType; label: string }[] = [
   { value: 'classification', label: 'Clasificacion' },
@@ -559,7 +539,7 @@ export default function NewModelScreen() {
     </>
   );
 
-  // Web Layout
+  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -567,19 +547,288 @@ export default function NewModelScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webCard}>
-            <View style={styles.webHeader}>
-              <Pressable style={styles.webBackButton} onPress={() => router.back()}>
-                <Ionicons name="arrow-back" size={20} color={COLORS.primary} />
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View>
+              <Text style={styles.webTitle}>Agregar Nuevo Modelo</Text>
+              <Text style={styles.webSubtitle}>Configura y sube un modelo de machine learning</Text>
+            </View>
+            <View style={styles.webHeaderActions}>
+              <Pressable
+                style={({ pressed }) => [styles.webSaveBtn, pressed && styles.webSaveBtnPressed, isSubmitting && styles.submitButtonDisabled]}
+                onPress={handleSubmit}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color={COLORS.white} size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="save" size={18} color={COLORS.white} />
+                    <Text style={styles.webSaveBtnText}>Guardar Modelo</Text>
+                  </>
+                )}
               </Pressable>
-              <View>
-                <Text style={styles.webTitle}>Agregar Nuevo Modelo</Text>
-                <Text style={styles.webSubtitle}>
-                  Configura y sube un modelo de machine learning
-                </Text>
+              <Pressable
+                style={({ pressed }) => [styles.webCancelBtn, pressed && styles.webCancelBtnPressed]}
+                onPress={() => router.back()}
+              >
+                <Ionicons name="close-outline" size={18} color={COLORS.textSecondary} />
+                <Text style={styles.webCancelBtnText}>Cancelar</Text>
+              </Pressable>
+            </View>
+          </Animated.View>
+
+          {/* Two Column Grid */}
+          <View style={styles.webTwoColumnGrid}>
+            {/* Left Column - Basic Info */}
+            <View style={styles.webColumn}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
+                  <Ionicons name="information-circle-outline" size={22} color={COLORS.primary} />
+                </View>
+                <Text style={styles.webSectionTitle}>Informacion Basica</Text>
+              </View>
+              
+              <Text style={styles.inputLabel}>Nombre del Modelo *</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="Ej: Detector de Anemia v1"
+                placeholderTextColor={COLORS.textMuted}
+              />
+
+              <Text style={styles.inputLabel}>Descripcion</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Descripcion del modelo..."
+                placeholderTextColor={COLORS.textMuted}
+                multiline
+                numberOfLines={3}
+              />
+
+              <Text style={styles.inputLabel}>Version *</Text>
+              <TextInput
+                style={styles.input}
+                value={version}
+                onChangeText={setVersion}
+                placeholder="1.0.0"
+                placeholderTextColor={COLORS.textMuted}
+              />
+
+              {/* Labels Section */}
+              <View style={styles.webSubsection}>
+                <Text style={styles.webSubsectionTitle}>Etiquetas (Labels)</Text>
+                <View style={styles.labelsContainer}>
+                  {labels.map((label, index) => (
+                    <View key={index} style={styles.labelChip}>
+                      <Text style={styles.labelChipText}>{label}</Text>
+                      <Pressable
+                        style={styles.labelChipDelete}
+                        onPress={() => handleRemoveLabel(index)}
+                      >
+                        <Ionicons name="close" size={14} color={COLORS.white} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.addLabelRow}>
+                  <TextInput
+                    style={[styles.input, styles.addLabelInput]}
+                    value={newLabel}
+                    onChangeText={setNewLabel}
+                    placeholder="Nueva etiqueta..."
+                    placeholderTextColor={COLORS.textMuted}
+                    onSubmitEditing={handleAddLabel}
+                  />
+                  <Pressable style={styles.addLabelButton} onPress={handleAddLabel}>
+                    <Ionicons name="add" size={20} color={COLORS.white} />
+                  </Pressable>
+                </View>
               </View>
             </View>
-            {renderForm()}
+
+            {/* Right Column - Technical Config */}
+            <View style={styles.webColumn}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: COLORS.blueLight }]}>
+                  <Ionicons name="settings-outline" size={22} color={COLORS.blue} />
+                </View>
+                <Text style={styles.webSectionTitle}>Configuracion Tecnica</Text>
+              </View>
+
+              <Text style={styles.inputLabel}>Tipo de Modelo</Text>
+              <View style={styles.selectGrid}>
+                {MODEL_TYPES.map((type) => (
+                  <SelectButton
+                    key={type.value}
+                    label={type.label}
+                    selected={modelType === type.value}
+                    onPress={() => setModelType(type.value)}
+                  />
+                ))}
+              </View>
+
+              <Text style={styles.inputLabel}>Formato del Modelo</Text>
+              <View style={styles.selectGrid}>
+                {MODEL_FORMATS.map((format) => (
+                  <SelectButton
+                    key={format.value}
+                    label={format.label}
+                    selected={modelFormat === format.value}
+                    onPress={() => {
+                      setModelFormat(format.value);
+                      setSelectedFile(null);
+                    }}
+                  />
+                ))}
+              </View>
+
+              <Text style={styles.inputLabel}>Dimensiones de Entrada</Text>
+              <View style={styles.dimensionsRow}>
+                <View style={styles.dimensionInput}>
+                  <Text style={styles.dimensionLabel}>Ancho</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={inputWidth}
+                    onChangeText={setInputWidth}
+                    keyboardType="numeric"
+                    placeholder="224"
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+                </View>
+                <View style={styles.dimensionInput}>
+                  <Text style={styles.dimensionLabel}>Alto</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={inputHeight}
+                    onChangeText={setInputHeight}
+                    keyboardType="numeric"
+                    placeholder="224"
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+                </View>
+                <View style={styles.dimensionInput}>
+                  <Text style={styles.dimensionLabel}>Canales</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={inputChannels}
+                    onChangeText={setInputChannels}
+                    keyboardType="numeric"
+                    placeholder="3"
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+                </View>
+              </View>
+
+              {/* Toggle */}
+              <View style={styles.webSubsection}>
+                <Pressable
+                  style={styles.toggleRow}
+                  onPress={() => setOfflineEnabled(!offlineEnabled)}
+                >
+                  <View style={styles.toggleInfo}>
+                    <Ionicons name="cloud-download-outline" size={20} color={COLORS.primary} />
+                    <View>
+                      <Text style={styles.toggleLabel}>Habilitar Modo Offline</Text>
+                      <Text style={styles.toggleDescription}>
+                        El modelo se descargara en dispositivos moviles
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={[styles.toggle, offlineEnabled && styles.toggleActive]}>
+                    <View style={[styles.toggleThumb, offlineEnabled && styles.toggleThumbActive]} />
+                  </View>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          {/* Full Width - File Upload */}
+          <View style={styles.webFullWidthCard}>
+            <View style={styles.webSectionHeader}>
+              <View style={[styles.webSectionIcon, { backgroundColor: COLORS.purpleLight }]}>
+                <Ionicons name="cloud-upload-outline" size={22} color={COLORS.purple} />
+              </View>
+              <Text style={styles.webSectionTitle}>Archivo del Modelo</Text>
+            </View>
+            <Pressable style={styles.fileDropZone} onPress={handlePickFile}>
+              {selectedFile ? (
+                <View style={styles.fileSelected}>
+                  <Ionicons name="document" size={32} color={COLORS.primary} />
+                  <Text style={styles.fileName}>{selectedFile.name}</Text>
+                  <Text style={styles.fileSize}>
+                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.fileEmpty}>
+                  <Ionicons name="cloud-upload-outline" size={48} color={COLORS.textMuted} />
+                  <Text style={styles.fileEmptyText}>Toca para seleccionar archivo</Text>
+                  <Text style={styles.fileEmptyHint}>
+                    Formatos: {MODEL_FORMAT_EXTENSIONS[modelFormat]?.join(', ')}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
+
+          {/* Full Width - Metrics */}
+          <View style={styles.webFullWidthCard}>
+            <View style={styles.webSectionHeader}>
+              <View style={[styles.webSectionIcon, { backgroundColor: COLORS.successLight }]}>
+                <Ionicons name="analytics-outline" size={22} color={COLORS.success} />
+              </View>
+              <Text style={styles.webSectionTitle}>Metricas (Opcional)</Text>
+            </View>
+            <View style={styles.webMetricsGrid}>
+              <View style={styles.webMetricInput}>
+                <Text style={styles.dimensionLabel}>Accuracy (%)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={accuracy}
+                  onChangeText={setAccuracy}
+                  keyboardType="numeric"
+                  placeholder="95.5"
+                  placeholderTextColor={COLORS.textMuted}
+                />
+              </View>
+              <View style={styles.webMetricInput}>
+                <Text style={styles.dimensionLabel}>Precision (%)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={precisionScore}
+                  onChangeText={setPrecisionScore}
+                  keyboardType="numeric"
+                  placeholder="94.2"
+                  placeholderTextColor={COLORS.textMuted}
+                />
+              </View>
+              <View style={styles.webMetricInput}>
+                <Text style={styles.dimensionLabel}>Recall (%)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={recall}
+                  onChangeText={setRecall}
+                  keyboardType="numeric"
+                  placeholder="93.8"
+                  placeholderTextColor={COLORS.textMuted}
+                />
+              </View>
+              <View style={styles.webMetricInput}>
+                <Text style={styles.dimensionLabel}>F1 Score (%)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={f1Score}
+                  onChangeText={setF1Score}
+                  keyboardType="numeric"
+                  placeholder="94.0"
+                  placeholderTextColor={COLORS.textMuted}
+                />
+              </View>
+            </View>
           </View>
         </ScrollView>
       </View>
@@ -698,7 +947,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   input: {
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -718,7 +967,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
   },
   selectButtonActive: {
     backgroundColor: COLORS.primary,
@@ -833,7 +1082,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     padding: 16,
     borderRadius: 12,
   },
@@ -903,36 +1152,20 @@ const styles = StyleSheet.create({
   },
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
     flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    padding: SPACING.xl,
   },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 700,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeader: {
+  webPageHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 16,
-    marginBottom: 24,
-  },
-  webBackButton: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: COLORS.primaryLight,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
   webTitle: {
     fontSize: 28,
@@ -943,5 +1176,105 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.textSecondary,
     marginTop: 4,
+  },
+  webHeaderActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  webSaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    ...SHADOWS.sm,
+  },
+  webSaveBtnPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  webSaveBtnText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  webCancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    backgroundColor: COLORS.white,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  webCancelBtnPressed: {
+    backgroundColor: COLORS.gray100,
+  },
+  webCancelBtnText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  webTwoColumnGrid: {
+    flexDirection: 'row',
+    gap: SPACING.lg,
+    marginBottom: SPACING.lg,
+  },
+  webColumn: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+    paddingBottom: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  webSectionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webSectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  webSubsection: {
+    marginTop: SPACING.lg,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  webSubsectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.sm,
+  },
+  webFullWidthCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    marginBottom: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webMetricsGrid: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  webMetricInput: {
+    flex: 1,
   },
 });

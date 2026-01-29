@@ -15,39 +15,17 @@ import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { Input } from '@components/ui/Input';
 import { createUser } from '@services/userService';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 import type { TechnicalUserRole } from '@services/userService';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  info: '#3B82F6',
-  infoLight: '#DBEAFE',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  purple: '#8B5CF6',
-  purpleLight: '#EDE9FE',
-};
-
-const ROLE_OPTIONS: { value: TechnicalUserRole; label: string; description: string; color: string; bgColor: string }[] = [
+const ROLE_OPTIONS: { value: TechnicalUserRole; label: string; description: string; color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   {
     value: 'health_tech',
     label: 'Tecnico de Salud',
     description: 'Realiza evaluaciones y gestiona pacientes',
     color: COLORS.info,
     bgColor: COLORS.infoLight,
+    icon: 'medical',
   },
   {
     value: 'nutritionist',
@@ -55,6 +33,7 @@ const ROLE_OPTIONS: { value: TechnicalUserRole; label: string; description: stri
     description: 'Revisa evaluaciones y crea planes nutricionales',
     color: COLORS.success,
     bgColor: COLORS.successLight,
+    icon: 'nutrition',
   },
   {
     value: 'researcher',
@@ -62,40 +41,9 @@ const ROLE_OPTIONS: { value: TechnicalUserRole; label: string; description: stri
     description: 'Acceso a datos anonimizados para estudios',
     color: COLORS.warning,
     bgColor: COLORS.warningLight,
+    icon: 'flask',
   },
 ];
-
-// Web Header Component
-const WebHeader = memo(function WebHeader() {
-  return (
-    <View style={styles.webHeaderRow}>
-      <Pressable
-        style={({ pressed }) => [styles.webBackButton, pressed && styles.webBackButtonPressed]}
-        onPress={() => router.back()}
-      >
-        <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
-      </Pressable>
-      <View style={styles.webHeaderText}>
-        <Text style={styles.webTitle}>Crear Nuevo Usuario</Text>
-        <Text style={styles.webSubtitle}>Registra un nuevo usuario tecnico en el sistema</Text>
-      </View>
-    </View>
-  );
-});
-
-// User Icon Component
-const UserIcon = memo(function UserIcon() {
-  return (
-    <Animated.View
-      style={styles.iconContainer}
-      entering={FadeIn.delay(100).duration(400)}
-    >
-      <View style={styles.iconCircle}>
-        <Ionicons name="person-add" size={40} color={COLORS.primary} />
-      </View>
-    </Animated.View>
-  );
-});
 
 // Role Card Component
 interface RoleCardProps {
@@ -107,9 +55,7 @@ interface RoleCardProps {
 
 const RoleCard = memo(function RoleCard({ role, selected, onSelect, index }: RoleCardProps) {
   return (
-    <Animated.View
-      entering={FadeInDown.delay(200 + index * 50).duration(300)}
-    >
+    <Animated.View entering={FadeInDown.delay(200 + index * 50).duration(300)}>
       <Pressable
         style={({ pressed }) => [
           styles.roleCard,
@@ -120,14 +66,7 @@ const RoleCard = memo(function RoleCard({ role, selected, onSelect, index }: Rol
       >
         <View style={styles.roleCardContent}>
           <View style={[styles.roleIconContainer, { backgroundColor: role.bgColor }]}>
-            <Ionicons
-              name={
-                role.value === 'health_tech' ? 'medical' :
-                role.value === 'nutritionist' ? 'nutrition' : 'flask'
-              }
-              size={24}
-              color={role.color}
-            />
+            <Ionicons name={role.icon} size={24} color={role.color} />
           </View>
           <View style={styles.roleInfo}>
             <Text style={[styles.roleLabel, selected && styles.roleLabelSelected]}>{role.label}</Text>
@@ -216,14 +155,12 @@ export default function NewUserScreen() {
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    // Email validation
     if (!email.trim()) {
       newErrors.email = 'El correo electronico es requerido';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = 'Ingresa un correo electronico valido';
     }
 
-    // Password validation
     if (!password) {
       newErrors.password = 'La contraseña es requerida';
     } else if (password.length < 8) {
@@ -236,24 +173,20 @@ export default function NewUserScreen() {
       newErrors.password = 'La contraseña debe tener al menos un numero';
     }
 
-    // Confirm password validation
     if (!confirmPassword) {
       newErrors.confirmPassword = 'Confirma la contraseña';
     } else if (password !== confirmPassword) {
       newErrors.confirmPassword = 'Las contraseñas no coinciden';
     }
 
-    // First name validation
     if (!firstName.trim()) {
       newErrors.firstName = 'El nombre es requerido';
     }
 
-    // Last name validation
     if (!lastName.trim()) {
       newErrors.lastName = 'El apellido es requerido';
     }
 
-    // Role validation
     if (!selectedRole) {
       newErrors.role = 'Selecciona un rol para el usuario';
     }
@@ -295,10 +228,6 @@ export default function NewUserScreen() {
     }
   };
 
-  const handleCancel = () => {
-    router.back();
-  };
-
   // Get user initials for preview
   const getInitials = () => {
     const firstInitial = firstName?.charAt(0) || '';
@@ -311,11 +240,7 @@ export default function NewUserScreen() {
     const role = ROLE_OPTIONS.find(r => r.value === selectedRole);
 
     return (
-      <Animated.View
-        style={styles.previewCard}
-        entering={FadeInDown.delay(150).duration(400).springify()}
-        layout={Layout.springify()}
-      >
+      <View style={styles.previewCard}>
         <Text style={styles.previewLabel}>Vista previa del usuario</Text>
         <View style={styles.previewContent}>
           <View style={styles.previewAvatarContainer}>
@@ -335,7 +260,7 @@ export default function NewUserScreen() {
             )}
           </View>
         </View>
-      </Animated.View>
+      </View>
     );
   });
 
@@ -351,32 +276,66 @@ export default function NewUserScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Animated.View style={styles.webCard} entering={FadeIn.duration(400)}>
-          {/* Header */}
-          <WebHeader />
+        {/* Header */}
+        <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+          <View style={styles.headerLeft}>
+            <Pressable
+              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
+            </Pressable>
+            <View style={styles.headerIconContainer}>
+              <Ionicons name="person-add" size={24} color={COLORS.primary} />
+            </View>
+            <View>
+              <Text style={styles.pageTitle}>Crear Nuevo Usuario</Text>
+              <Text style={styles.pageSubtitle}>Registra un nuevo usuario tecnico en el sistema</Text>
+            </View>
+          </View>
+          <View style={styles.headerActions}>
+            <Pressable
+              style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
+              onPress={() => router.back()}
+              disabled={loading}
+            >
+              <Text style={styles.cancelButtonText}>Cancelar</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [
+                styles.submitButton,
+                pressed && styles.submitButtonPressed,
+                loading && styles.buttonDisabled,
+              ]}
+              onPress={handleSubmit}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} size="small" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark" size={18} color={COLORS.white} />
+                  <Text style={styles.submitButtonText}>Crear Usuario</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        </Animated.View>
 
-          {/* User Icon */}
-          <UserIcon />
-
-          {/* Description */}
-          <Animated.View
-            entering={FadeIn.delay(100).duration(400)}
-            style={styles.descriptionContainer}
+        {/* Two Column Grid */}
+        <View style={styles.webTwoColumnGrid}>
+          {/* Left Column - Informacion Personal */}
+          <Animated.View 
+            style={styles.webCard} 
+            entering={FadeInDown.delay(100).duration(400)}
           >
-            <Text style={styles.description}>
-              Crea una cuenta para un nuevo usuario tecnico. El usuario recibira sus credenciales para acceder al sistema.
-            </Text>
-          </Animated.View>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardIconContainer}>
+                <Ionicons name="person-outline" size={20} color={COLORS.primary} />
+              </View>
+              <Text style={styles.cardTitle}>Informacion Personal</Text>
+            </View>
 
-          {/* Preview */}
-          <PreviewCard />
-
-          {/* Form - Personal Info */}
-          <Animated.View
-            entering={FadeInDown.delay(200).duration(400).springify()}
-            style={styles.formSection}
-          >
-            <Text style={styles.sectionTitle}>Informacion Personal</Text>
             <View style={styles.formRow}>
               <View style={styles.formHalf}>
                 <Input
@@ -427,44 +386,24 @@ export default function NewUserScreen() {
               autoCapitalize="none"
               fullWidth
             />
-          </Animated.View>
 
-          {/* Form - Role Selection */}
-          <Animated.View
-            entering={FadeInDown.delay(250).duration(400).springify()}
-            style={styles.formSection}
-          >
-            <Text style={styles.sectionTitle}>Rol del Usuario</Text>
-            <Text style={styles.sectionDescription}>
-              Selecciona el rol que tendrá el usuario en el sistema
-            </Text>
-            {errors.role && (
-              <Text style={styles.roleError}>{errors.role}</Text>
-            )}
-            <View style={styles.rolesContainer}>
-              {ROLE_OPTIONS.map((role, index) => (
-                <RoleCard
-                  key={role.value}
-                  role={role}
-                  selected={selectedRole === role.value}
-                  onSelect={() => {
-                    setSelectedRole(role.value);
-                    if (errors.role) {
-                      setErrors((prev) => ({ ...prev, role: '' }));
-                    }
-                  }}
-                  index={index}
-                />
-              ))}
+            {/* Preview Card inside the left column */}
+            <View style={styles.previewSection}>
+              <PreviewCard />
             </View>
           </Animated.View>
 
-          {/* Form - Security */}
-          <Animated.View
-            entering={FadeInDown.delay(300).duration(400).springify()}
-            style={styles.formSection}
+          {/* Right Column - Seguridad */}
+          <Animated.View 
+            style={styles.webCard} 
+            entering={FadeInDown.delay(200).duration(400)}
           >
-            <Text style={styles.sectionTitle}>Seguridad</Text>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardIconContainer}>
+                <Ionicons name="shield-outline" size={20} color={COLORS.primary} />
+              </View>
+              <Text style={styles.cardTitle}>Seguridad</Text>
+            </View>
 
             <Input
               label="Contraseña"
@@ -499,53 +438,50 @@ export default function NewUserScreen() {
               type="password"
               fullWidth
             />
-          </Animated.View>
 
-          {/* Info Note */}
-          <Animated.View
-            entering={FadeIn.delay(350).duration(400)}
-            style={styles.infoContainer}
-          >
-            <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
-            <Text style={styles.infoText}>
-              El usuario podra cambiar su contraseña despues de iniciar sesion por primera vez. Se recomienda usar una contraseña temporal segura.
-            </Text>
+            {/* Info Note */}
+            <View style={styles.infoContainer}>
+              <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
+              <Text style={styles.infoText}>
+                El usuario podra cambiar su contraseña despues de iniciar sesion por primera vez.
+              </Text>
+            </View>
           </Animated.View>
+        </View>
 
-          {/* Buttons */}
-          <Animated.View
-            entering={FadeInDown.delay(400).duration(400).springify()}
-            style={styles.buttonContainer}
-          >
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.primaryButtonPressed,
-                loading && styles.buttonDisabled,
-              ]}
-              onPress={handleSubmit}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color={COLORS.white} />
-              ) : (
-                <>
-                  <Ionicons name="person-add" size={20} color={COLORS.white} />
-                  <Text style={styles.primaryButtonText}>Crear Usuario</Text>
-                </>
-              )}
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.secondaryButtonPressed,
-              ]}
-              onPress={handleCancel}
-              disabled={loading}
-            >
-              <Text style={styles.secondaryButtonText}>Cancelar</Text>
-            </Pressable>
-          </Animated.View>
+        {/* Full Width Role Selection */}
+        <Animated.View 
+          style={styles.webFullWidthCard} 
+          entering={FadeInDown.delay(300).duration(400)}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconContainer}>
+              <Ionicons name="people-outline" size={20} color={COLORS.primary} />
+            </View>
+            <View>
+              <Text style={styles.cardTitle}>Rol del Usuario</Text>
+              <Text style={styles.cardSubtitle}>Selecciona el rol que tendrá el usuario en el sistema</Text>
+            </View>
+          </View>
+          {errors.role && (
+            <Text style={styles.roleError}>{errors.role}</Text>
+          )}
+          <View style={styles.rolesGrid}>
+            {ROLE_OPTIONS.map((role, index) => (
+              <RoleCard
+                key={role.value}
+                role={role}
+                selected={selectedRole === role.value}
+                onSelect={() => {
+                  setSelectedRole(role.value);
+                  if (errors.role) {
+                    setErrors((prev) => ({ ...prev, role: '' }));
+                  }
+                }}
+                index={index}
+              />
+            ))}
+          </View>
         </Animated.View>
       </ScrollView>
     </View>
@@ -553,100 +489,170 @@ export default function NewUserScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Web Layout
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    padding: SPACING.xl,
   },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 640,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeaderRow: {
+  webPageHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 24,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.xl,
+    paddingBottom: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  webBackButton: {
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  backButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
-    marginRight: 16,
+    backgroundColor: COLORS.white,
+    ...SHADOWS.sm,
   },
-  webBackButtonPressed: {
-    backgroundColor: COLORS.border,
+  backButtonPressed: {
+    backgroundColor: COLORS.gray100,
   },
-  webHeaderText: {
-    flex: 1,
+  headerIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  webTitle: {
-    fontSize: 28,
+  pageTitle: {
+    fontSize: 24,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
-  webSubtitle: {
-    fontSize: 15,
+  pageSubtitle: {
+    fontSize: 14,
     color: COLORS.textSecondary,
-    marginTop: 4,
+    marginTop: 2,
   },
-
-  // Icon Container
-  iconContainer: {
+  headerActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  cancelButton: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+  },
+  cancelButtonPressed: {
+    backgroundColor: COLORS.gray100,
+  },
+  cancelButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  submitButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    ...SHADOWS.sm,
   },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 3,
-    borderColor: COLORS.primary,
+  submitButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  submitButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
+  },
+  webTwoColumnGrid: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: SPACING.xl,
+  },
+  webCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  webFullWidthCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  cardIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  // Description
-  descriptionContainer: {
-    marginBottom: 20,
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
   },
-  description: {
-    fontSize: 14,
+  cardSubtitle: {
+    fontSize: 13,
     color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
+    marginTop: 2,
   },
-
-  // Preview Card
+  formRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  formHalf: {
+    flex: 1,
+  },
+  inputSpacer: {
+    height: SPACING.md,
+  },
+  previewSection: {
+    marginTop: SPACING.xl,
+    paddingTop: SPACING.lg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
   previewCard: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 24,
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.md,
+    padding: SPACING.lg,
   },
   previewLabel: {
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.textMuted,
     letterSpacing: 0.5,
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   previewContent: {
     flexDirection: 'row',
@@ -675,7 +681,7 @@ const styles = StyleSheet.create({
   },
   previewInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: SPACING.md,
   },
   previewName: {
     fontSize: 16,
@@ -686,7 +692,7 @@ const styles = StyleSheet.create({
   previewEmail: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    marginBottom: 6,
+    marginBottom: SPACING.xs,
   },
   previewRoleBadge: {
     alignSelf: 'flex-start',
@@ -698,41 +704,55 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-
-  // Form Sections
-  formSection: {
-    marginBottom: 24,
+  requirementsContainer: {
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginTop: SPACING.md,
   },
-  sectionTitle: {
-    fontSize: 16,
+  requirementsTitle: {
+    fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.sm,
+  },
+  requirementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
     marginBottom: 4,
   },
-  sectionDescription: {
-    fontSize: 13,
+  requirementText: {
+    fontSize: 12,
     color: COLORS.textSecondary,
-    marginBottom: 16,
   },
-  formRow: {
+  requirementTextValid: {
+    color: COLORS.success,
+  },
+  infoContainer: {
     flexDirection: 'row',
-    gap: 16,
+    alignItems: 'flex-start',
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+    marginTop: SPACING.lg,
   },
-  formHalf: {
+  infoText: {
     flex: 1,
+    fontSize: 13,
+    color: COLORS.primaryDark,
+    lineHeight: 18,
   },
-  inputSpacer: {
-    height: 16,
-  },
-
-  // Role Cards
-  rolesContainer: {
-    gap: 12,
+  rolesGrid: {
+    flexDirection: 'row',
+    gap: SPACING.md,
   },
   roleCard: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
+    flex: 1,
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
     borderWidth: 2,
     borderColor: 'transparent',
   },
@@ -744,25 +764,25 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   roleCardContent: {
-    flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.md,
   },
   roleIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   roleInfo: {
-    flex: 1,
-    marginLeft: 12,
+    alignItems: 'center',
   },
   roleLabel: {
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
-    marginBottom: 2,
+    marginBottom: 4,
+    textAlign: 'center',
   },
   roleLabelSelected: {
     color: COLORS.primary,
@@ -770,6 +790,8 @@ const styles = StyleSheet.create({
   roleDescription: {
     fontSize: 12,
     color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 16,
   },
   roleCheckbox: {
     width: 24,
@@ -787,114 +809,22 @@ const styles = StyleSheet.create({
   roleError: {
     fontSize: 12,
     color: COLORS.danger,
-    marginTop: -8,
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
-
-  // Password Requirements
-  requirementsContainer: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 12,
-  },
-  requirementsTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 8,
-  },
-  requirementRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  requirementText: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-  requirementTextValid: {
-    color: COLORS.success,
-  },
-
-  // Info Container
-  infoContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    marginBottom: 24,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 13,
-    color: COLORS.primaryDark,
-    lineHeight: 18,
-  },
-
-  // Buttons
-  buttonContainer: {
-    gap: 12,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 28,
-    gap: 8,
-  },
-  primaryButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.white,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
-    paddingVertical: 14,
-    borderRadius: 28,
-  },
-  secondaryButtonPressed: {
-    backgroundColor: COLORS.border,
-  },
-  secondaryButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-
-  // Access Denied
   accessDeniedContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
+    padding: SPACING.xxxl,
     backgroundColor: COLORS.primaryLight,
   },
   accessDeniedCard: {
     backgroundColor: COLORS.white,
-    borderRadius: 24,
+    borderRadius: RADIUS.xl,
     padding: 48,
     alignItems: 'center',
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...SHADOWS.lg,
   },
   accessDeniedIconContainer: {
     width: 80,
@@ -903,26 +833,26 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   accessDeniedTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
   },
   accessDeniedDescription: {
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   accessDeniedButton: {
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 24,
+    paddingHorizontal: SPACING.xl,
     paddingVertical: 14,
-    borderRadius: 28,
+    borderRadius: RADIUS.button,
   },
   accessDeniedButtonText: {
     fontSize: 14,

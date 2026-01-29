@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import {
   View,
   Text,
@@ -11,31 +11,10 @@ import {
 import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 import type { UserRole } from '@/types';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  blue: '#3B82F6',
-  blueLight: '#DBEAFE',
-};
 
 // Role display labels in Spanish
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -129,7 +108,7 @@ const ProfileCard = memo(function ProfileCard({
         <Text style={styles.profileEmail} numberOfLines={1}>{email}</Text>
         {role && (
           <View style={styles.roleBadge}>
-            <Ionicons name="shield-checkmark" size={12} color={COLORS.blue} />
+            <Ionicons name="shield-checkmark" size={12} color={COLORS.male} />
             <Text style={styles.roleBadgeText}>{ROLE_LABELS[role]}</Text>
           </View>
         )}
@@ -173,7 +152,44 @@ export default function ProfileScreen() {
     return `${firstInitial}${lastInitial}`.toUpperCase();
   };
 
-  // Web Layout - Centered card approach
+  // Hover states for web
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null);
+
+  // Web Menu Item with hover
+  const WebMenuItem = memo(function WebMenuItem({
+    id,
+    icon,
+    iconColor,
+    title,
+    subtitle,
+    onPress,
+  }: MenuItemProps & { id: string }) {
+    const isHovered = hoveredItem === id;
+    return (
+      <Pressable
+        style={[
+          styles.webMenuItem,
+          isHovered && styles.webMenuItemHovered,
+        ]}
+        onPress={onPress}
+        onHoverIn={() => setHoveredItem(id)}
+        onHoverOut={() => setHoveredItem(null)}
+      >
+        <View style={[styles.webMenuIcon, { backgroundColor: iconColor }]}>
+          <Ionicons name={icon} size={22} color={COLORS.white} />
+        </View>
+        <View style={styles.webMenuTextContainer}>
+          <Text style={styles.webMenuTitle}>{title}</Text>
+          <Text style={styles.webMenuSubtitle}>{subtitle}</Text>
+        </View>
+        <View style={[styles.webMenuArrow, isHovered && styles.webMenuArrowHovered]}>
+          <Ionicons name="chevron-forward" size={20} color={isHovered ? COLORS.white : COLORS.primary} />
+        </View>
+      </Pressable>
+    );
+  });
+
+  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -181,80 +197,122 @@ export default function ProfileScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webCard}>
-            {/* Header */}
-            <View style={styles.webHeader}>
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View>
               <Text style={styles.webTitle}>Configuracion</Text>
               <Text style={styles.webSubtitle}>Administra tu cuenta y preferencias</Text>
             </View>
+            <Pressable
+              style={({ pressed }) => [styles.webLogoutBtn, pressed && styles.webLogoutBtnPressed]}
+              onPress={handleLogout}
+            >
+              <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
+              <Text style={styles.webLogoutBtnText}>Cerrar Sesion</Text>
+            </Pressable>
+          </Animated.View>
 
-            {/* Profile Card */}
-            <ProfileCard
-              initials={getInitials()}
-              firstName={user?.first_name}
-              lastName={user?.last_name}
-              email={user?.email}
-              role={user?.role}
-            />
-
-            {/* Account Section */}
-            <SectionTitle title="CUENTA" />
-            <View style={styles.menuList}>
-              <MenuItem
-                icon="person-outline"
-                iconColor={COLORS.success}
-                title="Editar Nombre"
-                subtitle="Cambiar tu nombre y apellido"
-                onPress={openEditName}
-              />
-              <MenuItem
-                icon="lock-closed-outline"
-                iconColor={COLORS.warning}
-                title="Cambiar Contrasena"
-                subtitle="Actualiza tu contrasena de acceso"
-                onPress={openChangePassword}
-              />
+          {/* Profile Card - Large */}
+          <Animated.View style={styles.webProfileCard} entering={FadeInDown.delay(100).duration(400)}>
+            <View style={styles.webProfileAvatar}>
+              <Text style={styles.webProfileAvatarText}>{getInitials()}</Text>
             </View>
-
-            {/* Admin Section - Only visible for admin users */}
-            {isAdmin && (
-              <>
-                <SectionTitle title="ADMINISTRACION" />
-                <View style={styles.menuList}>
-                  <MenuItem
-                    icon="cube-outline"
-                    iconColor="#8B5CF6"
-                    title="Gestion de Modelos IA"
-                    subtitle="Configurar y administrar modelos de ML"
-                    onPress={openAIModels}
-                  />
+            <View style={styles.webProfileInfo}>
+              <Text style={styles.webProfileName}>
+                {user?.first_name} {user?.last_name}
+              </Text>
+              <Text style={styles.webProfileEmail}>{user?.email}</Text>
+              {user?.role && (
+                <View style={styles.webRoleBadge}>
+                  <Ionicons name="shield-checkmark" size={14} color={COLORS.male} />
+                  <Text style={styles.webRoleBadgeText}>{ROLE_LABELS[user.role]}</Text>
                 </View>
-              </>
-            )}
-
-            {/* Resources Section */}
-            <SectionTitle title="RECURSOS" />
-            <View style={styles.menuList}>
-              <MenuItem
-                icon="book-outline"
-                iconColor={COLORS.blue}
-                title="Informacion sobre Anemia"
-                subtitle="Aprende sobre prevencion y sintomas"
-                onPress={handleEducation}
-              />
+              )}
             </View>
+            <Pressable
+              style={({ pressed }) => [styles.webEditProfileBtn, pressed && styles.webEditProfileBtnPressed]}
+              onPress={openEditName}
+            >
+              <Ionicons name="create-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.webEditProfileBtnText}>Editar Perfil</Text>
+            </Pressable>
+          </Animated.View>
 
-            {/* Logout Button */}
-            <View style={styles.logoutContainer}>
-              <Pressable
-                style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutButtonPressed]}
-                onPress={handleLogout}
-              >
-                <Ionicons name="log-out-outline" size={20} color={COLORS.danger} />
-                <Text style={styles.logoutButtonText}>Cerrar Sesion</Text>
-              </Pressable>
-            </View>
+          {/* Two Column Grid */}
+          <View style={styles.webTwoColumnGrid}>
+            {/* Left Column - Account Settings */}
+            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(200).duration(400)}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
+                  <Ionicons name="person-circle-outline" size={20} color={COLORS.primary} />
+                </View>
+                <Text style={styles.webSectionTitle}>Cuenta</Text>
+              </View>
+              <View style={styles.webMenuGrid}>
+                <WebMenuItem
+                  id="edit-name"
+                  icon="person-outline"
+                  iconColor={COLORS.success}
+                  title="Editar Nombre"
+                  subtitle="Cambiar tu nombre y apellido"
+                  onPress={openEditName}
+                />
+                <WebMenuItem
+                  id="change-password"
+                  icon="lock-closed-outline"
+                  iconColor={COLORS.warning}
+                  title="Cambiar Contrasena"
+                  subtitle="Actualiza tu contrasena de acceso"
+                  onPress={openChangePassword}
+                />
+              </View>
+            </Animated.View>
+
+            {/* Right Column - Resources */}
+            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(300).duration(400)}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: COLORS.maleLight }]}>
+                  <Ionicons name="library-outline" size={20} color={COLORS.male} />
+                </View>
+                <Text style={styles.webSectionTitle}>Recursos</Text>
+              </View>
+              <View style={styles.webMenuGrid}>
+                <WebMenuItem
+                  id="education"
+                  icon="book-outline"
+                  iconColor={COLORS.male}
+                  title="Informacion sobre Anemia"
+                  subtitle="Aprende sobre prevencion y sintomas"
+                  onPress={handleEducation}
+                />
+              </View>
+            </Animated.View>
           </View>
+
+          {/* Admin Section - Full Width */}
+          {isAdmin && (
+            <Animated.View style={styles.webAdminSection} entering={FadeInDown.delay(400).duration(400)}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: '#EDE9FE' }]}>
+                  <Ionicons name="settings-outline" size={20} color="#8B5CF6" />
+                </View>
+                <Text style={styles.webSectionTitle}>Administracion</Text>
+                <View style={styles.webAdminBadge}>
+                  <Text style={styles.webAdminBadgeText}>Solo Admin</Text>
+                </View>
+              </View>
+              <View style={styles.webAdminGrid}>
+                <WebMenuItem
+                  id="ai-models"
+                  icon="cube-outline"
+                  iconColor="#8B5CF6"
+                  title="Gestion de Modelos IA"
+                  subtitle="Configurar y administrar modelos de ML"
+                  onPress={openAIModels}
+                />
+              </View>
+            </Animated.View>
+          )}
         </ScrollView>
       </View>
     );
@@ -326,7 +384,7 @@ export default function ProfileScreen() {
           <View style={styles.menuList}>
             <MenuItem
               icon="book-outline"
-              iconColor={COLORS.blue}
+              iconColor={COLORS.male}
               title="Informacion sobre Anemia"
               subtitle="Aprende sobre prevencion y sintomas"
               onPress={handleEducation}
@@ -408,7 +466,7 @@ const styles = StyleSheet.create({
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     borderRadius: 12,
     padding: 12,
     marginBottom: 24,
@@ -445,7 +503,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: COLORS.blueLight,
+    backgroundColor: COLORS.maleLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -454,7 +512,7 @@ const styles = StyleSheet.create({
   roleBadgeText: {
     fontSize: 12,
     fontWeight: '500',
-    color: COLORS.blue,
+    color: COLORS.male,
   },
 
   // Section Title
@@ -475,17 +533,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  // Menu Item - Clean horizontal layout
+  // Menu Item - Clean horizontal layout with shadow
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.white,
     borderRadius: 12,
     padding: 12,
     gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
   },
   menuItemPressed: {
-    backgroundColor: COLORS.border,
+    backgroundColor: COLORS.gray100,
+    transform: [{ scale: 0.99 }],
   },
   menuIcon: {
     width: 40,
@@ -530,34 +596,23 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
   },
 
-  // Web Layout - Centered card approach (matching other modules)
+  // Web Layout - Full-width dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    padding: SPACING.xl,
+    paddingBottom: 48,
   },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 600,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeader: {
-    marginBottom: 32,
+  webPageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.xl,
   },
   webTitle: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
@@ -565,5 +620,191 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.textSecondary,
     marginTop: 4,
+  },
+  webLogoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.dangerLight,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+  },
+  webLogoutBtnPressed: {
+    backgroundColor: '#FECACA',
+  },
+  webLogoutBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.danger,
+  },
+  webProfileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xl,
+    ...SHADOWS.lg,
+  },
+  webProfileAvatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webProfileAvatarText: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
+  webProfileInfo: {
+    flex: 1,
+    marginLeft: SPACING.lg,
+  },
+  webProfileName: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  webProfileEmail: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginBottom: 8,
+  },
+  webRoleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.maleLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    gap: 6,
+  },
+  webRoleBadgeText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.male,
+  },
+  webEditProfileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+  },
+  webEditProfileBtnPressed: {
+    backgroundColor: COLORS.primaryLighter,
+  },
+  webEditProfileBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  webTwoColumnGrid: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: SPACING.xl,
+  },
+  webColumn: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  webSectionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  webMenuGrid: {
+    gap: SPACING.md,
+  },
+  webMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    gap: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  webMenuItemHovered: {
+    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
+    transform: [{ scale: 1.01 }],
+  },
+  webMenuIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webMenuTextContainer: {
+    flex: 1,
+  },
+  webMenuTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 2,
+  },
+  webMenuSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  webMenuArrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webMenuArrowHovered: {
+    backgroundColor: COLORS.primary,
+  },
+  webAdminSection: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webAdminBadge: {
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+  },
+  webAdminBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8B5CF6',
+  },
+  webAdminGrid: {
+    gap: SPACING.md,
   },
 });

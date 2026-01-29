@@ -8,34 +8,28 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  Image,
-  StatusBar,
   Modal,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import {
+  COLORS,
+  SHADOWS,
+  RADIUS,
+  SPACING,
+  BackButton,
+  PageTitle,
+  ActionButton,
+  InfoTip,
+  WebDatePicker,
+} from '@components/children';
 import type { Gender, Child } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  boyBlue: '#E0F2FE',
-  boyBlueDark: '#0284C7',
-  girlPink: '#FCE7F3',
-  girlPinkDark: '#DB2777',
-};
 
 type FieldName = 'name' | 'birthDate' | 'gender' | 'general';
 
@@ -77,39 +71,50 @@ function parseDateString(dateStr: string): Date {
   return new Date(year, month - 1, day, 12, 0, 0);
 }
 
-// Gender Card Component
-interface GenderCardProps {
+// Gender Option Component
+interface GenderOptionProps {
   type: 'male' | 'female';
   selected: boolean;
   onPress: () => void;
   disabled: boolean;
 }
 
-const GenderCard = memo(function GenderCard({ type, selected, onPress, disabled }: GenderCardProps) {
+const GenderOption = memo(function GenderOption({ 
+  type, 
+  selected, 
+  onPress, 
+  disabled 
+}: GenderOptionProps) {
+  const [isHovered, setIsHovered] = useState(false);
   const isMale = type === 'male';
+  const color = isMale ? COLORS.male : COLORS.female;
+  const bgColor = isMale ? COLORS.maleLight : COLORS.femaleLight;
 
   return (
     <Pressable
       style={[
-        styles.genderCard,
-        isMale ? styles.genderBoy : styles.genderGirl,
-        selected && styles.genderSelected,
-        selected && (isMale ? styles.genderBoySelected : styles.genderGirlSelected),
+        styles.genderOption,
+        { backgroundColor: selected ? bgColor : COLORS.white },
+        selected && { borderColor: color },
+        isHovered && !selected && styles.genderOptionHover,
       ]}
       onPress={onPress}
+      onHoverIn={() => setIsHovered(true)}
+      onHoverOut={() => setIsHovered(false)}
       disabled={disabled}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={isMale ? 'Niño' : 'Niña'}
     >
-      <View style={[
-        styles.avatarCircle,
-        { backgroundColor: isMale ? COLORS.boyBlueDark : COLORS.girlPinkDark }
-      ]}>
-        <Ionicons
-          name={isMale ? "male" : "female"}
-          size={28}
-          color={COLORS.white}
-        />
+      <View style={[styles.genderIcon, { backgroundColor: selected ? color : COLORS.gray400 }]}>
+        <Ionicons name={isMale ? 'male' : 'female'} size={20} color={COLORS.white} />
       </View>
-      <Text style={styles.genderLabel}>{isMale ? 'Nino' : 'Nina'}</Text>
+      <Text style={[
+        styles.genderText,
+        selected && { color: isMale ? COLORS.maleDark : COLORS.femaleDark }
+      ]}>
+        {isMale ? 'Niño' : 'Niña'}
+      </Text>
     </Pressable>
   );
 });
@@ -124,7 +129,6 @@ export default function EditChildScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [webDateText, setWebDateText] = useState('');
 
   const { token } = useAuthStore();
   const media = useMedia();
@@ -153,7 +157,6 @@ export default function EditChildScreen() {
           const childData: Child = await response.json();
           setName(childData.name);
           setBirthDate(parseDateString(childData.birth_date));
-          setWebDateText(childData.birth_date);
           setGender(childData.gender);
         } else {
           setError({ message: 'No se pudo cargar los datos del niño', field: 'general' });
@@ -205,7 +208,7 @@ export default function EditChildScreen() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          setError({ message: 'Tu sesion ha expirado', field: 'general' });
+          setError({ message: 'Tu sesión ha expirado', field: 'general' });
           return;
         }
         setError({ message: 'Error al guardar. Intenta de nuevo.', field: 'general' });
@@ -224,7 +227,11 @@ export default function EditChildScreen() {
     if (error?.field === field) setError(null);
   }, [error?.field]);
 
-  // Handle date picker for Android
+  const handleGoBack = useCallback(() => {
+    router.back();
+  }, []);
+
+  // Date picker handlers
   const handleDateChangeAndroid = useCallback((event: DateTimePickerEvent, selectedDate?: Date) => {
     setShowDatePicker(false);
     if (event.type === 'set' && selectedDate) {
@@ -233,11 +240,8 @@ export default function EditChildScreen() {
     }
   }, [clearFieldError]);
 
-  // Handle date picker for iOS
-  const handleDateChangeIOS = useCallback((event: DateTimePickerEvent, selectedDate?: Date) => {
-    if (selectedDate) {
-      setTempDate(selectedDate);
-    }
+  const handleDateChangeIOS = useCallback((_: DateTimePickerEvent, selectedDate?: Date) => {
+    if (selectedDate) setTempDate(selectedDate);
   }, []);
 
   const confirmIOSDate = useCallback(() => {
@@ -261,50 +265,28 @@ export default function EditChildScreen() {
     }
   }, [isSaving, birthDate, defaultDate]);
 
-  // Handle web date input
-  const handleWebDateChange = useCallback((text: string) => {
-    setWebDateText(text);
-    // Try to parse as YYYY-MM-DD
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (dateRegex.test(text)) {
-      const parsed = new Date(text + 'T12:00:00');
-      if (!isNaN(parsed.getTime()) && parsed >= minDate && parsed <= maxDate) {
-        setBirthDate(parsed);
-        clearFieldError('birthDate');
-      }
-    }
-  }, [minDate, maxDate, clearFieldError]);
-
-  const handleGoBack = useCallback(() => {
-    router.back();
-  }, []);
-
   // Loading state
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando datos...</Text>
+        <Text style={styles.loadingText}>Cargando datos…</Text>
       </View>
     );
   }
 
   // iOS Date Picker Modal
   const renderIOSDatePicker = () => (
-    <Modal
-      visible={showDatePicker}
-      transparent
-      animationType="slide"
-    >
+    <Modal visible={showDatePicker} transparent animationType="slide">
       <View style={styles.modalOverlay}>
         <Pressable style={styles.modalBackdrop} onPress={cancelIOSDate} />
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
-            <Pressable onPress={cancelIOSDate} style={styles.modalButtonLeft}>
+            <Pressable onPress={cancelIOSDate} style={styles.modalButton}>
               <Text style={styles.modalCancelText}>Cancelar</Text>
             </Pressable>
             <Text style={styles.modalTitle}>Fecha de Nacimiento</Text>
-            <Pressable onPress={confirmIOSDate} style={styles.modalButtonRight}>
+            <Pressable onPress={confirmIOSDate} style={styles.modalButton}>
               <Text style={styles.modalConfirmText}>Confirmar</Text>
             </Pressable>
           </View>
@@ -323,122 +305,125 @@ export default function EditChildScreen() {
     </Modal>
   );
 
-  // Form Content Component
+  // Form content
   const renderFormContent = () => (
     <>
-      <Text style={styles.title}>Editar datos</Text>
-      <Text style={styles.subtitle}>de tu niño/a</Text>
-
+      {/* Error Banner */}
       {error?.field === 'general' && (
-        <View style={styles.errorBanner}>
-          <Ionicons name="alert-circle" size={20} color={COLORS.danger} />
+        <Animated.View style={styles.errorBanner} entering={FadeIn.duration(300)}>
+          <Ionicons name="alert-circle" size={18} color={COLORS.danger} />
           <Text style={styles.errorBannerText}>{error.message}</Text>
-        </View>
+        </Animated.View>
       )}
 
       {/* Name Input */}
-      <View style={[styles.inputContainer, error?.field === 'name' && styles.inputError]}>
-        <Ionicons name="person-outline" size={22} color={COLORS.textMuted} style={styles.inputIcon} />
-        <TextInput
-          placeholder="Nombre Completo"
-          placeholderTextColor={COLORS.textMuted}
-          value={name}
-          onChangeText={(text) => {
-            setName(text);
-            clearFieldError('name');
-          }}
-          style={styles.textInput}
-          editable={!isSaving}
-          autoCapitalize="words"
-          autoCorrect={false}
-        />
-      </View>
-      {error?.field === 'name' && <Text style={styles.fieldError}>{error.message}</Text>}
-
-      {/* Date Input */}
-      {Platform.OS === 'web' ? (
-        <View style={[styles.inputContainer, error?.field === 'birthDate' && styles.inputError]}>
-          <Ionicons name="calendar-outline" size={22} color={COLORS.textMuted} style={styles.inputIcon} />
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Nombre completo</Text>
+        <View style={[
+          styles.inputContainer,
+          error?.field === 'name' && styles.inputContainerError,
+        ]}>
+          <Ionicons name="person-outline" size={20} color={COLORS.gray400} style={styles.inputIcon} />
           <TextInput
-            placeholder="Fecha de Nacimiento (AAAA-MM-DD)"
+            placeholder="Ingresa el nombre completo…"
             placeholderTextColor={COLORS.textMuted}
-            value={webDateText || (birthDate ? formatDateForApi(birthDate) : '')}
-            onChangeText={handleWebDateChange}
+            value={name}
+            onChangeText={(text) => {
+              setName(text);
+              clearFieldError('name');
+            }}
             style={styles.textInput}
             editable={!isSaving}
-            keyboardType="default"
+            autoCapitalize="words"
+            autoCorrect={false}
           />
         </View>
-      ) : (
-        <Pressable
-          style={[styles.inputContainer, error?.field === 'birthDate' && styles.inputError]}
-          onPress={openDatePicker}
-        >
-          <Ionicons name="calendar-outline" size={22} color={COLORS.textMuted} style={styles.inputIcon} />
-          <Text style={[styles.inputText, !birthDate && styles.placeholder]}>
-            {birthDate ? formatDateForDisplay(birthDate) : 'Fecha de Nacimiento'}
-          </Text>
-        </Pressable>
-      )}
-      {error?.field === 'birthDate' && <Text style={styles.fieldError}>{error.message}</Text>}
+        {error?.field === 'name' && <Text style={styles.inputError}>{error.message}</Text>}
+      </View>
 
-      {Platform.OS === 'web' && (
-        <Text style={styles.dateHint}>El niño debe tener entre 2 y 18 años</Text>
-      )}
+      {/* Date Input */}
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Fecha de nacimiento</Text>
+        {Platform.OS === 'web' ? (
+          <WebDatePicker
+            value={birthDate}
+            onChange={(date) => {
+              setBirthDate(date);
+              clearFieldError('birthDate');
+            }}
+            minDate={minDate}
+            maxDate={maxDate}
+            error={error?.field === 'birthDate'}
+            disabled={isSaving}
+          />
+        ) : (
+          <Pressable
+            style={[
+              styles.inputContainer,
+              error?.field === 'birthDate' && styles.inputContainerError,
+            ]}
+            onPress={openDatePicker}
+          >
+            <Ionicons name="calendar-outline" size={20} color={COLORS.gray400} style={styles.inputIcon} />
+            <Text style={[styles.inputText, !birthDate && styles.inputPlaceholder]}>
+              {birthDate ? formatDateForDisplay(birthDate) : 'Seleccionar fecha...'}
+            </Text>
+          </Pressable>
+        )}
+        {error?.field === 'birthDate' && <Text style={styles.inputError}>{error.message}</Text>}
+        <Text style={styles.inputHint}>Edad permitida: 2 a 18 años</Text>
+      </View>
 
       {/* Gender Selection */}
-      <View style={styles.genderContainer}>
-        <GenderCard
-          type="male"
-          selected={gender === 'male'}
-          onPress={() => {
-            setGender('male');
-            clearFieldError('gender');
-          }}
-          disabled={isSaving}
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Género</Text>
+        <View style={styles.genderContainer}>
+          <GenderOption
+            type="male"
+            selected={gender === 'male'}
+            onPress={() => {
+              setGender('male');
+              clearFieldError('gender');
+            }}
+            disabled={isSaving}
+          />
+          <GenderOption
+            type="female"
+            selected={gender === 'female'}
+            onPress={() => {
+              setGender('female');
+              clearFieldError('gender');
+            }}
+            disabled={isSaving}
+          />
+        </View>
+        {error?.field === 'gender' && (
+          <Text style={[styles.inputError, { textAlign: 'center' }]}>{error.message}</Text>
+        )}
+      </View>
+
+      {/* Action Buttons */}
+      <View style={styles.buttonsContainer}>
+        <ActionButton
+          label="Cancelar"
+          onPress={handleGoBack}
+          variant="outline"
+          style={{ flex: 1 }}
         />
-        <GenderCard
-          type="female"
-          selected={gender === 'female'}
-          onPress={() => {
-            setGender('female');
-            clearFieldError('gender');
-          }}
+        <ActionButton
+          label="Guardar cambios"
+          onPress={handleSubmit}
+          loading={isSaving}
           disabled={isSaving}
+          style={{ flex: 1 }}
         />
       </View>
-      {error?.field === 'gender' && (
-        <Text style={[styles.fieldError, styles.fieldErrorCenter]}>{error.message}</Text>
-      )}
 
-      {/* Submit Button */}
-      <Pressable
-        style={({ pressed }) => [
-          styles.submitButton,
-          pressed && styles.submitButtonPressed,
-          isSaving && styles.submitButtonDisabled,
-        ]}
-        onPress={handleSubmit}
-        disabled={isSaving}
-      >
-        {isSaving ? (
-          <Spinner size="small" color={COLORS.white} />
-        ) : (
-          <Text style={styles.submitButtonText}>GUARDAR CAMBIOS</Text>
-        )}
-      </Pressable>
-
-      {/* Cancel Button */}
-      <Pressable
-        style={({ pressed }) => [
-          styles.cancelButton,
-          pressed && styles.cancelButtonPressed,
-        ]}
-        onPress={handleGoBack}
-        disabled={isSaving}
-      >
-        <Text style={styles.cancelButtonText}>CANCELAR</Text>
-      </Pressable>
+      {/* Info Note */}
+      <InfoTip 
+        text="Los cambios se guardarán inmediatamente después de confirmar."
+        style={{ marginTop: SPACING.xxl }}
+      />
     </>
   );
 
@@ -447,152 +432,51 @@ export default function EditChildScreen() {
     return (
       <View style={styles.webContainer}>
         <ScrollView
-          style={styles.webFormSection}
-          contentContainerStyle={styles.webFormScrollContent}
+          contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webFormWrapper}>
-            {/* Back Button */}
-            <Pressable style={styles.webBackButton} onPress={handleGoBack}>
-              <Ionicons name="arrow-back" size={20} color="#64748B" />
-              <Text style={styles.webBackText}>Volver</Text>
-            </Pressable>
-
-            {/* Title */}
-            <Text style={styles.webTitle}>Editar niño</Text>
-            <Text style={styles.webSubtitle}>
-              Modifica la información de tu hijo/a
-            </Text>
-
-            {error?.field === 'general' && (
-              <View style={styles.webErrorBanner}>
-                <Ionicons name="alert-circle" size={18} color={COLORS.danger} />
-                <Text style={styles.webErrorText}>{error.message}</Text>
-              </View>
-            )}
-
-            {/* Name Input */}
-            <Text style={styles.webLabel}>Nombre completo</Text>
-            <TextInput
-              placeholder="Ingresa el nombre completo"
-              placeholderTextColor="#9CA3AF"
-              value={name}
-              onChangeText={(text) => {
-                setName(text);
-                clearFieldError('name');
-              }}
-              style={[styles.webTextInput, error?.field === 'name' && styles.webInputError]}
-              editable={!isSaving}
-            />
-            {error?.field === 'name' && <Text style={styles.webFieldError}>{error.message}</Text>}
-
-            {/* Date Input */}
-            <Text style={styles.webLabel}>Fecha de nacimiento</Text>
-            <TextInput
-              placeholder="AAAA-MM-DD"
-              placeholderTextColor="#9CA3AF"
-              value={webDateText || (birthDate ? formatDateForApi(birthDate) : '')}
-              onChangeText={handleWebDateChange}
-              style={[styles.webTextInput, error?.field === 'birthDate' && styles.webInputError]}
-              editable={!isSaving}
-            />
-            {error?.field === 'birthDate' && <Text style={styles.webFieldError}>{error.message}</Text>}
-            <Text style={styles.webHint}>Edad permitida: 2 a 18 anos</Text>
-
-            {/* Gender Selection */}
-            <Text style={styles.webLabel}>Genero</Text>
-            <View style={styles.webGenderContainer}>
-              <Pressable
-                style={[
-                  styles.webGenderOption,
-                  gender === 'male' && styles.webGenderSelected,
-                ]}
-                onPress={() => {
-                  setGender('male');
-                  clearFieldError('gender');
-                }}
-                disabled={isSaving}
-              >
-                <Ionicons
-                  name="male"
-                  size={18}
-                  color={gender === 'male' ? '#3B82F6' : '#9CA3AF'}
-                />
-                <Text style={[
-                  styles.webGenderText,
-                  gender === 'male' && styles.webGenderTextSelected
-                ]}>
-                  Nino
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.webGenderOption,
-                  gender === 'female' && styles.webGenderSelectedFemale,
-                ]}
-                onPress={() => {
-                  setGender('female');
-                  clearFieldError('gender');
-                }}
-                disabled={isSaving}
-              >
-                <Ionicons
-                  name="female"
-                  size={18}
-                  color={gender === 'female' ? '#EC4899' : '#9CA3AF'}
-                />
-                <Text style={[
-                  styles.webGenderText,
-                  gender === 'female' && styles.webGenderTextSelectedFemale
-                ]}>
-                  Nina
-                </Text>
-              </Pressable>
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View style={styles.webTitleSection}>
+              <BackButton label="Mis Niños" onPress={handleGoBack} />
+              <Text style={styles.webTitle}>Editar Niño</Text>
+              <Text style={styles.webSubtitle}>
+                Modifica la información de {name || 'tu hijo/a'}
+              </Text>
             </View>
-            {error?.field === 'gender' && <Text style={styles.webFieldError}>{error.message}</Text>}
+          </Animated.View>
 
-            {/* Buttons */}
-            <View style={styles.webButtonsContainer}>
-              <Pressable style={styles.webCancelButton} onPress={handleGoBack}>
-                <Text style={styles.webCancelButtonText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.webSubmitButton,
-                  isSaving && styles.submitButtonDisabled,
-                ]}
-                onPress={handleSubmit}
-                disabled={isSaving}
-              >
-                {isSaving ? (
-                  <Spinner size="small" color={COLORS.white} />
-                ) : (
-                  <Text style={styles.webSubmitButtonText}>Guardar cambios</Text>
-                )}
-              </Pressable>
+          {/* Content Grid */}
+          <View style={styles.webFormContainer}>
+            {/* Main Form */}
+            <View style={styles.webFormCard}>
+              {renderFormContent()}
+            </View>
+
+            {/* Side Panel */}
+            <View style={styles.webSidePanel}>
+              <View style={styles.webInfoCard}>
+                <View style={styles.webInfoIconWrap}>
+                  <Ionicons name="information-circle" size={24} color={COLORS.primary} />
+                </View>
+                <Text style={styles.webInfoTitle}>Datos personales</Text>
+                <Text style={styles.webInfoText}>
+                  Los datos del niño se utilizan para personalizar las evaluaciones y el seguimiento nutricional.
+                </Text>
+              </View>
+
+              <View style={styles.webInfoCard}>
+                <View style={[styles.webInfoIconWrap, { backgroundColor: COLORS.warningLight }]}>
+                  <Ionicons name="calendar" size={24} color={COLORS.warning} />
+                </View>
+                <Text style={styles.webInfoTitle}>Rango de edad</Text>
+                <Text style={styles.webInfoText}>
+                  La aplicación está diseñada para niños entre 2 y 18 años de edad.
+                </Text>
+              </View>
             </View>
           </View>
         </ScrollView>
-
-        {/* Right side - Illustration */}
-        <View style={styles.webImageSection}>
-          <Image
-            source={require('../../../../assets/images/ilustracion_familia.png')}
-            style={styles.familyImage}
-            resizeMode="cover"
-          />
-          <View style={styles.webImageGradient} />
-          <View style={styles.webImageContent}>
-            <Image
-              source={require('../../../../assets/images/logo.png')}
-              style={styles.webImageLogo}
-              resizeMode="contain"
-            />
-            <Text style={styles.webImageTagline}>
-              Cuidando la nutricion de tus pequenos
-            </Text>
-          </View>
-        </View>
       </View>
     );
   }
@@ -603,12 +487,7 @@ export default function EditChildScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
-      <StatusBar barStyle="light-content" />
-
-      {/* iOS Date Picker Modal */}
       {Platform.OS === 'ios' && renderIOSDatePicker()}
-
-      {/* Android Date Picker */}
       {Platform.OS === 'android' && showDatePicker && (
         <DateTimePicker
           value={birthDate || defaultDate}
@@ -621,32 +500,37 @@ export default function EditChildScreen() {
       )}
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={styles.mobileScrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={handleGoBack}>
+        <View style={styles.mobileHeader}>
+          <Pressable 
+            style={styles.mobileBackButton} 
+            onPress={handleGoBack}
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+          >
             <Ionicons name="arrow-back" size={24} color={COLORS.white} />
           </Pressable>
-          <Image
-            source={require('../../../../assets/images/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
         </View>
 
         {/* Form Card */}
-        <View style={styles.formCard}>
+        <Animated.View style={styles.mobileCard} entering={FadeInDown.duration(400)}>
+          <PageTitle 
+            title="Editar niño" 
+            subtitle="Modifica la información de tu hijo/a"
+          />
           {renderFormContent()}
-        </View>
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  // Container
   container: {
     flex: 1,
     backgroundColor: COLORS.primaryLight,
@@ -656,28 +540,26 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    gap: SPACING.lg,
   },
   loadingText: {
     fontSize: 14,
     color: COLORS.textSecondary,
   },
-  scrollContent: {
+
+  // Mobile Layout
+  mobileScrollContent: {
     flexGrow: 1,
   },
-  header: {
+  mobileHeader: {
     backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    paddingBottom: 50,
-    paddingHorizontal: 20,
-    alignItems: 'center',
+    paddingBottom: 60,
+    paddingHorizontal: SPACING.xl,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
-  backButton: {
-    position: 'absolute',
-    left: 20,
-    top: Platform.OS === 'ios' ? 60 : 40,
+  mobileBackButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -685,181 +567,222 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logo: {
-    width: 180,
-    height: 70,
-  },
-  formCard: {
+  mobileCard: {
     backgroundColor: COLORS.white,
-    marginHorizontal: 20,
-    marginTop: -24,
-    borderRadius: 24,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    marginHorizontal: SPACING.lg,
+    marginTop: -32,
+    borderRadius: RADIUS.card,
+    padding: SPACING.xxl,
+    marginBottom: SPACING.xxxl,
+    ...SHADOWS.lg,
+  },
+
+  // Web Layout
+  webContainer: {
+    flex: 1,
+    backgroundColor: COLORS.primaryLight,
+  },
+  webScrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 48,
+    paddingVertical: 40,
+  },
+  
+  // Web Page Header
+  webPageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginBottom: 32,
+    paddingBottom: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.gray200,
   },
-  title: {
-    fontSize: 26,
+  webTitleSection: {
+    flex: 1,
+  },
+  webTitle: {
+    fontSize: 32,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    textAlign: 'center',
+    marginBottom: 8,
   },
-  subtitle: {
-    fontSize: 26,
-    fontWeight: '700',
+  webSubtitle: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    lineHeight: 24,
+  },
+
+  // Web Form Container
+  webFormContainer: {
+    flexDirection: 'row',
+    gap: 32,
+  },
+  webFormCard: {
+    flex: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.card,
+    padding: 40,
+    ...SHADOWS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  webSidePanel: {
+    flex: 1,
+    maxWidth: 360,
+    gap: SPACING.xl,
+  },
+  webInfoCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.card,
+    padding: SPACING.xxl,
+    ...SHADOWS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  webInfoIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.lg,
+  },
+  webInfoTitle: {
+    fontSize: 16,
+    fontWeight: '600',
     color: COLORS.textPrimary,
-    textAlign: 'center',
-    marginBottom: 28,
+    marginBottom: SPACING.sm,
   },
+  webInfoText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+
+  // Error Banner
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEE2E2',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 16,
-    gap: 8,
+    backgroundColor: COLORS.dangerLight,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.xl,
+    gap: SPACING.sm,
   },
   errorBannerText: {
     flex: 1,
     color: COLORS.danger,
     fontSize: 14,
   },
-  fieldError: {
-    color: COLORS.danger,
-    fontSize: 12,
-    marginTop: -8,
-    marginBottom: 12,
-    marginLeft: 4,
+
+  // Input Group
+  inputGroup: {
+    marginBottom: SPACING.xl,
   },
-  fieldErrorCenter: {
-    textAlign: 'center',
-    marginLeft: 0,
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.white,
     borderWidth: 1.5,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    marginBottom: 16,
+    borderColor: COLORS.gray300,
+    borderRadius: RADIUS.input,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    ...(Platform.OS === 'web' ? {
+      transition: 'border-color 200ms ease-out, box-shadow 200ms ease-out',
+    } : {}),
   },
-  inputError: {
+  inputContainerError: {
     borderColor: COLORS.danger,
   },
   inputIcon: {
-    marginRight: 14,
+    marginRight: SPACING.md,
   },
   textInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: COLORS.textPrimary,
     padding: 0,
     margin: 0,
+    ...(Platform.OS === 'web' ? {
+      outline: 'none',
+      border: 'none',
+      background: 'transparent',
+    } : {}),
   },
   inputText: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: COLORS.textPrimary,
   },
-  placeholder: {
+  inputPlaceholder: {
     color: COLORS.textMuted,
   },
-  dateHint: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: -8,
-    marginBottom: 16,
-    marginLeft: 4,
+  inputError: {
+    fontSize: 13,
+    color: COLORS.danger,
+    marginTop: SPACING.xs,
   },
+  inputHint: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    marginTop: SPACING.xs,
+  },
+
+  // Gender Selection
   genderContainer: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 20,
-    marginTop: 8,
-    marginBottom: 16,
+    gap: SPACING.lg,
   },
-  genderCard: {
+  genderOption: {
     flex: 1,
-    alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    maxWidth: 140,
-  },
-  genderBoy: {
-    backgroundColor: COLORS.boyBlue,
-  },
-  genderGirl: {
-    backgroundColor: COLORS.girlPink,
-  },
-  genderSelected: {
-    borderWidth: 3,
-  },
-  genderBoySelected: {
-    borderColor: COLORS.boyBlueDark,
-  },
-  genderGirlSelected: {
-    borderColor: COLORS.girlPinkDark,
-  },
-  avatarCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-  },
-  genderLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-  submitButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 28,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  submitButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: COLORS.white,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  cancelButton: {
-    borderRadius: 28,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 12,
+    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.xl,
+    borderRadius: RADIUS.lg,
     borderWidth: 2,
-    borderColor: COLORS.border,
+    borderColor: COLORS.gray300,
+    gap: SPACING.md,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms ease-out',
+      cursor: 'pointer',
+    } : {}),
   },
-  cancelButtonPressed: {
-    backgroundColor: '#F9FAFB',
+  genderOptionHover: {
+    borderColor: COLORS.gray400,
+    backgroundColor: COLORS.gray50,
   },
-  cancelButtonText: {
-    color: COLORS.textSecondary,
+  genderIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  genderText: {
     fontSize: 15,
     fontWeight: '600',
+    color: COLORS.textSecondary,
   },
-  // Modal styles for iOS
+
+  // Buttons
+  buttonsContainer: {
+    flexDirection: 'row',
+    gap: SPACING.lg,
+    marginTop: SPACING.sm,
+  },
+
+  // Modal (iOS Date Picker)
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',
@@ -869,7 +792,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.white,
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
     paddingBottom: 34,
@@ -878,26 +801,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F9F9F9',
+    backgroundColor: COLORS.gray50,
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(0,0,0,0.2)',
+    borderBottomColor: COLORS.gray300,
     height: 44,
-    paddingHorizontal: 8,
+    paddingHorizontal: SPACING.sm,
   },
-  modalButtonLeft: {
+  modalButton: {
     paddingVertical: 10,
-    paddingHorizontal: 8,
-  },
-  modalButtonRight: {
-    paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: SPACING.sm,
   },
   modalTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#8E8E93',
+    color: COLORS.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -909,197 +828,5 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: '#007AFF',
-  },
-  // Web Styles
-  webContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: COLORS.white,
-  },
-  webFormSection: {
-    flex: 1,
-    maxWidth: 520,
-    minWidth: 360,
-    backgroundColor: COLORS.white,
-  },
-  webFormScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 64,
-    paddingVertical: 48,
-  },
-  webFormWrapper: {
-    width: '100%',
-    maxWidth: 400,
-  },
-  webBackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 40,
-    alignSelf: 'flex-start',
-  },
-  webBackText: {
-    fontSize: 14,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  webTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  webSubtitle: {
-    fontSize: 15,
-    color: '#6B7280',
-    marginBottom: 32,
-  },
-  webErrorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 24,
-    gap: 8,
-  },
-  webErrorText: {
-    fontSize: 14,
-    color: COLORS.danger,
-  },
-  webLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#374151',
-    marginBottom: 8,
-  },
-  webTextInput: {
-    fontSize: 15,
-    color: '#111827',
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 20,
-  },
-  webInputError: {
-    borderColor: COLORS.danger,
-  },
-  webFieldError: {
-    fontSize: 13,
-    color: COLORS.danger,
-    marginTop: -16,
-    marginBottom: 16,
-  },
-  webHint: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    marginTop: -16,
-    marginBottom: 24,
-  },
-  webGenderContainer: {
-    flexDirection: 'row',
-    gap: 16,
-    marginBottom: 32,
-  },
-  webGenderOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    backgroundColor: COLORS.white,
-    gap: 8,
-  },
-  webGenderSelected: {
-    borderColor: '#3B82F6',
-    backgroundColor: '#EFF6FF',
-  },
-  webGenderSelectedFemale: {
-    borderColor: '#EC4899',
-    backgroundColor: '#FDF2F8',
-  },
-  webGenderText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#6B7280',
-  },
-  webGenderTextSelected: {
-    color: '#1D4ED8',
-  },
-  webGenderTextSelectedFemale: {
-    color: '#BE185D',
-  },
-  webButtonsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
-  },
-  webCancelButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    alignItems: 'center',
-  },
-  webCancelButtonText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#374151',
-  },
-  webSubmitButton: {
-    flex: 1,
-    backgroundColor: COLORS.primary,
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  webSubmitButtonText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  webImageSection: {
-    flex: 1,
-    position: 'relative',
-    display: 'flex',
-  },
-  webImageGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 200,
-    backgroundColor: 'transparent',
-    zIndex: 1,
-  },
-  webImageContent: {
-    position: 'absolute',
-    bottom: 40,
-    left: 40,
-    zIndex: 2,
-  },
-  webImageLogo: {
-    width: 160,
-    height: 64,
-    marginBottom: 8,
-  },
-  webImageTagline: {
-    fontSize: 16,
-    color: COLORS.white,
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  familyImage: {
-    width: '100%',
-    height: '100%',
   },
 });

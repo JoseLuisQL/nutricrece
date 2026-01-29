@@ -13,30 +13,7 @@ import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  blue: '#3B82F6',
-  blueLight: '#DBEAFE',
-  pink: '#EC4899',
-  pinkLight: '#FCE7F3',
-};
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 
 // Section data type
 interface SectionData {
@@ -342,7 +319,7 @@ const DisclaimerCard = memo(function DisclaimerCard({ delay }: { delay: number }
 export default function EducationScreen() {
   const media = useMedia();
 
-  // Web Layout - Centered card approach
+  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -350,55 +327,125 @@ export default function EducationScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webCard}>
-            {/* Header */}
-            <WebHeader />
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View>
+              <Text style={styles.webTitle}>Educacion sobre Anemia</Text>
+              <Text style={styles.webSubtitle}>Informacion importante para la salud de tus hijos</Text>
+            </View>
+            <Pressable
+              style={({ pressed }) => [styles.webCancelBtn, pressed && styles.webCancelBtnPressed]}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back-outline" size={18} color={COLORS.textSecondary} />
+              <Text style={styles.webCancelBtnText}>Volver</Text>
+            </Pressable>
+          </Animated.View>
 
-            {/* Book Icon */}
-            <BookIcon />
-
-            {/* Description */}
-            <Animated.View entering={FadeIn.delay(150).duration(400)} style={styles.descriptionContainer}>
-              <Text style={styles.description}>
-                La anemia es una condición común en niños que puede afectar su desarrollo y bienestar.
-                Aquí encontrarás información importante para entender, prevenir y detectar la anemia
+          {/* Introduction Card */}
+          <Animated.View style={styles.webIntroCard} entering={FadeInDown.delay(100).duration(400)}>
+            <View style={styles.webIntroIcon}>
+              <Ionicons name="book" size={28} color={COLORS.primary} />
+            </View>
+            <View style={styles.webIntroContent}>
+              <Text style={styles.webIntroTitle}>Acerca de la Anemia Infantil</Text>
+              <Text style={styles.webIntroText}>
+                La anemia es una condicion comun en ninos que puede afectar su desarrollo y bienestar.
+                Aqui encontraras informacion importante para entender, prevenir y detectar la anemia
                 en tus hijos.
               </Text>
-            </Animated.View>
+            </View>
+          </Animated.View>
 
-            {/* Sections */}
+          {/* Sections Grid 2x2 */}
+          <View style={styles.webSectionsGrid}>
             {SECTIONS.map((section, index) => (
-              <Section key={section.id} section={section} index={index} />
-            ))}
-
-            {/* External Resources Section */}
-            <Animated.View
-              entering={FadeIn.delay(600).duration(400)}
-              style={styles.externalResourcesHeader}
-            >
-              <Text style={styles.externalResourcesTitle}>ENLACES EXTERNOS</Text>
-            </Animated.View>
-
-            {EXTERNAL_RESOURCES.map((resource, index) => (
-              <ResourceItem key={resource.id} resource={resource} index={index} />
-            ))}
-
-            {/* Disclaimer */}
-            <DisclaimerCard delay={900} />
-
-            {/* Back button */}
-            <Animated.View entering={FadeIn.delay(1000).duration(400)}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.secondaryButtonPressed,
-                ]}
-                onPress={() => router.back()}
+              <Animated.View
+                key={section.id}
+                style={styles.webSectionCard}
+                entering={FadeInDown.delay(150 + index * 100).duration(400)}
               >
-                <Text style={styles.secondaryButtonText}>Volver al Perfil</Text>
-              </Pressable>
-            </Animated.View>
+                <View style={styles.webSectionHeader}>
+                  <View style={[styles.webSectionIcon, { backgroundColor: section.iconBgColor }]}>
+                    <Ionicons name={section.icon} size={22} color={section.iconColor} />
+                  </View>
+                  <Text style={styles.webSectionTitle}>{section.title}</Text>
+                </View>
+                <Text style={styles.webSectionContent}>{section.content}</Text>
+                {section.bullets && section.bullets.length > 0 && (
+                  <View style={styles.webBulletsContainer}>
+                    {section.bullets.map((bullet, bulletIndex) => (
+                      <View key={bulletIndex} style={styles.webBulletRow}>
+                        <View style={styles.webBulletDot} />
+                        <Text style={styles.webBulletText}>{bullet}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                {section.subSections && section.subSections.length > 0 && (
+                  <View style={styles.webSubsectionsContainer}>
+                    {section.subSections.map((sub, subIndex) => (
+                      <View key={subIndex} style={styles.webSubsectionItem}>
+                        <Text style={styles.webSubsectionTitle}>{sub.title}</Text>
+                        {sub.bullets.map((bullet, bIndex) => (
+                          <View key={bIndex} style={styles.webBulletRow}>
+                            <View style={styles.webBulletDot} />
+                            <Text style={styles.webBulletText}>{bullet}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </Animated.View>
+            ))}
           </View>
+
+          {/* External Resources */}
+          <Animated.View style={styles.webResourcesCard} entering={FadeInDown.delay(550).duration(400)}>
+            <View style={styles.webSectionHeader}>
+              <View style={[styles.webSectionIcon, { backgroundColor: COLORS.blueLight }]}>
+                <Ionicons name="link-outline" size={22} color={COLORS.blue} />
+              </View>
+              <Text style={styles.webSectionTitle}>Enlaces Externos</Text>
+            </View>
+            <View style={styles.webResourcesGrid}>
+              {EXTERNAL_RESOURCES.map((resource, index) => (
+                <Pressable
+                  key={resource.id}
+                  style={({ pressed }) => [
+                    styles.webResourceItem,
+                    pressed && styles.webResourceItemPressed,
+                  ]}
+                  onPress={() => Linking.openURL(resource.url)}
+                >
+                  <View style={[styles.webResourceIcon, { backgroundColor: COLORS.primaryLight }]}>
+                    <Ionicons name={resource.icon as keyof typeof Ionicons.glyphMap} size={20} color={COLORS.primary} />
+                  </View>
+                  <View style={styles.webResourceText}>
+                    <Text style={styles.webResourceTitle}>{resource.title}</Text>
+                    <Text style={styles.webResourceDesc}>{resource.description}</Text>
+                  </View>
+                  <Ionicons name="open-outline" size={18} color={COLORS.primary} />
+                </Pressable>
+              ))}
+            </View>
+          </Animated.View>
+
+          {/* Disclaimer Card */}
+          <Animated.View style={styles.webDisclaimerCard} entering={FadeInDown.delay(650).duration(400)}>
+            <View style={styles.webDisclaimerIcon}>
+              <Ionicons name="warning" size={24} color={COLORS.warning} />
+            </View>
+            <View style={styles.webDisclaimerContent}>
+              <Text style={styles.webDisclaimerTitle}>Consulta Siempre a un Profesional</Text>
+              <Text style={styles.webDisclaimerText}>
+                Esta informacion es solo educativa y no reemplaza la consulta medica. Si sospechas
+                que tu hijo puede tener anemia, consulta con su pediatra para un diagnostico y
+                tratamiento adecuados.
+              </Text>
+            </View>
+          </Animated.View>
         </ScrollView>
       </View>
     );
@@ -565,7 +612,7 @@ const styles = StyleSheet.create({
 
   // Section Card
   sectionCard: {
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
@@ -649,7 +696,7 @@ const styles = StyleSheet.create({
   resourceItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     borderRadius: 16,
     padding: 14,
     marginBottom: 12,
@@ -737,7 +784,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     paddingVertical: 14,
     borderRadius: 28,
   },
@@ -750,27 +797,225 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Web Layout - Centered card approach (matching other modules)
+  // Web Layout - Full-width dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
+    padding: SPACING.xl,
+    paddingBottom: 48,
   },
-  webCard: {
+  webPageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.xl,
+  },
+  webTitle: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  webSubtitle: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  webCancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.gray100,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+  },
+  webCancelBtnPressed: {
+    backgroundColor: COLORS.border,
+  },
+  webCancelBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  webIntroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  webIntroIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: SPACING.md,
+  },
+  webIntroContent: {
+    flex: 1,
+  },
+  webIntroTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  webIntroText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 22,
+  },
+  webSectionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.lg,
+    marginBottom: SPACING.xl,
+  },
+  webSectionCard: {
+    width: '48.5%',
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    gap: SPACING.sm,
+  },
+  webSectionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  webSectionContent: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    lineHeight: 22,
+    marginBottom: SPACING.sm,
+  },
+  webBulletsContainer: {
+    marginTop: SPACING.xs,
+  },
+  webBulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 6,
+  },
+  webBulletDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.primary,
+    marginTop: 7,
+    marginRight: 10,
+  },
+  webBulletText: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  webSubsectionsContainer: {
+    marginTop: SPACING.sm,
+  },
+  webSubsectionItem: {
+    marginBottom: SPACING.sm,
+  },
+  webSubsectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
+  webResourcesCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  webResourcesGrid: {
+    gap: SPACING.sm,
+  },
+  webResourceItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  webResourceItemPressed: {
+    backgroundColor: COLORS.gray100,
+  },
+  webResourceIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webResourceText: {
+    flex: 1,
+  },
+  webResourceTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 2,
+  },
+  webResourceDesc: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  webDisclaimerCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: COLORS.warningLight,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.warning,
+    ...SHADOWS.sm,
+  },
+  webDisclaimerIcon: {
+    width: 48,
+    height: 48,
     borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 700,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
+    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: SPACING.md,
+  },
+  webDisclaimerContent: {
+    flex: 1,
+  },
+  webDisclaimerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#92400E',
+    marginBottom: 4,
+  },
+  webDisclaimerText: {
+    fontSize: 14,
+    color: '#78350F',
+    lineHeight: 22,
   },
   webHeaderRow: {
     flexDirection: 'row',
@@ -783,7 +1028,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     marginRight: 16,
   },
   webBackButtonPressed: {
@@ -791,15 +1036,5 @@ const styles = StyleSheet.create({
   },
   webHeaderText: {
     flex: 1,
-  },
-  webTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  webSubtitle: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-    marginTop: 4,
   },
 });

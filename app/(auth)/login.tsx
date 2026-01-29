@@ -15,6 +15,20 @@ import { useAuthStore } from '@stores/authStore';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
+const COLORS = {
+  primary: '#2B8B7B',
+  primaryHover: '#247A6B',
+  primaryLight: '#E8F5F0',
+  primaryLighter: '#D4EDE5',
+  white: '#FFFFFF',
+  textPrimary: '#1F2937',
+  textSecondary: '#6B7280',
+  border: '#E5E7EB',
+  borderLight: 'rgba(43, 139, 123, 0.15)',
+  error: '#EF4444',
+  errorBg: '#FEF2F2',
+};
+
 // Validation utilities
 const validators = {
   email: (value: string): string | null => {
@@ -546,7 +560,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E8F5F0',
+    backgroundColor: COLORS.primaryLight,
   },
   scrollContent: {
     flexGrow: 1,
@@ -557,19 +571,28 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.white,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: COLORS.border,
     height: 52,
     paddingHorizontal: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
   },
   inputContainerFocused: {
-    borderColor: '#2B8B7B',
+    borderColor: COLORS.primary,
     borderWidth: 2,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
   },
   inputContainerError: {
-    borderColor: '#EF4444',
+    borderColor: COLORS.error,
     borderWidth: 1,
   },
   iconContainer: {
@@ -580,52 +603,69 @@ const styles = StyleSheet.create({
   textInput: {
     flex: 1,
     fontSize: 16,
-    color: '#1F2937',
+    color: COLORS.textPrimary,
     paddingVertical: 12,
+    ...(Platform.OS === 'web' ? {
+      outline: 'none',
+      border: 'none',
+      background: 'transparent',
+    } : {}),
   },
   eyeButton: {
     padding: 8,
   },
   errorText: {
-    color: '#EF4444',
+    color: COLORS.error,
     fontSize: 12,
     marginTop: 4,
     marginLeft: 4,
   },
   primaryButton: {
-    backgroundColor: '#2B8B7B',
+    backgroundColor: COLORS.primary,
     borderRadius: 25,
     height: 52,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 8,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   primaryButtonPressed: {
-    backgroundColor: '#247A6B',
+    backgroundColor: COLORS.primaryHover,
+    transform: [{ scale: 0.98 }],
   },
   buttonDisabled: {
     opacity: 0.6,
   },
   outlineButton: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.white,
     borderRadius: 25,
     height: 58,
     borderWidth: 2,
-    borderColor: '#2B8B7B',
+    borderColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   outlineButtonPressed: {
-    backgroundColor: '#E8F5F0',
+    backgroundColor: COLORS.primaryLight,
+    transform: [{ scale: 0.98 }],
   },
   outlineButtonText: {
-    color: '#2B8B7B',
+    color: COLORS.primary,
     fontWeight: '700',
     fontSize: 14,
     textTransform: 'uppercase',
   },
   outlineButtonSubtext: {
-    color: '#2B8B7B',
+    color: COLORS.primary,
     fontSize: 11,
     marginTop: 2,
   },

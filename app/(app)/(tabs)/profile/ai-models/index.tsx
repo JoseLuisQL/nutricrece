@@ -24,31 +24,8 @@ import {
   formatFileSize,
   MODEL_FORMAT_LABELS,
 } from '@services/mlModelService';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 import type { MLModel } from '@/types';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  blue: '#3B82F6',
-  blueLight: '#DBEAFE',
-  purple: '#8B5CF6',
-  purpleLight: '#EDE9FE',
-};
 
 const Header = memo(function Header() {
   return (
@@ -398,8 +375,11 @@ export default function AIModelsListScreen() {
     );
   };
 
-  // Web Layout
+  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
+    const activeModels = models.filter((m) => m.is_active).length;
+    const offlineModels = models.filter((m) => m.offline_enabled).length;
+
     return (
       <View style={styles.webContainer}>
         <ScrollView
@@ -409,26 +389,71 @@ export default function AIModelsListScreen() {
             <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
           }
         >
-          <View style={styles.webCard}>
-            <View style={styles.webHeader}>
-              <Pressable style={styles.webBackButton} onPress={() => router.back()}>
-                <Ionicons name="arrow-back" size={20} color={COLORS.primary} />
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View>
+              <Text style={styles.webTitle}>Gestion de Modelos IA</Text>
+              <Text style={styles.webSubtitle}>Configura y administra los modelos de machine learning</Text>
+            </View>
+            <View style={styles.webHeaderActions}>
+              <Pressable
+                style={({ pressed }) => [styles.webAddBtn, pressed && styles.webAddBtnPressed]}
+                onPress={handleAddModel}
+              >
+                <Ionicons name="add-circle" size={20} color={COLORS.white} />
+                <Text style={styles.webAddBtnText}>Nuevo Modelo</Text>
               </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.webCancelBtn, pressed && styles.webCancelBtnPressed]}
+                onPress={() => router.back()}
+              >
+                <Ionicons name="arrow-back-outline" size={18} color={COLORS.textSecondary} />
+                <Text style={styles.webCancelBtnText}>Volver</Text>
+              </Pressable>
+            </View>
+          </Animated.View>
+
+          {/* Stats Row */}
+          <Animated.View style={styles.webStatsRow} entering={FadeInDown.delay(100).duration(400)}>
+            <View style={styles.webStatCard}>
+              <View style={[styles.webStatIcon, { backgroundColor: COLORS.blueLight }]}>
+                <Ionicons name="cube-outline" size={24} color={COLORS.blue} />
+              </View>
               <View>
-                <Text style={styles.webTitle}>Gestion de Modelos IA</Text>
-                <Text style={styles.webSubtitle}>
-                  Configura y administra los modelos de machine learning
-                </Text>
+                <Text style={styles.webStatValue}>{models.length}</Text>
+                <Text style={styles.webStatLabel}>Total Modelos</Text>
               </View>
             </View>
+            <View style={styles.webStatCard}>
+              <View style={[styles.webStatIcon, { backgroundColor: COLORS.successLight }]}>
+                <Ionicons name="checkmark-circle-outline" size={24} color={COLORS.success} />
+              </View>
+              <View>
+                <Text style={styles.webStatValue}>{activeModels}</Text>
+                <Text style={styles.webStatLabel}>Activos</Text>
+              </View>
+            </View>
+            <View style={styles.webStatCard}>
+              <View style={[styles.webStatIcon, { backgroundColor: COLORS.purpleLight }]}>
+                <Ionicons name="cloud-download-outline" size={24} color={COLORS.purple} />
+              </View>
+              <View>
+                <Text style={styles.webStatValue}>{offlineModels}</Text>
+                <Text style={styles.webStatLabel}>Offline</Text>
+              </View>
+            </View>
+          </Animated.View>
 
-            <Pressable style={styles.addButton} onPress={handleAddModel}>
-              <Ionicons name="add-circle" size={20} color={COLORS.white} />
-              <Text style={styles.addButtonText}>Agregar Modelo</Text>
-            </Pressable>
-
+          {/* Models Grid */}
+          <Animated.View style={styles.webModelsSection} entering={FadeInDown.delay(200).duration(400)}>
+            <View style={styles.webSectionHeader}>
+              <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
+                <Ionicons name="hardware-chip-outline" size={22} color={COLORS.primary} />
+              </View>
+              <Text style={styles.webSectionTitle}>Modelos Configurados</Text>
+            </View>
             {renderContent()}
-          </View>
+          </Animated.View>
         </ScrollView>
       </View>
     );
@@ -556,7 +581,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   modelCard: {
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     borderRadius: 16,
     padding: 16,
   },
@@ -758,13 +783,121 @@ const styles = StyleSheet.create({
   },
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
+    padding: SPACING.xl,
+    paddingBottom: 48,
+  },
+  webPageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.xl,
+  },
+  webTitle: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  webSubtitle: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  webHeaderActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  webAddBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+  },
+  webAddBtnPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  webAddBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  webCancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.gray100,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+  },
+  webCancelBtnPressed: {
+    backgroundColor: COLORS.border,
+  },
+  webCancelBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  webStatsRow: {
+    flexDirection: 'row',
+    gap: SPACING.lg,
+    marginBottom: SPACING.xl,
+  },
+  webStatCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    ...SHADOWS.md,
+  },
+  webStatIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webStatValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  webStatLabel: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  webModelsSection: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  webSectionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flex: 1,
   },
   webCard: {
     backgroundColor: COLORS.white,
@@ -788,15 +921,5 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 8,
     backgroundColor: COLORS.primaryLight,
-  },
-  webTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  webSubtitle: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-    marginTop: 4,
   },
 });

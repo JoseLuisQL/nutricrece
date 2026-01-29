@@ -6,74 +6,39 @@ import {
   Pressable,
   StyleSheet,
   Platform,
-  Image,
   Modal,
   Alert,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  Layout,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import {
+  COLORS,
+  SHADOWS,
+  RADIUS,
+  SPACING,
+  calculateAge,
+  formatBirthDate,
+  getGenderColors,
+  ChildAvatar,
+  BackButton,
+  ActionButton,
+  InfoTip,
+} from '@components/children';
 import type { Child, EvaluationResult, RiskLevel } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  male: '#3B82F6',
-  maleLight: '#DBEAFE',
-  female: '#EC4899',
-  femaleLight: '#FCE7F3',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
+const RISK_CONFIG: Record<RiskLevel, { color: string; bg: string; label: string; icon: string }> = {
+  very_low: { color: COLORS.success, bg: COLORS.successLight, label: 'Muy Bajo', icon: 'checkmark-circle' },
+  low: { color: COLORS.success, bg: COLORS.successLight, label: 'Bajo', icon: 'checkmark-circle' },
+  medium: { color: COLORS.warning, bg: COLORS.warningLight, label: 'Medio', icon: 'alert-circle' },
+  high: { color: COLORS.danger, bg: COLORS.dangerLight, label: 'Alto', icon: 'warning' },
 };
 
-const RISK_LEVEL_CONFIG: Record<RiskLevel, { color: string; bgColor: string; label: string }> = {
-  very_low: { color: COLORS.success, bgColor: COLORS.successLight, label: 'Muy Bajo' },
-  low: { color: COLORS.success, bgColor: COLORS.successLight, label: 'Bajo' },
-  medium: { color: COLORS.warning, bgColor: COLORS.warningLight, label: 'Medio' },
-  high: { color: COLORS.danger, bgColor: COLORS.dangerLight, label: 'Alto' },
-};
-
-function calculateAge(birthDate: string): number {
-  const today = new Date();
-  const birth = new Date(birthDate);
-  let age = today.getFullYear() - birth.getFullYear();
-  const monthDiff = today.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age;
-}
-
-function formatBirthDate(dateStr: string): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  const months = [
-    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
-  ];
-  return `${day} de ${months[month - 1]} de ${year}`;
-}
-
-function formatEvaluationDate(dateString: string): string {
+function formatEvalDate(dateString: string): string {
   const date = new Date(dateString);
   return date.toLocaleDateString('es-ES', {
     day: 'numeric',
@@ -82,68 +47,56 @@ function formatEvaluationDate(dateString: string): string {
   });
 }
 
-// Info Row Component
-interface InfoRowProps {
+// Info Card Component
+interface InfoCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
-  delay?: number;
+  color?: string;
 }
 
-const InfoRow = memo(function InfoRow({ icon, label, value, delay = 0 }: InfoRowProps) {
+const InfoCard = memo(function InfoCard({ icon, label, value, color }: InfoCardProps) {
   return (
-    <Animated.View
-      style={styles.infoRow}
-      entering={FadeInDown.delay(delay).duration(400)}
-      layout={Layout.springify()}
-    >
-      <View style={styles.infoIconContainer}>
+    <View style={styles.infoCard}>
+      <View style={styles.infoCardIcon}>
         <Ionicons name={icon} size={20} color={COLORS.primary} />
       </View>
-      <View style={styles.infoContent}>
-        <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue}>{value}</Text>
-      </View>
-    </Animated.View>
+      <Text style={styles.infoCardLabel}>{label}</Text>
+      <Text style={[styles.infoCardValue, color && { color }]}>{value}</Text>
+    </View>
   );
 });
 
-// Recent Evaluation Card
-interface RecentEvaluationProps {
+// Evaluation Item Component
+interface EvalItemProps {
   evaluation: EvaluationResult;
   onPress: () => void;
   delay?: number;
 }
 
-const RecentEvaluationCard = memo(function RecentEvaluationCard({
-  evaluation,
-  onPress,
-  delay = 0
-}: RecentEvaluationProps) {
-  const config = RISK_LEVEL_CONFIG[evaluation.risk_level];
+const EvalItem = memo(function EvalItem({ evaluation, onPress, delay = 0 }: EvalItemProps) {
+  const [isHovered, setIsHovered] = useState(false);
+  const config = RISK_CONFIG[evaluation.risk_level];
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(delay).duration(400)}
-      layout={Layout.springify()}
-    >
+    <Animated.View entering={FadeInDown.delay(delay).duration(400)}>
       <Pressable
-        style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
+        style={[styles.evalItem, isHovered && styles.evalItemHover]}
         onPress={onPress}
+        onHoverIn={() => setIsHovered(true)}
+        onHoverOut={() => setIsHovered(false)}
+        accessibilityRole="button"
+        accessibilityLabel={`Ver evaluación del ${formatEvalDate(evaluation.evaluated_at)}`}
       >
-        <View style={[styles.evaluationBadge, { backgroundColor: config.bgColor }]}>
-          <Ionicons
-            name={evaluation.risk_level === 'high' ? 'warning' : evaluation.risk_level === 'medium' ? 'alert-circle' : 'checkmark-circle'}
-            size={16}
-            color={config.color}
-          />
+        <View style={[styles.evalBadge, { backgroundColor: config.bg }]}>
+          <Ionicons name={config.icon as keyof typeof Ionicons.glyphMap} size={16} color={config.color} />
         </View>
-        <View style={styles.evaluationInfo}>
-          <Text style={styles.evaluationDate}>{formatEvaluationDate(evaluation.evaluated_at)}</Text>
-          <Text style={[styles.evaluationRisk, { color: config.color }]}>{config.label}</Text>
+        <View style={styles.evalInfo}>
+          <Text style={styles.evalDate}>{formatEvalDate(evaluation.evaluated_at)}</Text>
+          <Text style={[styles.evalRisk, { color: config.color }]}>{config.label}</Text>
         </View>
-        <View style={styles.evaluationArrow}>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+        <View style={styles.evalArrow}>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
         </View>
       </Pressable>
     </Animated.View>
@@ -153,7 +106,7 @@ const RecentEvaluationCard = memo(function RecentEvaluationCard({
 export default function ChildDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [child, setChild] = useState<Child | null>(null);
-  const [recentEvaluations, setRecentEvaluations] = useState<EvaluationResult[]>([]);
+  const [evaluations, setEvaluations] = useState<EvaluationResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,7 +115,6 @@ export default function ChildDetailScreen() {
   const { token } = useAuthStore();
   const media = useMedia();
 
-  // Fetch child data
   const fetchChild = useCallback(async () => {
     if (!id || !token) return;
 
@@ -170,51 +122,33 @@ export default function ChildDetailScreen() {
     setError(null);
 
     try {
-      // Fetch child
-      const childResponse = await fetch(`${API_BASE_URL}/api/v1/children/${id}`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      const [childRes, evalRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/v1/children/${id}`, {
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        }),
+        fetch(`${API_BASE_URL}/api/v1/evaluations?child_id=${id}&limit=5`, {
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        }),
+      ]);
 
-      if (!childResponse.ok) {
-        if (childResponse.status === 404) {
-          setError('Nino no encontrado');
-          return;
-        }
-        throw new Error('Error al cargar');
+      if (!childRes.ok) {
+        setError(childRes.status === 404 ? 'Niño no encontrado' : 'Error al cargar');
+        return;
       }
 
-      const childData: Child = await childResponse.json();
+      const childData: Child = await childRes.json();
       setChild(childData);
 
-      // Fetch recent evaluations
-      try {
-        const evalResponse = await fetch(
-          `${API_BASE_URL}/api/v1/evaluations?child_id=${id}&limit=3`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          }
+      if (evalRes.ok) {
+        const evalData = await evalRes.json();
+        const sorted = evalData.evaluations.sort(
+          (a: EvaluationResult, b: EvaluationResult) =>
+            new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime()
         );
-
-        if (evalResponse.ok) {
-          const evalData = await evalResponse.json();
-          const sorted = evalData.evaluations.sort(
-            (a: EvaluationResult, b: EvaluationResult) =>
-              new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime()
-          );
-          setRecentEvaluations(sorted);
-        }
-      } catch {
-        // Ignore evaluation fetch errors
+        setEvaluations(sorted);
       }
     } catch {
-      setError('No se pudo cargar la informacion');
+      setError('No se pudo cargar la información');
     } finally {
       setIsLoading(false);
     }
@@ -224,39 +158,22 @@ export default function ChildDetailScreen() {
     fetchChild();
   }, [fetchChild]);
 
-  const handleGoBack = useCallback(() => {
-    router.back();
-  }, []);
-
+  const handleGoBack = useCallback(() => router.back(), []);
+  
   const handleViewHistory = useCallback(() => {
-    if (child) {
-      router.push({
-        pathname: '/(app)/(tabs)/history',
-        params: { childId: child.id },
-      });
-    }
+    if (child) router.push({ pathname: '/(app)/(tabs)/history', params: { childId: child.id } });
   }, [child]);
 
   const handleNewEvaluation = useCallback(() => {
-    if (child) {
-      router.push({
-        pathname: '/(app)/(tabs)/evaluations/capture',
-        params: { childId: child.id },
-      });
-    }
+    if (child) router.push({ pathname: '/(app)/(tabs)/evaluations/capture', params: { childId: child.id } });
   }, [child]);
 
   const handleEditChild = useCallback(() => {
-    if (child) {
-      router.push(`/children/edit?id=${child.id}` as const);
-    }
+    if (child) router.push(`/children/edit?id=${child.id}` as const);
   }, [child]);
 
-  const handleEvaluationPress = useCallback((evalId: string) => {
-    router.push({
-      pathname: '/(app)/(tabs)/history/[id]',
-      params: { id: evalId },
-    });
+  const handleEvalPress = useCallback((evalId: string) => {
+    router.push({ pathname: '/(app)/(tabs)/history/[id]', params: { id: evalId } });
   }, []);
 
   const handleDelete = useCallback(async () => {
@@ -266,20 +183,13 @@ export default function ChildDetailScreen() {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/children/${id}`, {
         method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!response.ok) {
-        if (response.status === 401) {
-          setError('Tu sesion ha expirado');
-          return;
-        }
-        setError('Error al eliminar. Intenta de nuevo.');
+        setError(response.status === 401 ? 'Tu sesión ha expirado' : 'Error al eliminar');
         return;
       }
-
       router.back();
     } catch {
       setError('No se pudo conectar con el servidor');
@@ -294,7 +204,7 @@ export default function ChildDetailScreen() {
     } else {
       Alert.alert(
         'Eliminar niño',
-        `¿Estás seguro de que deseas eliminar a ${child?.name}? Esta acción no se puede deshacer.`,
+        `¿Estás seguro de eliminar a ${child?.name}? Esta acción no se puede deshacer.`,
         [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Eliminar', style: 'destructive', onPress: handleDelete },
@@ -303,40 +213,33 @@ export default function ChildDetailScreen() {
     }
   }, [child?.name, handleDelete]);
 
-  // Loading state
+  // Loading
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando...</Text>
+        <Text style={styles.loadingText}>Cargando…</Text>
       </View>
     );
   }
 
-  // Error state
+  // Error
   if (error || !child) {
     return (
       <View style={styles.centerContainer}>
-        <View style={styles.errorIconContainer}>
+        <View style={styles.errorIcon}>
           <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
         </View>
         <Text style={styles.errorText}>{error || 'Niño no encontrado'}</Text>
-        <Pressable
-          style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
-          onPress={handleGoBack}
-        >
-          <Text style={styles.secondaryButtonText}>Volver</Text>
-        </Pressable>
+        <ActionButton label="Volver" onPress={handleGoBack} variant="secondary" />
       </View>
     );
   }
 
   const age = calculateAge(child.birth_date);
-  const isMale = child.gender === 'male';
-  const genderColor = isMale ? COLORS.male : COLORS.female;
-  const genderBgColor = isMale ? COLORS.maleLight : COLORS.femaleLight;
+  const { main, label, labelFull, icon } = getGenderColors(child.gender);
 
-  // Delete Confirmation Modal (Web)
+  // Delete Modal
   const renderDeleteModal = () => (
     <Modal visible={showDeleteModal} transparent animationType="fade">
       <View style={styles.modalOverlay}>
@@ -346,17 +249,14 @@ export default function ChildDetailScreen() {
           </View>
           <Text style={styles.modalTitle}>Eliminar niño</Text>
           <Text style={styles.modalText}>
-            ¿Estás seguro de que deseas eliminar a {child.name}? Esta acción no se puede deshacer.
+            ¿Estás seguro de eliminar a {child.name}? Esta acción no se puede deshacer.
           </Text>
           <View style={styles.modalButtons}>
-            <Pressable
-              style={styles.modalCancelButton}
-              onPress={() => setShowDeleteModal(false)}
-            >
+            <Pressable style={styles.modalCancelBtn} onPress={() => setShowDeleteModal(false)}>
               <Text style={styles.modalCancelText}>Cancelar</Text>
             </Pressable>
-            <Pressable style={styles.modalConfirmButton} onPress={handleDelete}>
-              <Text style={styles.modalConfirmText}>Eliminar</Text>
+            <Pressable style={styles.modalDeleteBtn} onPress={handleDelete}>
+              <Text style={styles.modalDeleteText}>Eliminar</Text>
             </Pressable>
           </View>
         </View>
@@ -364,279 +264,182 @@ export default function ChildDetailScreen() {
     </Modal>
   );
 
-  // Web Layout - Centered card
+  // Web Layout
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
         {renderDeleteModal()}
-        <ScrollView
-          contentContainerStyle={styles.webScrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <Animated.View style={styles.webCard} entering={FadeIn.duration(400)}>
-            {/* Back button */}
-            <Pressable style={styles.webBackButton} onPress={handleGoBack}>
-              <Ionicons name="arrow-back" size={20} color={COLORS.gray} />
-              <Text style={styles.webBackText}>Mis Niños</Text>
-            </Pressable>
-
-            {/* Profile Header */}
-            <View style={styles.webProfileHeader}>
-              <View style={[styles.webAvatar, { backgroundColor: genderBgColor }]}>
-                <View style={[styles.webAvatarInner, { backgroundColor: genderColor }]}>
-                  <Ionicons name={isMale ? 'male' : 'female'} size={40} color={COLORS.white} />
-                </View>
-              </View>
-              <Text style={styles.webName}>{child.name}</Text>
-              <Text style={styles.webAgeGender}>
-                {age} {age === 1 ? 'ano' : 'anos'} • {isMale ? 'Nino' : 'Nina'}
+        <ScrollView contentContainerStyle={styles.webScrollContent} showsVerticalScrollIndicator={false}>
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View style={styles.webTitleSection}>
+              <BackButton label="Mis Niños" onPress={handleGoBack} />
+              <Text style={styles.webTitle}>{child.name}</Text>
+              <Text style={styles.webSubtitle}>
+                Perfil del niño · {age} {age === 1 ? 'año' : 'años'} · {label}
               </Text>
             </View>
-
-            {/* Info Grid */}
-            <View style={styles.webInfoGrid}>
-              <View style={styles.webInfoItem}>
-                <View style={styles.webInfoIcon}>
-                  <Ionicons name="calendar" size={20} color={COLORS.primary} />
-                </View>
-                <Text style={styles.webInfoLabel}>Fecha de Nacimiento</Text>
-                <Text style={styles.webInfoValue}>{formatBirthDate(child.birth_date)}</Text>
-              </View>
-              <View style={styles.webInfoItem}>
-                <View style={styles.webInfoIcon}>
-                  <Ionicons name={isMale ? 'male' : 'female'} size={20} color={COLORS.primary} />
-                </View>
-                <Text style={styles.webInfoLabel}>Genero</Text>
-                <Text style={styles.webInfoValue}>{isMale ? 'Masculino' : 'Femenino'}</Text>
-              </View>
+            <View style={styles.webHeaderActions}>
+              <ActionButton label="Nueva Evaluación" onPress={handleNewEvaluation} icon="camera" size="lg" />
+              <ActionButton label="Editar" onPress={handleEditChild} icon="create-outline" variant="secondary" />
             </View>
-
-            {/* History Button - Prominent */}
-            <Pressable
-              style={({ pressed }) => [styles.webHistoryButton, pressed && styles.webHistoryButtonPressed]}
-              onPress={handleViewHistory}
-            >
-              <Ionicons name="time" size={24} color={COLORS.white} />
-              <View style={styles.webHistoryTextContainer}>
-                <Text style={styles.webHistoryButtonText}>Ver Historial de Evaluaciones</Text>
-                <Text style={styles.webHistoryButtonSubtext}>
-                  {recentEvaluations.length > 0
-                    ? `${recentEvaluations.length} evaluaciones recientes`
-                    : 'Sin evaluaciones aún'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={24} color={COLORS.white} />
-            </Pressable>
-
-            {/* Recent Evaluations */}
-            {recentEvaluations.length > 0 && (
-              <View style={styles.webRecentSection}>
-                <Text style={styles.webSectionTitle}>Evaluaciones Recientes</Text>
-                <View style={styles.webRecentList}>
-                  {recentEvaluations.map((evaluation) => {
-                    const config = RISK_LEVEL_CONFIG[evaluation.risk_level];
-                    return (
-                      <Pressable
-                        key={evaluation.id}
-                        style={({ pressed }) => [styles.webEvalCard, pressed && styles.webEvalCardPressed]}
-                        onPress={() => handleEvaluationPress(evaluation.id)}
-                      >
-                        <View style={[styles.webEvalBadge, { backgroundColor: config.bgColor }]}>
-                          <Ionicons
-                            name={evaluation.risk_level === 'high' ? 'warning' : evaluation.risk_level === 'medium' ? 'alert-circle' : 'checkmark-circle'}
-                            size={18}
-                            color={config.color}
-                          />
-                        </View>
-                        <View style={styles.webEvalInfo}>
-                          <Text style={styles.webEvalDate}>{formatEvaluationDate(evaluation.evaluated_at)}</Text>
-                          <Text style={[styles.webEvalRisk, { color: config.color }]}>{config.label}</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={COLORS.gray} />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* Action Buttons */}
-            <View style={styles.webActionsRow}>
-              <Pressable
-                style={({ pressed }) => [styles.webNewEvalButton, pressed && styles.webNewEvalButtonPressed]}
-                onPress={handleNewEvaluation}
-              >
-                <Ionicons name="camera" size={20} color={COLORS.white} />
-                <Text style={styles.webNewEvalButtonText}>Nueva Evaluacion</Text>
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.webEditButton, pressed && styles.webEditButtonPressed]}
-                onPress={handleEditChild}
-              >
-                <Ionicons name="create-outline" size={20} color={COLORS.primary} />
-                <Text style={styles.webEditButtonText}>Editar</Text>
-              </Pressable>
-            </View>
-
-            {/* Delete Button */}
-            <Pressable
-              style={({ pressed }) => [styles.webDeleteButton, pressed && styles.webDeleteButtonPressed]}
-              onPress={confirmDelete}
-              disabled={isDeleting}
-            >
-              {isDeleting ? (
-                <Spinner size="small" color={COLORS.danger} />
-              ) : (
-                <>
-                  <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
-                  <Text style={styles.webDeleteButtonText}>Eliminar niño</Text>
-                </>
-              )}
-            </Pressable>
           </Animated.View>
+
+          {/* Main Content */}
+          <View style={styles.webContentGrid}>
+            {/* Left Column - Profile */}
+            <View style={styles.webMainColumn}>
+              {/* Profile Card */}
+              <View style={styles.webProfileCard}>
+                <View style={styles.webProfileHeader}>
+                  <ChildAvatar gender={child.gender} size="xl" />
+                  <View style={styles.webProfileInfo}>
+                    <Text style={styles.webProfileName}>{child.name}</Text>
+                    <Text style={styles.webProfileMeta}>{age} {age === 1 ? 'año' : 'años'} · {label}</Text>
+                  </View>
+                </View>
+                
+                <View style={styles.webProfileDetails}>
+                  <View style={styles.webDetailItem}>
+                    <View style={styles.webDetailIcon}>
+                      <Ionicons name="calendar" size={18} color={COLORS.primary} />
+                    </View>
+                    <View>
+                      <Text style={styles.webDetailLabel}>Fecha de nacimiento</Text>
+                      <Text style={styles.webDetailValue}>{formatBirthDate(child.birth_date)}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.webDetailItem}>
+                    <View style={[styles.webDetailIcon, { backgroundColor: main + '20' }]}>
+                      <Ionicons name={icon} size={18} color={main} />
+                    </View>
+                    <View>
+                      <Text style={styles.webDetailLabel}>Género</Text>
+                      <Text style={[styles.webDetailValue, { color: main }]}>{labelFull}</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
+              {/* History Section */}
+              <Pressable
+                style={({ pressed }) => [styles.historyBtn, pressed && styles.historyBtnPressed]}
+                onPress={handleViewHistory}
+              >
+                <View style={styles.historyIconWrap}>
+                  <Ionicons name="time" size={24} color={COLORS.white} />
+                </View>
+                <View style={styles.historyTextWrap}>
+                  <Text style={styles.historyTitle}>Ver Historial Completo</Text>
+                  <Text style={styles.historySub}>
+                    {evaluations.length > 0 ? `${evaluations.length} evaluaciones realizadas` : 'Sin evaluaciones aún'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={24} color={COLORS.white} />
+              </Pressable>
+            </View>
+
+            {/* Right Column - Evaluations & Actions */}
+            <View style={styles.webSideColumn}>
+              {/* Recent Evaluations */}
+              <View style={styles.webSideCard}>
+                <Text style={styles.webSideCardTitle}>Evaluaciones Recientes</Text>
+                {evaluations.length > 0 ? (
+                  <View style={styles.evalList}>
+                    {evaluations.slice(0, 5).map((ev, i) => (
+                      <EvalItem key={ev.id} evaluation={ev} onPress={() => handleEvalPress(ev.id)} delay={i * 80} />
+                    ))}
+                  </View>
+                ) : (
+                  <View style={styles.webEmptyEvals}>
+                    <Ionicons name="analytics-outline" size={32} color={COLORS.gray400} />
+                    <Text style={styles.webEmptyText}>No hay evaluaciones aún</Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Danger Zone */}
+              <View style={[styles.webSideCard, { borderColor: COLORS.dangerLight }]}>
+                <Text style={[styles.webSideCardTitle, { color: COLORS.danger }]}>Zona de peligro</Text>
+                <Text style={styles.webDangerText}>
+                  Eliminar este perfil borrará permanentemente todos los datos y evaluaciones asociadas.
+                </Text>
+                <ActionButton
+                  label="Eliminar niño"
+                  onPress={confirmDelete}
+                  icon="trash-outline"
+                  variant="danger"
+                  loading={isDeleting}
+                />
+              </View>
+            </View>
+          </View>
         </ScrollView>
       </View>
     );
   }
 
-  // Mobile Layout - Curved header with floating card
+  // Mobile Layout
   return (
     <View style={styles.container}>
       {renderDeleteModal()}
-
-      {/* Curved Header */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={handleGoBack}>
+      <View style={styles.mobileHeader}>
+        <Pressable style={styles.mobileBackBtn} onPress={handleGoBack} accessibilityLabel="Volver">
           <Ionicons name="arrow-back" size={24} color={COLORS.white} />
         </Pressable>
-        <Pressable style={styles.editButton} onPress={handleEditChild}>
+        <Pressable style={styles.mobileEditBtn} onPress={handleEditChild} accessibilityLabel="Editar">
           <Ionicons name="create-outline" size={22} color={COLORS.white} />
         </Pressable>
-        <Image
-          source={require('../../../../assets/images/logo.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
       </View>
 
-      {/* Floating Card */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <Animated.View style={styles.card} entering={FadeIn.duration(400)}>
-          {/* Profile Header */}
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <Animated.View style={styles.mobileCard} entering={FadeIn.duration(400)}>
+          {/* Profile */}
           <View style={styles.profileHeader}>
-            <View style={[styles.avatar, { backgroundColor: genderBgColor }]}>
-              <View style={[styles.avatarInner, { backgroundColor: genderColor }]}>
-                <Ionicons name={isMale ? 'male' : 'female'} size={32} color={COLORS.white} />
-              </View>
+            <ChildAvatar gender={child.gender} size="lg" />
+            <Text style={styles.profileName}>{child.name}</Text>
+            <Text style={styles.profileMeta}>{age} {age === 1 ? 'año' : 'años'} · {label}</Text>
+          </View>
+
+          {/* Info */}
+          <View style={styles.infoGrid}>
+            <InfoCard icon="calendar" label="Nacimiento" value={formatBirthDate(child.birth_date)} />
+            <InfoCard icon={icon} label="Género" value={labelFull} color={main} />
+          </View>
+
+          {/* History */}
+          <Pressable style={({ pressed }) => [styles.historyBtn, pressed && styles.historyBtnPressed]} onPress={handleViewHistory}>
+            <View style={styles.historyIconWrap}>
+              <Ionicons name="time" size={24} color={COLORS.white} />
             </View>
-            <Text style={styles.childName}>{child.name}</Text>
-            <Text style={styles.childAgeGender}>
-              {age} {age === 1 ? 'ano' : 'anos'} • {isMale ? 'Nino' : 'Nina'}
-            </Text>
-          </View>
+            <View style={styles.historyTextWrap}>
+              <Text style={styles.historyTitle}>Ver Historial</Text>
+              <Text style={styles.historySub}>{evaluations.length} evaluaciones</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={24} color={COLORS.white} />
+          </Pressable>
 
-          {/* Child Info */}
-          <View style={styles.infoSection}>
-            <InfoRow
-              icon="calendar"
-              label="Fecha de Nacimiento"
-              value={formatBirthDate(child.birth_date)}
-              delay={100}
-            />
-            <InfoRow
-              icon={isMale ? 'male' : 'female'}
-              label="Genero"
-              value={isMale ? 'Masculino' : 'Femenino'}
-              delay={200}
-            />
-          </View>
-
-          {/* History Button - Prominent */}
-          <Animated.View entering={FadeInDown.delay(300).duration(400)}>
-            <Pressable
-              style={({ pressed }) => [styles.historyButton, pressed && styles.historyButtonPressed]}
-              onPress={handleViewHistory}
-            >
-              <View style={styles.historyIconContainer}>
-                <Ionicons name="time" size={24} color={COLORS.white} />
-              </View>
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyButtonText}>Ver Historial de Evaluaciones</Text>
-                <Text style={styles.historyButtonSubtext}>
-                  {recentEvaluations.length > 0
-                    ? `${recentEvaluations.length} evaluaciones recientes`
-                    : 'Sin evaluaciones aún'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={24} color={COLORS.white} />
-            </Pressable>
-          </Animated.View>
-
-          {/* Recent Evaluations */}
-          {recentEvaluations.length > 0 && (
-            <View style={styles.recentSection}>
-              <Animated.Text
-                style={styles.sectionTitle}
-                entering={FadeInDown.delay(400).duration(400)}
-              >
-                Evaluaciones Recientes
-              </Animated.Text>
-              <View style={styles.recentList}>
-                {recentEvaluations.map((evaluation, index) => (
-                  <RecentEvaluationCard
-                    key={evaluation.id}
-                    evaluation={evaluation}
-                    onPress={() => handleEvaluationPress(evaluation.id)}
-                    delay={450 + index * 100}
-                  />
+          {/* Evals */}
+          {evaluations.length > 0 && (
+            <View style={styles.evalSection}>
+              <Text style={styles.sectionTitle}>Evaluaciones Recientes</Text>
+              <View style={styles.evalList}>
+                {evaluations.slice(0, 3).map((ev, i) => (
+                  <EvalItem key={ev.id} evaluation={ev} onPress={() => handleEvalPress(ev.id)} delay={i * 80} />
                 ))}
               </View>
             </View>
           )}
 
-          {/* New Evaluation Button */}
-          <Animated.View entering={FadeInDown.delay(recentEvaluations.length > 0 ? 700 : 400).duration(400)}>
-            <Pressable
-              style={({ pressed }) => [styles.newEvalButton, pressed && styles.newEvalButtonPressed]}
-              onPress={handleNewEvaluation}
-            >
-              <Ionicons name="camera" size={20} color={COLORS.white} />
-              <Text style={styles.newEvalButtonText}>Nueva Evaluacion</Text>
-            </Pressable>
-          </Animated.View>
+          {/* Actions */}
+          <View style={styles.actionsRow}>
+            <ActionButton label="Nueva Evaluación" onPress={handleNewEvaluation} icon="camera" style={{ flex: 1 }} />
+            <ActionButton label="Editar" onPress={handleEditChild} icon="create-outline" variant="secondary" style={{ flex: 1 }} />
+          </View>
 
-          {/* Delete Button */}
-          <Animated.View entering={FadeInDown.delay(recentEvaluations.length > 0 ? 800 : 500).duration(400)}>
-            <Pressable
-              style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
-              onPress={confirmDelete}
-              disabled={isDeleting}
-            >
-              {isDeleting ? (
-                <Spinner size="small" color={COLORS.danger} />
-              ) : (
-                <>
-                  <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                  <Text style={styles.deleteButtonText}>Eliminar niño</Text>
-                </>
-              )}
-            </Pressable>
-          </Animated.View>
+          <ActionButton label="Eliminar niño" onPress={confirmDelete} icon="trash-outline" variant="danger" loading={isDeleting} style={{ marginTop: SPACING.md }} />
 
-          {/* Info Tip */}
-          <Animated.View
-            style={styles.infoTip}
-            entering={FadeIn.delay(recentEvaluations.length > 0 ? 900 : 600).duration(400)}
-          >
-            <Ionicons name="information-circle" size={18} color={COLORS.primary} />
-            <Text style={styles.infoTipText}>
-              Las evaluaciones se usan únicamente para seguimiento nutricional preventivo.
-            </Text>
-          </Animated.View>
+          <InfoTip text="Las evaluaciones son para seguimiento nutricional preventivo." style={{ marginTop: SPACING.xl }} />
         </Animated.View>
       </ScrollView>
     </View>
@@ -644,615 +447,99 @@ export default function ChildDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Container styles
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.primaryLight,
-  },
-  centerContainer: {
-    flex: 1,
-    backgroundColor: COLORS.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 16,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  errorIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.dangerLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  errorText: {
-    fontSize: 16,
-    color: COLORS.danger,
-    textAlign: 'center',
-  },
+  container: { flex: 1, backgroundColor: COLORS.primaryLight },
+  centerContainer: { flex: 1, backgroundColor: COLORS.primaryLight, justifyContent: 'center', alignItems: 'center', padding: SPACING.xxl, gap: SPACING.lg },
+  loadingText: { fontSize: 14, color: COLORS.textSecondary },
+  errorIcon: { width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.dangerLight, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.sm },
+  errorText: { fontSize: 16, color: COLORS.danger, textAlign: 'center' },
 
-  // Header - Curved green header with logo
-  header: {
-    backgroundColor: COLORS.primary,
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    paddingBottom: 50,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-  },
-  backButton: {
-    position: 'absolute',
-    left: 20,
-    top: Platform.OS === 'ios' ? 60 : 40,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  editButton: {
-    position: 'absolute',
-    right: 20,
-    top: Platform.OS === 'ios' ? 60 : 40,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logo: {
-    width: 180,
-    height: 70,
-  },
+  // Mobile Header
+  mobileHeader: { backgroundColor: COLORS.primary, paddingTop: Platform.OS === 'ios' ? 60 : 40, paddingBottom: 60, paddingHorizontal: SPACING.xl, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, flexDirection: 'row', justifyContent: 'space-between' },
+  mobileBackBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  mobileEditBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  scrollView: { flex: 1, marginTop: -32 },
+  scrollContent: { paddingBottom: SPACING.xxxl },
+  mobileCard: { backgroundColor: COLORS.white, marginHorizontal: SPACING.lg, borderRadius: RADIUS.card, padding: SPACING.xxl, ...SHADOWS.lg },
 
-  // ScrollView for floating card
-  scrollView: {
-    flex: 1,
-    marginTop: -24,
-  },
-  scrollContent: {
-    paddingBottom: 32,
-  },
+  // Web
+  webContainer: { flex: 1, backgroundColor: COLORS.primaryLight },
+  webScrollContent: { flexGrow: 1, paddingHorizontal: 48, paddingVertical: 40 },
+  
+  // Web Page Header
+  webPageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: COLORS.gray200 },
+  webTitleSection: { flex: 1 },
+  webTitle: { fontSize: 32, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 8 },
+  webSubtitle: { fontSize: 16, color: COLORS.textSecondary, lineHeight: 24 },
+  webHeaderActions: { flexDirection: 'row', gap: SPACING.md },
 
-  // Floating Card
-  card: {
-    backgroundColor: COLORS.white,
-    marginHorizontal: 16,
-    borderRadius: 24,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
-  },
+  // Web Content Grid
+  webContentGrid: { flexDirection: 'row', gap: 32 },
+  webMainColumn: { flex: 2 },
+  webSideColumn: { flex: 1, maxWidth: 400, gap: SPACING.xl },
 
-  // Profile Header
-  profileHeader: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  avatarInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  childName: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 4,
-  },
-  childAgeGender: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-  },
+  // Web Profile Card
+  webProfileCard: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: SPACING.xxl, marginBottom: SPACING.xl, ...SHADOWS.sm, borderWidth: 1, borderColor: COLORS.borderLight },
+  webProfileHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xl, marginBottom: SPACING.xxl, paddingBottom: SPACING.xxl, borderBottomWidth: 1, borderBottomColor: COLORS.gray200 },
+  webProfileInfo: { flex: 1 },
+  webProfileName: { fontSize: 24, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 4 },
+  webProfileMeta: { fontSize: 15, color: COLORS.textSecondary },
+  webProfileDetails: { flexDirection: 'row', gap: SPACING.xxl },
+  webDetailItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  webDetailIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  webDetailLabel: { fontSize: 12, color: COLORS.textMuted, marginBottom: 2 },
+  webDetailValue: { fontSize: 15, fontWeight: '600', color: COLORS.textPrimary },
 
-  // Info Section
-  infoSection: {
-    gap: 12,
-    marginBottom: 20,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
-  },
-  infoIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginBottom: 2,
-  },
-  infoValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
+  // Web Side Cards
+  webSideCard: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: SPACING.xxl, ...SHADOWS.sm, borderWidth: 1, borderColor: COLORS.borderLight },
+  webSideCardTitle: { fontSize: 16, fontWeight: '600', color: COLORS.textPrimary, marginBottom: SPACING.lg },
+  webEmptyEvals: { alignItems: 'center', paddingVertical: SPACING.xxl, gap: SPACING.md },
+  webEmptyText: { fontSize: 14, color: COLORS.textMuted },
+  webDangerText: { fontSize: 14, color: COLORS.textSecondary, lineHeight: 20, marginBottom: SPACING.lg },
 
-  // History Button - Prominent
-  historyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-  },
-  historyButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  historyIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  historyTextContainer: {
-    flex: 1,
-  },
-  historyButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.white,
-    marginBottom: 2,
-  },
-  historyButtonSubtext: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.8)',
-  },
+  // Profile
+  profileHeader: { alignItems: 'center', marginBottom: SPACING.xxl },
+  profileName: { fontSize: 24, fontWeight: '700', color: COLORS.textPrimary, marginTop: SPACING.lg, marginBottom: SPACING.xs },
+  profileMeta: { fontSize: 15, color: COLORS.textSecondary },
 
-  // Recent Evaluations
-  recentSection: {
-    marginBottom: 20,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 12,
-  },
-  recentList: {
-    gap: 10,
-  },
-  evaluationCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 14,
-    padding: 14,
-  },
-  evaluationCardPressed: {
-    backgroundColor: COLORS.border,
-  },
-  evaluationBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  evaluationInfo: {
-    flex: 1,
-  },
-  evaluationDate: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  evaluationRisk: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  evaluationArrow: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Info Grid
+  infoGrid: { flexDirection: 'row', gap: SPACING.lg, marginBottom: SPACING.xxl },
+  infoCard: { flex: 1, backgroundColor: COLORS.gray50, borderRadius: RADIUS.lg, padding: SPACING.xl, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderLight },
+  infoCardIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.md },
+  infoCardLabel: { fontSize: 12, color: COLORS.textMuted, marginBottom: SPACING.xs, textAlign: 'center' },
+  infoCardValue: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary, textAlign: 'center' },
 
-  // Buttons
-  newEvalButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    marginBottom: 12,
-  },
-  newEvalButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  newEvalButtonText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    gap: 8,
-  },
-  secondaryButtonPressed: {
-    backgroundColor: COLORS.grayLight,
-  },
-  secondaryButtonText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.dangerLight,
-    borderRadius: 28,
-    paddingVertical: 14,
-    gap: 8,
-    marginBottom: 16,
-  },
-  deleteButtonPressed: {
-    backgroundColor: '#FECACA',
-  },
-  deleteButtonText: {
-    color: COLORS.danger,
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  // History Button
+  historyBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary, borderRadius: RADIUS.xl, padding: SPACING.lg, marginBottom: SPACING.xxl, ...(Platform.OS === 'web' ? { cursor: 'pointer', transition: 'background-color 200ms ease-out' } : {}) },
+  historyBtnPressed: { backgroundColor: COLORS.primaryDark },
+  historyIconWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginRight: SPACING.lg },
+  historyTextWrap: { flex: 1 },
+  historyTitle: { fontSize: 16, fontWeight: '700', color: COLORS.white, marginBottom: 2 },
+  historySub: { fontSize: 13, color: 'rgba(255,255,255,0.8)' },
 
-  // Info Tip
-  infoTip: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  infoTipText: {
-    flex: 1,
-    fontSize: 13,
-    color: COLORS.primaryDark,
-    lineHeight: 18,
-  },
+  // Evaluations
+  evalSection: { marginBottom: SPACING.xxl },
+  sectionTitle: { fontSize: 16, fontWeight: '600', color: COLORS.textPrimary, marginBottom: SPACING.lg },
+  evalList: { gap: SPACING.md },
+  evalItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.gray50, borderRadius: RADIUS.md, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.borderLight, ...(Platform.OS === 'web' ? { cursor: 'pointer', transition: 'all 200ms ease-out' } : {}) },
+  evalItemHover: { backgroundColor: COLORS.gray100, borderColor: COLORS.primary },
+  evalBadge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginRight: SPACING.md },
+  evalInfo: { flex: 1 },
+  evalDate: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary, marginBottom: 2 },
+  evalRisk: { fontSize: 13, fontWeight: '500' },
+  evalArrow: { width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center' },
+
+  // Actions
+  actionsRow: { flexDirection: 'row', gap: SPACING.md },
 
   // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 24,
-    width: '90%',
-    maxWidth: 400,
-    alignItems: 'center',
-  },
-  modalIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.dangerLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 8,
-  },
-  modalText: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-  },
-  modalCancelButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-  },
-  modalCancelText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: COLORS.textPrimary,
-  },
-  modalConfirmButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: COLORS.danger,
-    alignItems: 'center',
-  },
-  modalConfirmText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: COLORS.white,
-  },
-
-  // Web Styles
-  webContainer: {
-    flex: 1,
-    backgroundColor: COLORS.primaryLight,
-  },
-  webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
-  },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 600,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webBackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    marginBottom: 24,
-  },
-  webBackText: {
-    fontSize: 14,
-    color: COLORS.gray,
-    fontWeight: '500',
-  },
-  webProfileHeader: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  webAvatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  webAvatarInner: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  webName: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 4,
-  },
-  webAgeGender: {
-    fontSize: 16,
-    color: COLORS.textSecondary,
-  },
-  webInfoGrid: {
-    flexDirection: 'row',
-    gap: 16,
-    marginBottom: 24,
-  },
-  webInfoItem: {
-    flex: 1,
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 20,
-    alignItems: 'center',
-  },
-  webInfoIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  webInfoLabel: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginBottom: 4,
-  },
-  webInfoValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    textAlign: 'center',
-  },
-  webHistoryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 24,
-  },
-  webHistoryButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  webHistoryTextContainer: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  webHistoryButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.white,
-    marginBottom: 2,
-  },
-  webHistoryButtonSubtext: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.8)',
-  },
-  webRecentSection: {
-    marginBottom: 24,
-  },
-  webSectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 16,
-  },
-  webRecentList: {
-    gap: 12,
-  },
-  webEvalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 14,
-    padding: 16,
-  },
-  webEvalCardPressed: {
-    backgroundColor: COLORS.border,
-  },
-  webEvalBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  webEvalInfo: {
-    flex: 1,
-  },
-  webEvalDate: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  webEvalRisk: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  webActionsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
-  },
-  webNewEvalButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 28,
-    gap: 8,
-  },
-  webNewEvalButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  webNewEvalButtonText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  webEditButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    paddingVertical: 16,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    gap: 8,
-  },
-  webEditButtonPressed: {
-    backgroundColor: COLORS.grayLight,
-  },
-  webEditButtonText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  webDeleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.dangerLight,
-    borderRadius: 28,
-    paddingVertical: 14,
-    gap: 8,
-  },
-  webDeleteButtonPressed: {
-    backgroundColor: '#FECACA',
-  },
-  webDeleteButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: COLORS.danger,
-  },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+  modalContent: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.xxl, width: '90%', maxWidth: 400, alignItems: 'center' },
+  modalIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: COLORS.dangerLight, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.lg },
+  modalTitle: { fontSize: 18, fontWeight: '600', color: COLORS.textPrimary, marginBottom: SPACING.sm },
+  modalText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.xxl },
+  modalButtons: { flexDirection: 'row', gap: SPACING.md, width: '100%' },
+  modalCancelBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.gray300, alignItems: 'center' },
+  modalCancelText: { fontSize: 15, fontWeight: '500', color: COLORS.textPrimary },
+  modalDeleteBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: RADIUS.sm, backgroundColor: COLORS.danger, alignItems: 'center' },
+  modalDeleteText: { fontSize: 15, fontWeight: '500', color: COLORS.white },
 });

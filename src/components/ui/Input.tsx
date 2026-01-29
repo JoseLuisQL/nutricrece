@@ -5,60 +5,126 @@ import type { ComponentProps } from 'react';
 
 type FeatherIconName = ComponentProps<typeof Feather>['name'];
 
-// Base styled Input
+// Professional styled Input with elegant focus states
 const StyledInput = styled(TamaguiInput, {
   name: 'Input',
-  backgroundColor: '$background',
+  backgroundColor: '#FFFFFF',
   borderWidth: 1,
   borderColor: '#E5E7EB',
   borderRadius: 12,
-  paddingHorizontal: '$3',
-  paddingVertical: '$2',
-  fontSize: '$3',
-  color: '$color',
+  paddingHorizontal: '$4',
+  paddingVertical: '$3',
+  fontSize: 15,
+  color: '#1F2937',
   placeholderTextColor: '#9CA3AF',
-  minHeight: 48,
+  minHeight: 52,
+  
+  // Smooth transition for focus
+  animation: 'fast',
 
   focusStyle: {
     borderColor: '#2B8B7B',
+    borderWidth: 2,
+    // Focus ring glow effect
+    shadowColor: '#2B8B7B',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
     outlineWidth: 0,
   },
 
   hoverStyle: {
-    borderColor: '#D1D5DB',
+    borderColor: '#B8E0D4',
+    backgroundColor: '#FAFBFC',
   },
 
   disabledStyle: {
     opacity: 0.5,
-    backgroundColor: '$backgroundStrong',
+    backgroundColor: '#F3F4F6',
+    cursor: 'not-allowed',
   },
 
   variants: {
     size: {
-      small: {
-        paddingHorizontal: '$2',
-        paddingVertical: '$1',
-        fontSize: '$2',
-        minHeight: '$4',
-      },
-      medium: {
+      sm: {
         paddingHorizontal: '$3',
         paddingVertical: '$2',
-        fontSize: '$3',
-        minHeight: '$5',
+        fontSize: 13,
+        minHeight: 40,
+        borderRadius: 10,
       },
-      large: {
+      md: {
         paddingHorizontal: '$4',
         paddingVertical: '$3',
-        fontSize: '$4',
-        minHeight: '$6',
+        fontSize: 15,
+        minHeight: 48,
+        borderRadius: 12,
+      },
+      lg: {
+        paddingHorizontal: '$5',
+        paddingVertical: '$3.5',
+        fontSize: 16,
+        minHeight: 56,
+        borderRadius: 14,
+      },
+      // Legacy sizes
+      small: {
+        paddingHorizontal: '$3',
+        paddingVertical: '$2',
+        fontSize: 13,
+        minHeight: 40,
+      },
+      medium: {
+        paddingHorizontal: '$4',
+        paddingVertical: '$3',
+        fontSize: 15,
+        minHeight: 48,
+      },
+      large: {
+        paddingHorizontal: '$5',
+        paddingVertical: '$3.5',
+        fontSize: 16,
+        minHeight: 56,
+      },
+    },
+    variant: {
+      default: {
+        backgroundColor: '#FFFFFF',
+        borderColor: '#E5E7EB',
+      },
+      filled: {
+        backgroundColor: '#F3F4F6',
+        borderColor: 'transparent',
+        focusStyle: {
+          backgroundColor: '#FFFFFF',
+          borderColor: '#2B8B7B',
+          borderWidth: 2,
+        },
+      },
+      outlined: {
+        backgroundColor: 'transparent',
+        borderColor: '#D1D5DB',
+        borderWidth: 1,
       },
     },
     error: {
       true: {
-        borderColor: '$danger',
+        borderColor: '#EF4444',
+        borderWidth: 1,
         focusStyle: {
-          borderColor: '$danger',
+          borderColor: '#EF4444',
+          borderWidth: 2,
+          shadowColor: '#EF4444',
+          shadowOpacity: 0.15,
+        },
+      },
+    },
+    success: {
+      true: {
+        borderColor: '#10B981',
+        focusStyle: {
+          borderColor: '#10B981',
+          shadowColor: '#10B981',
         },
       },
     },
@@ -70,11 +136,12 @@ const StyledInput = styled(TamaguiInput, {
   } as const,
 
   defaultVariants: {
-    size: 'medium',
+    size: 'md',
+    variant: 'default',
   },
 });
 
-// Icon button for password toggle
+// Icon button for password toggle with hover effect
 const IconButton = styled(XStack, {
   name: 'IconButton',
   position: 'absolute',
@@ -84,8 +151,15 @@ const IconButton = styled(XStack, {
   alignItems: 'center',
   justifyContent: 'center',
   cursor: 'pointer',
+  padding: '$1',
+  borderRadius: 8,
+  
+  hoverStyle: {
+    backgroundColor: 'rgba(43, 139, 123, 0.08)',
+  },
   pressStyle: {
     opacity: 0.7,
+    backgroundColor: 'rgba(43, 139, 123, 0.12)',
   },
 });
 

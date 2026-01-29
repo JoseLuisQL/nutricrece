@@ -15,33 +15,10 @@ import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { Input } from '@components/ui/Input';
 import { getUser, updateUser } from '@services/userService';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 import type { AdminUser, UserRole } from '@/types';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  info: '#3B82F6',
-  infoLight: '#DBEAFE',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  purple: '#8B5CF6',
-  purpleLight: '#EDE9FE',
-};
-
-const ROLE_OPTIONS: { value: UserRole; label: string; description: string; color: string; bgColor: string; icon: string }[] = [
+const ROLE_OPTIONS: { value: UserRole; label: string; description: string; color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   {
     value: 'admin',
     label: 'Administrador',
@@ -84,82 +61,39 @@ const ROLE_OPTIONS: { value: UserRole; label: string; description: string; color
   },
 ];
 
-// Web Header Component
-interface WebHeaderProps {
-  title: string;
-  subtitle: string;
-}
-
-const WebHeader = memo(function WebHeader({ title, subtitle }: WebHeaderProps) {
-  return (
-    <View style={styles.webHeaderRow}>
-      <Pressable
-        style={({ pressed }) => [styles.webBackButton, pressed && styles.webBackButtonPressed]}
-        onPress={() => router.back()}
-      >
-        <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
-      </Pressable>
-      <View style={styles.webHeaderText}>
-        <Text style={styles.webTitle}>{title}</Text>
-        <Text style={styles.webSubtitle}>{subtitle}</Text>
-      </View>
-    </View>
-  );
-});
-
-// User Icon Component
-const UserIcon = memo(function UserIcon() {
-  return (
-    <Animated.View
-      style={styles.iconContainer}
-      entering={FadeIn.delay(100).duration(400)}
-    >
-      <View style={styles.iconCircle}>
-        <Ionicons name="create" size={40} color={COLORS.primary} />
-      </View>
-    </Animated.View>
-  );
-});
-
 // Role Card Component
 interface RoleCardProps {
   role: typeof ROLE_OPTIONS[0];
   selected: boolean;
   onSelect: () => void;
-  index: number;
+  disabled?: boolean;
 }
 
-const RoleCard = memo(function RoleCard({ role, selected, onSelect, index }: RoleCardProps) {
+const RoleCard = memo(function RoleCard({ role, selected, onSelect, disabled }: RoleCardProps) {
   return (
-    <Animated.View
-      entering={FadeInDown.delay(200 + index * 50).duration(300)}
+    <Pressable
+      style={({ pressed }) => [
+        styles.roleCard,
+        selected && styles.roleCardSelected,
+        pressed && !disabled && styles.roleCardPressed,
+        disabled && styles.roleCardDisabled,
+      ]}
+      onPress={onSelect}
+      disabled={disabled}
     >
-      <Pressable
-        style={({ pressed }) => [
-          styles.roleCard,
-          selected && styles.roleCardSelected,
-          pressed && styles.roleCardPressed,
-        ]}
-        onPress={onSelect}
-      >
-        <View style={styles.roleCardContent}>
-          <View style={[styles.roleIconContainer, { backgroundColor: role.bgColor }]}>
-            <Ionicons
-              name={role.icon as keyof typeof Ionicons.glyphMap}
-              size={24}
-              color={role.color}
-            />
-          </View>
-          <View style={styles.roleInfo}>
-            <Text style={[styles.roleLabel, selected && styles.roleLabelSelected]}>{role.label}</Text>
-            <Text style={styles.roleDescription}>{role.description}</Text>
-          </View>
-          <View style={[styles.roleCheckbox, selected && styles.roleCheckboxSelected]}>
-            {selected && <Ionicons name="checkmark" size={16} color={COLORS.white} />}
-          </View>
+      <View style={styles.roleCardContent}>
+        <View style={[styles.roleIconContainer, { backgroundColor: role.bgColor }]}>
+          <Ionicons name={role.icon} size={20} color={role.color} />
         </View>
-      </Pressable>
-    </Animated.View>
+        <View style={styles.roleInfo}>
+          <Text style={[styles.roleLabel, selected && styles.roleLabelSelected]}>{role.label}</Text>
+          <Text style={styles.roleDescription}>{role.description}</Text>
+        </View>
+        <View style={[styles.roleCheckbox, selected && styles.roleCheckboxSelected]}>
+          {selected && <Ionicons name="checkmark" size={14} color={COLORS.white} />}
+        </View>
+      </View>
+    </Pressable>
   );
 });
 
@@ -234,11 +168,7 @@ const PreviewCard = memo(function PreviewCard({ firstName, lastName, email, sele
   };
 
   return (
-    <Animated.View
-      style={styles.previewCard}
-      entering={FadeInDown.delay(150).duration(400).springify()}
-      layout={Layout.springify()}
-    >
+    <View style={styles.previewCard}>
       <Text style={styles.previewLabel}>Vista previa del usuario</Text>
       <View style={styles.previewContent}>
         <View style={styles.previewAvatarContainer}>
@@ -266,7 +196,7 @@ const PreviewCard = memo(function PreviewCard({ firstName, lastName, email, sele
           </View>
         </View>
       </View>
-    </Animated.View>
+    </View>
   );
 });
 
@@ -300,7 +230,6 @@ export default function EditUserScreen() {
     try {
       const userData = await getUser(token, id);
       setOriginalUser(userData);
-      // Populate form with user data
       setEmail(userData.email);
       setFirstName(userData.first_name);
       setLastName(userData.last_name);
@@ -320,24 +249,20 @@ export default function EditUserScreen() {
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    // Email validation
     if (!email.trim()) {
       newErrors.email = 'El correo electronico es requerido';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = 'Ingresa un correo electronico valido';
     }
 
-    // First name validation
     if (!firstName.trim()) {
       newErrors.firstName = 'El nombre es requerido';
     }
 
-    // Last name validation
     if (!lastName.trim()) {
       newErrors.lastName = 'El apellido es requerido';
     }
 
-    // Role validation
     if (!selectedRole) {
       newErrors.role = 'Selecciona un rol para el usuario';
     }
@@ -360,7 +285,6 @@ export default function EditUserScreen() {
   const handleSubmit = async () => {
     if (!validateForm() || !originalUser) return;
 
-    // Check if trying to deactivate self
     if (currentUser?.id === originalUser.id && !isActive) {
       Alert.alert('Error', 'No puedes desactivar tu propia cuenta.');
       return;
@@ -376,7 +300,6 @@ export default function EditUserScreen() {
         is_active?: boolean;
       } = {};
 
-      // Only include changed fields
       if (email.trim() !== originalUser.email) {
         updateData.email = email.trim();
       }
@@ -438,7 +361,7 @@ export default function EditUserScreen() {
   if (isLoading) {
     return (
       <View style={styles.webContainer}>
-        <View style={styles.webCard}>
+        <View style={styles.loadingWrapper}>
           <LoadingState />
         </View>
       </View>
@@ -448,8 +371,7 @@ export default function EditUserScreen() {
   if (loadError || !originalUser) {
     return (
       <View style={styles.webContainer}>
-        <View style={styles.webCard}>
-          <WebHeader title="Editar Usuario" subtitle="Error al cargar" />
+        <View style={styles.errorWrapper}>
           <ErrorState error={loadError || 'Usuario no encontrado'} onRetry={fetchUser} />
         </View>
       </View>
@@ -465,54 +387,82 @@ export default function EditUserScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Animated.View style={styles.webCard} entering={FadeIn.duration(400)}>
-          {/* Header */}
-          <WebHeader
-            title="Editar Usuario"
-            subtitle={`ID: ${originalUser.id.slice(0, 8)}...`}
-          />
+        {/* Header */}
+        <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+          <View style={styles.headerLeft}>
+            <Pressable
+              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
+            </Pressable>
+            <View style={styles.headerIconContainer}>
+              <Ionicons name="create" size={24} color={COLORS.primary} />
+            </View>
+            <View>
+              <Text style={styles.pageTitle}>Editar Usuario</Text>
+              <Text style={styles.pageSubtitle}>ID: {originalUser.id.slice(0, 8)}...</Text>
+            </View>
+          </View>
+          <View style={styles.headerActions}>
+            <Pressable
+              style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
+              onPress={handleCancel}
+              disabled={saving}
+            >
+              <Text style={styles.cancelButtonText}>Cancelar</Text>
+            </Pressable>
+            {!isDeleted && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  pressed && styles.submitButtonPressed,
+                  (saving || !hasChanges()) && styles.buttonDisabled,
+                ]}
+                onPress={handleSubmit}
+                disabled={saving || !hasChanges()}
+              >
+                {saving ? (
+                  <ActivityIndicator color={COLORS.white} size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark" size={18} color={COLORS.white} />
+                    <Text style={styles.submitButtonText}>Guardar</Text>
+                  </>
+                )}
+              </Pressable>
+            )}
+          </View>
+        </Animated.View>
 
-          {/* User Icon */}
-          <UserIcon />
-
-          {/* Description */}
+        {/* Deleted Warning */}
+        {isDeleted && (
           <Animated.View
-            entering={FadeIn.delay(100).duration(400)}
-            style={styles.descriptionContainer}
+            entering={FadeInDown.delay(50).duration(400)}
+            style={styles.deletedWarning}
           >
-            <Text style={styles.description}>
-              Modifica la informacion del usuario. Los cambios se guardaran cuando presiones el boton &quot;Guardar Cambios&quot;.
+            <Ionicons name="warning" size={20} color={COLORS.danger} />
+            <Text style={styles.deletedWarningText}>
+              Este usuario ha sido eliminado. No es posible editarlo.
             </Text>
           </Animated.View>
+        )}
 
-          {/* Deleted Warning */}
-          {isDeleted && (
-            <Animated.View
-              entering={FadeInDown.delay(120).duration(400)}
-              style={styles.deletedWarning}
-            >
-              <Ionicons name="warning" size={20} color={COLORS.danger} />
-              <Text style={styles.deletedWarningText}>
-                Este usuario ha sido eliminado. No es posible editarlo.
-              </Text>
-            </Animated.View>
-          )}
-
-          {/* Preview */}
-          <PreviewCard
-            firstName={firstName}
-            lastName={lastName}
-            email={email}
-            selectedRole={selectedRole}
-            isActive={isActive}
-          />
-
-          {/* Form - Personal Info */}
-          <Animated.View
-            entering={FadeInDown.delay(200).duration(400).springify()}
-            style={styles.formSection}
+        {/* Two Column Grid */}
+        <View style={styles.webTwoColumnGrid}>
+          {/* Left Column - Informacion Personal */}
+          <Animated.View 
+            style={styles.webCard} 
+            entering={FadeInDown.delay(100).duration(400)}
+            layout={Layout.springify()}
           >
-            <Text style={styles.sectionTitle}>Informacion Personal</Text>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardIconContainer}>
+                <Ionicons name="person-outline" size={20} color={COLORS.primary} />
+              </View>
+              <Text style={styles.cardTitle}>Informacion Personal</Text>
+            </View>
+
             <View style={styles.formRow}>
               <View style={styles.formHalf}>
                 <Input
@@ -566,49 +516,34 @@ export default function EditUserScreen() {
               fullWidth
               editable={!isDeleted}
             />
-          </Animated.View>
 
-          {/* Form - Role Selection */}
-          <Animated.View
-            entering={FadeInDown.delay(250).duration(400).springify()}
-            style={styles.formSection}
-          >
-            <Text style={styles.sectionTitle}>Rol del Usuario</Text>
-            <Text style={styles.sectionDescription}>
-              Selecciona el rol que tendrá el usuario en el sistema
-            </Text>
-            {errors.role && (
-              <Text style={styles.roleError}>{errors.role}</Text>
-            )}
-            <View style={styles.rolesContainer}>
-              {ROLE_OPTIONS.map((role, index) => (
-                <RoleCard
-                  key={role.value}
-                  role={role}
-                  selected={selectedRole === role.value}
-                  onSelect={() => {
-                    if (!isDeleted) {
-                      setSelectedRole(role.value);
-                      if (errors.role) {
-                        setErrors((prev) => ({ ...prev, role: '' }));
-                      }
-                    }
-                  }}
-                  index={index}
-                />
-              ))}
+            {/* Preview Card */}
+            <View style={styles.previewSection}>
+              <PreviewCard
+                firstName={firstName}
+                lastName={lastName}
+                email={email}
+                selectedRole={selectedRole}
+                isActive={isActive}
+              />
             </View>
           </Animated.View>
 
-          {/* Form - Status */}
-          <Animated.View
-            entering={FadeInDown.delay(300).duration(400).springify()}
-            style={styles.formSection}
+          {/* Right Column - Estado */}
+          <Animated.View 
+            style={styles.webCard} 
+            entering={FadeInDown.delay(200).duration(400)}
           >
-            <Text style={styles.sectionTitle}>Estado de la Cuenta</Text>
-            <Text style={styles.sectionDescription}>
-              Activa o desactiva el acceso del usuario al sistema
-            </Text>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardIconContainer}>
+                <Ionicons name="toggle-outline" size={20} color={COLORS.primary} />
+              </View>
+              <View>
+                <Text style={styles.cardTitle}>Estado de la Cuenta</Text>
+                <Text style={styles.cardSubtitle}>Activa o desactiva el acceso del usuario</Text>
+              </View>
+            </View>
+
             <View style={styles.statusToggleContainer}>
               <Pressable
                 style={({ pressed }) => [
@@ -655,73 +590,52 @@ export default function EditUserScreen() {
                 </Text>
               </View>
             )}
+
+            {/* Info Note */}
+            <View style={styles.infoNote}>
+              <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
+              <Text style={styles.infoNoteText}>
+                Los cambios quedaran registrados en el historial de auditoria del sistema.
+              </Text>
+            </View>
           </Animated.View>
+        </View>
 
-          {/* Info Note */}
-          <Animated.View
-            entering={FadeIn.delay(350).duration(400)}
-            style={styles.infoContainer}
-          >
-            <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
-            <Text style={styles.infoText}>
-              Los cambios quedaran registrados en el historial de auditoria del sistema para fines de seguridad.
-            </Text>
-          </Animated.View>
-
-          {/* Buttons */}
-          {!isDeleted && (
-            <Animated.View
-              entering={FadeInDown.delay(400).duration(400).springify()}
-              style={styles.buttonContainer}
-            >
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.primaryButtonPressed,
-                  (saving || !hasChanges()) && styles.buttonDisabled,
-                ]}
-                onPress={handleSubmit}
-                disabled={saving || !hasChanges()}
-              >
-                {saving ? (
-                  <ActivityIndicator color={COLORS.white} />
-                ) : (
-                  <>
-                    <Ionicons name="save" size={20} color={COLORS.white} />
-                    <Text style={styles.primaryButtonText}>Guardar Cambios</Text>
-                  </>
-                )}
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.secondaryButtonPressed,
-                ]}
-                onPress={handleCancel}
-                disabled={saving}
-              >
-                <Text style={styles.secondaryButtonText}>Cancelar</Text>
-              </Pressable>
-            </Animated.View>
+        {/* Full Width Role Selection */}
+        <Animated.View 
+          style={styles.webFullWidthCard} 
+          entering={FadeInDown.delay(300).duration(400)}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconContainer}>
+              <Ionicons name="people-outline" size={20} color={COLORS.primary} />
+            </View>
+            <View>
+              <Text style={styles.cardTitle}>Rol del Usuario</Text>
+              <Text style={styles.cardSubtitle}>Selecciona el rol que tendrá el usuario en el sistema</Text>
+            </View>
+          </View>
+          {errors.role && (
+            <Text style={styles.roleError}>{errors.role}</Text>
           )}
-
-          {isDeleted && (
-            <Animated.View
-              entering={FadeInDown.delay(400).duration(400).springify()}
-              style={styles.buttonContainer}
-            >
-              <Pressable
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.secondaryButtonPressed,
-                ]}
-                onPress={() => router.back()}
-              >
-                <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
-                <Text style={styles.secondaryButtonText}>Volver</Text>
-              </Pressable>
-            </Animated.View>
-          )}
+          <View style={styles.rolesGrid}>
+            {ROLE_OPTIONS.map((role) => (
+              <RoleCard
+                key={role.value}
+                role={role}
+                selected={selectedRole === role.value}
+                onSelect={() => {
+                  if (!isDeleted) {
+                    setSelectedRole(role.value);
+                    if (errors.role) {
+                      setErrors((prev) => ({ ...prev, role: '' }));
+                    }
+                  }
+                }}
+                disabled={isDeleted}
+              />
+            ))}
+          </View>
         </Animated.View>
       </ScrollView>
     </View>
@@ -729,97 +643,107 @@ export default function EditUserScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Web Layout
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    padding: SPACING.xl,
   },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 640,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeaderRow: {
+  webPageHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 24,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.xl,
+    paddingBottom: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  webBackButton: {
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  backButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
-    marginRight: 16,
+    backgroundColor: COLORS.white,
+    ...SHADOWS.sm,
   },
-  webBackButtonPressed: {
-    backgroundColor: COLORS.border,
+  backButtonPressed: {
+    backgroundColor: COLORS.gray100,
   },
-  webHeaderText: {
-    flex: 1,
+  headerIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  webTitle: {
-    fontSize: 28,
+  pageTitle: {
+    fontSize: 24,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
-  webSubtitle: {
+  pageSubtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    marginTop: 4,
+    marginTop: 2,
     fontFamily: Platform.OS === 'web' ? 'monospace' : undefined,
   },
-
-  // Icon Container
-  iconContainer: {
-    alignItems: 'center',
-    marginBottom: 16,
+  headerActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
   },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 3,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+  cancelButton: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-
-  // Description
-  descriptionContainer: {
-    marginBottom: 20,
+  cancelButtonPressed: {
+    backgroundColor: COLORS.gray100,
   },
-  description: {
+  cancelButtonText: {
     fontSize: 14,
+    fontWeight: '600',
     color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
   },
-
-  // Deleted Warning
+  submitButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    ...SHADOWS.sm,
+  },
+  submitButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  submitButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
   deletedWarning: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.dangerLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    marginBottom: 20,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    gap: SPACING.sm,
+    marginBottom: SPACING.xl,
     borderWidth: 1,
     borderColor: COLORS.danger,
   },
@@ -829,20 +753,78 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontWeight: '500',
   },
-
-  // Preview Card
+  webTwoColumnGrid: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: SPACING.xl,
+  },
+  webCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  webFullWidthCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  cardIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  cardSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  formRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  formHalf: {
+    flex: 1,
+  },
+  inputSpacer: {
+    height: SPACING.md,
+  },
+  previewSection: {
+    marginTop: SPACING.xl,
+    paddingTop: SPACING.lg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
   previewCard: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 24,
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.md,
+    padding: SPACING.lg,
   },
   previewLabel: {
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.textMuted,
     letterSpacing: 0.5,
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   previewContent: {
     flexDirection: 'row',
@@ -871,7 +853,7 @@ const styles = StyleSheet.create({
   },
   previewInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: SPACING.md,
   },
   previewName: {
     fontSize: 16,
@@ -882,12 +864,12 @@ const styles = StyleSheet.create({
   previewEmail: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    marginBottom: 6,
+    marginBottom: SPACING.xs,
   },
   previewBadges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACING.sm,
   },
   previewRoleBadge: {
     paddingHorizontal: 10,
@@ -915,112 +897,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-
-  // Form Sections
-  formSection: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 4,
-  },
-  sectionDescription: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginBottom: 16,
-  },
-  formRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  formHalf: {
-    flex: 1,
-  },
-  inputSpacer: {
-    height: 16,
-  },
-
-  // Role Cards
-  rolesContainer: {
-    gap: 12,
-  },
-  roleCard: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  roleCardSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
-  },
-  roleCardPressed: {
-    opacity: 0.9,
-  },
-  roleCardContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  roleIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roleInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  roleLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  roleLabelSelected: {
-    color: COLORS.primary,
-  },
-  roleDescription: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-  roleCheckbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roleCheckboxSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-  roleError: {
-    fontSize: 12,
-    color: COLORS.danger,
-    marginTop: -8,
-    marginBottom: 12,
-  },
-
-  // Status Toggle
   statusToggleContainer: {
-    gap: 12,
+    gap: SPACING.md,
   },
   statusOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
     borderWidth: 2,
     borderColor: 'transparent',
-    gap: 12,
+    gap: SPACING.md,
   },
   statusOptionActive: {
     borderColor: COLORS.success,
@@ -1036,7 +924,7 @@ const styles = StyleSheet.create({
   statusIconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.white,
@@ -1069,93 +957,119 @@ const styles = StyleSheet.create({
   selfWarning: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
-    gap: 6,
+    marginTop: SPACING.md,
+    gap: SPACING.xs,
   },
   selfWarningText: {
     fontSize: 12,
     color: COLORS.warning,
   },
-
-  // Info Container
-  infoContainer: {
+  infoNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    marginBottom: 24,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+    marginTop: SPACING.lg,
   },
-  infoText: {
+  infoNoteText: {
     flex: 1,
     fontSize: 13,
     color: COLORS.primaryDark,
     lineHeight: 18,
   },
-
-  // Buttons
-  buttonContainer: {
-    gap: 12,
+  rolesGrid: {
+    gap: SPACING.sm,
   },
-  primaryButton: {
+  roleCard: {
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  roleCardSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
+  roleCardPressed: {
+    opacity: 0.9,
+  },
+  roleCardDisabled: {
+    opacity: 0.6,
+  },
+  roleCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 28,
-    gap: 8,
+    gap: SPACING.md,
   },
-  primaryButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.white,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
+  roleIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
   },
-  secondaryButtonPressed: {
-    backgroundColor: COLORS.border,
+  roleInfo: {
+    flex: 1,
   },
-  secondaryButtonText: {
-    fontSize: 15,
+  roleLabel: {
+    fontSize: 14,
     fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 2,
+  },
+  roleLabelSelected: {
+    color: COLORS.primary,
+  },
+  roleDescription: {
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
-  buttonDisabled: {
-    opacity: 0.5,
+  roleCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  // Loading State
-  loadingContainer: {
+  roleCheckboxSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primary,
+  },
+  roleError: {
+    fontSize: 12,
+    color: COLORS.danger,
+    marginBottom: SPACING.md,
+  },
+  loadingWrapper: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 48,
-    gap: 16,
+    gap: SPACING.md,
   },
   loadingText: {
     fontSize: 14,
     color: COLORS.textSecondary,
   },
-
-  // Error State
-  errorContainer: {
+  errorWrapper: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 48,
-    gap: 16,
+    gap: SPACING.md,
   },
   errorIconContainer: {
     width: 80,
@@ -1171,9 +1085,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.button,
     borderWidth: 2,
     borderColor: COLORS.primary,
   },
@@ -1182,26 +1096,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.primary,
   },
-
-  // Access Denied
   accessDeniedContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
+    padding: SPACING.xxxl,
     backgroundColor: COLORS.primaryLight,
   },
   accessDeniedCard: {
     backgroundColor: COLORS.white,
-    borderRadius: 24,
+    borderRadius: RADIUS.xl,
     padding: 48,
     alignItems: 'center',
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...SHADOWS.lg,
   },
   accessDeniedIconContainer: {
     width: 80,
@@ -1210,26 +1118,26 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   accessDeniedTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
   },
   accessDeniedDescription: {
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   accessDeniedButton: {
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 24,
+    paddingHorizontal: SPACING.xl,
     paddingVertical: 14,
-    borderRadius: 28,
+    borderRadius: RADIUS.button,
   },
   accessDeniedButtonText: {
     fontSize: 14,

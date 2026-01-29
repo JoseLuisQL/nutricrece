@@ -16,26 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { Input } from '@components/ui/Input';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-};
 
 // Header Component - Curved green header with logo (matching other modules)
 const Header = memo(function Header() {
@@ -185,7 +168,7 @@ export default function EditNameScreen() {
     );
   });
 
-  // Web Layout - Centered card approach
+  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -193,106 +176,125 @@ export default function EditNameScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webCard}>
-            {/* Header */}
-            <WebHeader />
-
-            {/* Profile Icon */}
-            <ProfileIcon />
-
-            {/* Description */}
-            <Animated.View
-              entering={FadeIn.delay(150).duration(400)}
-              style={styles.descriptionContainer}
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View>
+              <Text style={styles.webTitle}>Editar Nombre</Text>
+              <Text style={styles.webSubtitle}>Actualiza tu nombre y apellido de perfil</Text>
+            </View>
+            <Pressable
+              style={({ pressed }) => [styles.webCancelBtn, pressed && styles.webCancelBtnPressed]}
+              onPress={handleCancel}
             >
-              <Text style={styles.description}>
-                Personaliza tu perfil actualizando tu nombre y apellido. Esta informacion sera visible en tu cuenta.
+              <Ionicons name="close-outline" size={18} color={COLORS.textSecondary} />
+              <Text style={styles.webCancelBtnText}>Cancelar</Text>
+            </Pressable>
+          </Animated.View>
+
+          {/* Preview Card - Full Width */}
+          <Animated.View style={styles.webPreviewCard} entering={FadeInDown.delay(100).duration(400)}>
+            <View style={styles.webPreviewAvatar}>
+              <Text style={styles.webPreviewAvatarText}>{getInitials() || '??'}</Text>
+            </View>
+            <View style={styles.webPreviewInfo}>
+              <Text style={styles.webPreviewName}>
+                {firstName.trim() || 'Nombre'} {lastName.trim() || 'Apellido'}
               </Text>
+              <Text style={styles.webPreviewEmail}>{user?.email}</Text>
+            </View>
+          </Animated.View>
+
+          {/* Two Column Grid */}
+          <View style={styles.webTwoColumnGrid}>
+            {/* Left Column - Form */}
+            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(200).duration(400)}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
+                  <Ionicons name="person-outline" size={20} color={COLORS.primary} />
+                </View>
+                <Text style={styles.webSectionTitle}>Informacion Personal</Text>
+              </View>
+              <View style={styles.webFormGrid}>
+                <View style={styles.webFormField}>
+                  <Input
+                    label="Nombre"
+                    placeholder="Tu nombre"
+                    value={firstName}
+                    onChangeText={(text) => {
+                      setFirstName(text);
+                      if (errors.firstName) {
+                        setErrors((prev) => ({ ...prev, firstName: '' }));
+                      }
+                    }}
+                    errorMessage={errors.firstName}
+                    fullWidth
+                  />
+                </View>
+                <View style={styles.webFormField}>
+                  <Input
+                    label="Apellido"
+                    placeholder="Tu apellido"
+                    value={lastName}
+                    onChangeText={(text) => {
+                      setLastName(text);
+                      if (errors.lastName) {
+                        setErrors((prev) => ({ ...prev, lastName: '' }));
+                      }
+                    }}
+                    errorMessage={errors.lastName}
+                    fullWidth
+                  />
+                </View>
+              </View>
             </Animated.View>
 
-            {/* Preview */}
-            <PreviewCard />
-
-            {/* Form */}
-            <Animated.View
-              entering={FadeInDown.delay(300).duration(400).springify()}
-              style={styles.formContainer}
-            >
-              <Input
-                label="Nombre"
-                placeholder="Tu nombre"
-                value={firstName}
-                onChangeText={(text) => {
-                  setFirstName(text);
-                  if (errors.firstName) {
-                    setErrors((prev) => ({ ...prev, firstName: '' }));
-                  }
-                }}
-                errorMessage={errors.firstName}
-                fullWidth
-              />
-              <View style={styles.inputSpacer} />
-              <Input
-                label="Apellido"
-                placeholder="Tu apellido"
-                value={lastName}
-                onChangeText={(text) => {
-                  setLastName(text);
-                  if (errors.lastName) {
-                    setErrors((prev) => ({ ...prev, lastName: '' }));
-                  }
-                }}
-                errorMessage={errors.lastName}
-                fullWidth
-              />
-            </Animated.View>
-
-            {/* Info Note */}
-            <Animated.View
-              entering={FadeIn.delay(400).duration(400)}
-              style={styles.infoContainer}
-            >
-              <Ionicons name="information-circle" size={18} color={COLORS.primary} />
-              <Text style={styles.infoText}>
-                Tu nombre será visible para otros usuarios en evaluaciones compartidas y en el historial.
-              </Text>
-            </Animated.View>
-
-            {/* Buttons */}
-            <Animated.View
-              entering={FadeInDown.delay(500).duration(400).springify()}
-              style={styles.buttonContainer}
-            >
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.primaryButtonPressed,
-                  loading && styles.buttonDisabled,
-                ]}
-                onPress={handleSave}
-                disabled={loading}
-              >
-                {loading ? (
-                  <ActivityIndicator color={COLORS.white} />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
-                    <Text style={styles.primaryButtonText}>Guardar Cambios</Text>
-                  </>
-                )}
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.secondaryButtonPressed,
-                ]}
-                onPress={handleCancel}
-                disabled={loading}
-              >
-                <Text style={styles.secondaryButtonText}>Cancelar</Text>
-              </Pressable>
+            {/* Right Column - Info */}
+            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(300).duration(400)}>
+              <View style={styles.webSectionHeader}>
+                <View style={[styles.webSectionIcon, { backgroundColor: COLORS.maleLight }]}>
+                  <Ionicons name="information-circle-outline" size={20} color={COLORS.male} />
+                </View>
+                <Text style={styles.webSectionTitle}>Informacion</Text>
+              </View>
+              <View style={styles.webInfoCard}>
+                <Text style={styles.webInfoTitle}>Acerca de tu nombre</Text>
+                <Text style={styles.webInfoText}>
+                  Tu nombre será visible para otros usuarios en evaluaciones compartidas y en el historial de evaluaciones.
+                </Text>
+              </View>
+              <View style={[styles.webInfoCard, { backgroundColor: COLORS.warningLight }]}>
+                <View style={styles.webInfoRow}>
+                  <Ionicons name="shield-checkmark" size={20} color={COLORS.warning} />
+                  <Text style={[styles.webInfoTitle, { color: '#92400E' }]}>Privacidad</Text>
+                </View>
+                <Text style={[styles.webInfoText, { color: '#78350F' }]}>
+                  Solo los usuarios autorizados podran ver tu informacion de perfil.
+                </Text>
+              </View>
             </Animated.View>
           </View>
+
+          {/* Action Button - Full Width */}
+          <Animated.View style={styles.webActionBar} entering={FadeInDown.delay(400).duration(400)}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.webPrimaryButton,
+                pressed && styles.webPrimaryButtonPressed,
+                loading && styles.buttonDisabled,
+              ]}
+              onPress={handleSave}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
+                  <Text style={styles.webPrimaryButtonText}>Guardar Cambios</Text>
+                </>
+              )}
+            </Pressable>
+          </Animated.View>
         </ScrollView>
       </View>
     );
@@ -512,7 +514,7 @@ const styles = StyleSheet.create({
 
   // Preview Card
   previewCard: {
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
@@ -614,7 +616,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     paddingVertical: 14,
     borderRadius: 28,
   },
@@ -630,28 +632,166 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
 
-  // Web Layout - Centered card approach (matching other modules)
+  // Web Layout - Full-width dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    padding: SPACING.xl,
+    paddingBottom: 48,
   },
-  webCard: {
+  webPageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.xl,
+  },
+  webTitle: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  webSubtitle: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  webCancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.gray100,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+  },
+  webCancelBtnPressed: {
+    backgroundColor: COLORS.border,
+  },
+  webCancelBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  webPreviewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 520,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xl,
+    ...SHADOWS.lg,
+  },
+  webPreviewAvatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webPreviewAvatarText: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
+  webPreviewInfo: {
+    flex: 1,
+    marginLeft: SPACING.lg,
+  },
+  webPreviewName: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  webPreviewEmail: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+  },
+  webTwoColumnGrid: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: SPACING.xl,
+  },
+  webColumn: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  webSectionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  webSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  webFormGrid: {
+    gap: SPACING.md,
+  },
+  webFormField: {
+    marginBottom: SPACING.sm,
+  },
+  webInfoCard: {
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  webInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  webInfoTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  webInfoText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  webActionBar: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  webPrimaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+    paddingVertical: 16,
+    borderRadius: RADIUS.button,
+    gap: 8,
+  },
+  webPrimaryButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  webPrimaryButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.white,
   },
   webHeaderRow: {
     flexDirection: 'row',
@@ -664,7 +804,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.gray100,
     marginRight: 16,
   },
   webBackButtonPressed: {
@@ -672,15 +812,5 @@ const styles = StyleSheet.create({
   },
   webHeaderText: {
     flex: 1,
-  },
-  webTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  webSubtitle: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-    marginTop: 4,
   },
 });

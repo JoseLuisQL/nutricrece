@@ -14,33 +14,10 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { getUser, deleteUser } from '@services/userService';
+import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
 import type { AdminUser, UserRole } from '@/types';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  info: '#3B82F6',
-  infoLight: '#DBEAFE',
-  warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  purple: '#8B5CF6',
-  purpleLight: '#EDE9FE',
-};
-
-const ROLE_CONFIG: Record<UserRole, { label: string; color: string; bgColor: string; icon: string }> = {
+const ROLE_CONFIG: Record<UserRole, { label: string; color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap }> = {
   admin: { label: 'Administrador', color: COLORS.purple, bgColor: COLORS.purpleLight, icon: 'shield' },
   parent: { label: 'Padre/Madre', color: COLORS.primary, bgColor: COLORS.primaryLight, icon: 'people' },
   health_tech: { label: 'Tecnico de Salud', color: COLORS.info, bgColor: COLORS.infoLight, icon: 'medical' },
@@ -67,29 +44,6 @@ function formatDateTime(dateString: string): string {
     minute: '2-digit',
   });
 }
-
-// Web Header Component
-interface WebHeaderProps {
-  title: string;
-  subtitle: string;
-}
-
-const WebHeader = memo(function WebHeader({ title, subtitle }: WebHeaderProps) {
-  return (
-    <View style={styles.webHeaderRow}>
-      <Pressable
-        style={({ pressed }) => [styles.webBackButton, pressed && styles.webBackButtonPressed]}
-        onPress={() => router.back()}
-      >
-        <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
-      </Pressable>
-      <View style={styles.webHeaderText}>
-        <Text style={styles.webTitle}>{title}</Text>
-        <Text style={styles.webSubtitle}>{subtitle}</Text>
-      </View>
-    </View>
-  );
-});
 
 // Status Badge Component
 interface StatusBadgeProps {
@@ -275,7 +229,7 @@ export default function UserDetailScreen() {
   if (isLoading) {
     return (
       <View style={styles.webContainer}>
-        <View style={styles.webCard}>
+        <View style={styles.loadingWrapper}>
           <LoadingState />
         </View>
       </View>
@@ -285,8 +239,7 @@ export default function UserDetailScreen() {
   if (error || !user) {
     return (
       <View style={styles.webContainer}>
-        <View style={styles.webCard}>
-          <WebHeader title="Detalle de Usuario" subtitle="Error al cargar" />
+        <View style={styles.errorWrapper}>
           <ErrorState error={error || 'Usuario no encontrado'} onRetry={fetchUser} />
         </View>
       </View>
@@ -303,41 +256,91 @@ export default function UserDetailScreen() {
         contentContainerStyle={styles.webScrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View style={styles.webCard} entering={FadeIn.duration(400)}>
-          {/* Header */}
-          <WebHeader
-            title="Detalle de Usuario"
-            subtitle={`ID: ${user.id.slice(0, 8)}...`}
-          />
+        {/* Header */}
+        <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+          <View style={styles.headerLeft}>
+            <Pressable
+              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
+            </Pressable>
+            <View style={styles.headerIconContainer}>
+              <Ionicons name="person" size={24} color={COLORS.primary} />
+            </View>
+            <View>
+              <Text style={styles.pageTitle}>Detalle de Usuario</Text>
+              <Text style={styles.pageSubtitle}>ID: {user.id.slice(0, 8)}...</Text>
+            </View>
+          </View>
+          <View style={styles.headerActions}>
+            {!isDeleted && (
+              <>
+                <Pressable
+                  style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}
+                  onPress={() => router.push(`/admin/edit-user?id=${user.id}`)}
+                >
+                  <Ionicons name="create-outline" size={18} color={COLORS.info} />
+                  <Text style={styles.editButtonText}>Editar</Text>
+                </Pressable>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.deleteButtonHeader,
+                    pressed && styles.deleteButtonHeaderPressed,
+                    isDeleting && styles.buttonDisabled,
+                  ]}
+                  onPress={handleDelete}
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? (
+                    <ActivityIndicator size="small" color={COLORS.danger} />
+                  ) : (
+                    <>
+                      <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                      <Text style={styles.deleteButtonHeaderText}>Eliminar</Text>
+                    </>
+                  )}
+                </Pressable>
+              </>
+            )}
+          </View>
+        </Animated.View>
 
-          {/* User Avatar and Name */}
-          <Animated.View
-            style={styles.profileSection}
+        {/* Two Column Grid */}
+        <View style={styles.webTwoColumnGrid}>
+          {/* Left Column - Perfil */}
+          <Animated.View 
+            style={styles.webCard} 
             entering={FadeInDown.delay(100).duration(400)}
             layout={Layout.springify()}
           >
-            <View style={[styles.avatarContainer, isDeleted && styles.avatarContainerDeleted]}>
-              <View style={[styles.avatarInner, isDeleted && styles.avatarInnerDeleted]}>
-                <Text style={styles.avatarText}>{initials}</Text>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardIconContainer}>
+                <Ionicons name="person-circle-outline" size={20} color={COLORS.primary} />
+              </View>
+              <Text style={styles.cardTitle}>Perfil</Text>
+            </View>
+
+            {/* Profile Avatar */}
+            <View style={styles.profileSection}>
+              <View style={[styles.avatarContainer, isDeleted && styles.avatarContainerDeleted]}>
+                <View style={[styles.avatarInner, isDeleted && styles.avatarInnerDeleted]}>
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </View>
+              </View>
+              <Text style={[styles.userName, isDeleted && styles.userNameDeleted]}>
+                {user.first_name} {user.last_name}
+              </Text>
+              <Text style={styles.userEmail}>{user.email}</Text>
+              <View style={styles.statusContainer}>
+                <StatusBadge isActive={user.is_active} isDeleted={isDeleted} />
               </View>
             </View>
-            <Text style={[styles.userName, isDeleted && styles.userNameDeleted]}>
-              {user.first_name} {user.last_name}
-            </Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
-            <View style={styles.statusContainer}>
-              <StatusBadge isActive={user.is_active} isDeleted={isDeleted} />
-            </View>
-          </Animated.View>
 
-          {/* Role Badge */}
-          <Animated.View
-            style={styles.roleSection}
-            entering={FadeInDown.delay(150).duration(400)}
-          >
+            {/* Role Badge */}
             <View style={[styles.roleBadgeLarge, { backgroundColor: roleConfig.bgColor }]}>
               <View style={[styles.roleIconLarge, { backgroundColor: roleConfig.color }]}>
-                <Ionicons name={roleConfig.icon as keyof typeof Ionicons.glyphMap} size={24} color={COLORS.white} />
+                <Ionicons name={roleConfig.icon} size={24} color={COLORS.white} />
               </View>
               <View style={styles.roleInfo}>
                 <Text style={[styles.roleLabelLarge, { color: roleConfig.color }]}>{roleConfig.label}</Text>
@@ -346,12 +349,18 @@ export default function UserDetailScreen() {
             </View>
           </Animated.View>
 
-          {/* User Information */}
-          <Animated.View
-            style={styles.infoSection}
+          {/* Right Column - Info de Cuenta */}
+          <Animated.View 
+            style={styles.webCard} 
             entering={FadeInDown.delay(200).duration(400)}
           >
-            <Text style={styles.sectionTitle}>Informacion de la Cuenta</Text>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardIconContainer}>
+                <Ionicons name="information-circle-outline" size={20} color={COLORS.primary} />
+              </View>
+              <Text style={styles.cardTitle}>Informacion de la Cuenta</Text>
+            </View>
+
             <View style={styles.infoCard}>
               <InfoRow
                 icon="calendar-outline"
@@ -377,43 +386,9 @@ export default function UserDetailScreen() {
                 iconBgColor={COLORS.warningLight}
               />
             </View>
-          </Animated.View>
 
-          {/* Consent Information */}
-          <Animated.View
-            style={styles.infoSection}
-            entering={FadeInDown.delay(250).duration(400)}
-          >
-            <Text style={styles.sectionTitle}>Consentimiento y Privacidad</Text>
-            <View style={styles.infoCard}>
-              <InfoRow
-                icon={user.consent_given ? 'checkmark-circle' : 'close-circle'}
-                label="Consentimiento GDPR"
-                value={user.consent_given ? 'Otorgado' : 'No otorgado'}
-                iconColor={user.consent_given ? COLORS.success : COLORS.danger}
-                iconBgColor={user.consent_given ? COLORS.successLight : COLORS.dangerLight}
-              />
-              {user.consent_date && (
-                <>
-                  <View style={styles.divider} />
-                  <InfoRow
-                    icon="document-text-outline"
-                    label="Fecha de Consentimiento"
-                    value={formatDate(user.consent_date)}
-                    iconColor={COLORS.success}
-                    iconBgColor={COLORS.successLight}
-                  />
-                </>
-              )}
-            </View>
-          </Animated.View>
-
-          {/* Deleted Information */}
-          {isDeleted && user.deleted_at && (
-            <Animated.View
-              style={styles.deletedSection}
-              entering={FadeInDown.delay(300).duration(400)}
-            >
+            {/* Deleted Info if applicable */}
+            {isDeleted && user.deleted_at && (
               <View style={styles.deletedCard}>
                 <View style={styles.deletedIconContainer}>
                   <Ionicons name="trash" size={24} color={COLORS.danger} />
@@ -425,64 +400,65 @@ export default function UserDetailScreen() {
                   </Text>
                 </View>
               </View>
-            </Animated.View>
-          )}
-
-          {/* Action Buttons */}
-          <Animated.View
-            style={styles.buttonContainer}
-            entering={FadeInDown.delay(350).duration(400)}
-          >
-            <Pressable
-              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-              onPress={() => router.back()}
-            >
-              <Ionicons name="arrow-back" size={20} color={COLORS.primary} />
-              <Text style={styles.backButtonText}>Volver a la Lista</Text>
-            </Pressable>
-
-            {!isDeleted && (
-              <Pressable
-                style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}
-                onPress={() => router.push(`/admin/edit-user?id=${user.id}`)}
-              >
-                <Ionicons name="create-outline" size={20} color={COLORS.info} />
-                <Text style={styles.editButtonText}>Editar Usuario</Text>
-              </Pressable>
-            )}
-
-            {!isDeleted && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.deleteButton,
-                  pressed && styles.deleteButtonPressed,
-                  isDeleting && styles.buttonDisabled,
-                ]}
-                onPress={handleDelete}
-                disabled={isDeleting}
-              >
-                {isDeleting ? (
-                  <ActivityIndicator size="small" color={COLORS.danger} />
-                ) : (
-                  <>
-                    <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
-                    <Text style={styles.deleteButtonText}>Eliminar Usuario</Text>
-                  </>
-                )}
-              </Pressable>
             )}
           </Animated.View>
+        </View>
+
+        {/* Consent Card - Full Width */}
+        <Animated.View 
+          style={styles.webFullWidthCard} 
+          entering={FadeInDown.delay(300).duration(400)}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconContainer}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primary} />
+            </View>
+            <Text style={styles.cardTitle}>Consentimiento y Privacidad</Text>
+          </View>
+
+          <View style={styles.consentGrid}>
+            <View style={styles.consentItem}>
+              <View style={[
+                styles.consentIconContainer,
+                { backgroundColor: user.consent_given ? COLORS.successLight : COLORS.dangerLight }
+              ]}>
+                <Ionicons
+                  name={user.consent_given ? 'checkmark-circle' : 'close-circle'}
+                  size={24}
+                  color={user.consent_given ? COLORS.success : COLORS.danger}
+                />
+              </View>
+              <View>
+                <Text style={styles.consentLabel}>Consentimiento GDPR</Text>
+                <Text style={[
+                  styles.consentValue,
+                  { color: user.consent_given ? COLORS.success : COLORS.danger }
+                ]}>
+                  {user.consent_given ? 'Otorgado' : 'No otorgado'}
+                </Text>
+              </View>
+            </View>
+
+            {user.consent_date && (
+              <View style={styles.consentItem}>
+                <View style={[styles.consentIconContainer, { backgroundColor: COLORS.successLight }]}>
+                  <Ionicons name="document-text-outline" size={24} color={COLORS.success} />
+                </View>
+                <View>
+                  <Text style={styles.consentLabel}>Fecha de Consentimiento</Text>
+                  <Text style={styles.consentValue}>{formatDate(user.consent_date)}</Text>
+                </View>
+              </View>
+            )}
+          </View>
 
           {/* Info Note */}
-          <Animated.View
-            entering={FadeIn.delay(400).duration(400)}
-            style={styles.infoNote}
-          >
+          <View style={styles.infoNote}>
             <Ionicons name="information-circle" size={18} color={COLORS.primary} />
             <Text style={styles.infoNoteText}>
               Los usuarios eliminados se mantienen en el sistema por razones de auditoria y pueden ser vistos activando el filtro "Incluir eliminados" en la lista de usuarios.
             </Text>
-          </Animated.View>
+          </View>
         </Animated.View>
       </ScrollView>
     </View>
@@ -490,65 +466,146 @@ export default function UserDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Web Layout
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.gray50,
   },
   webScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    padding: SPACING.xl,
   },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 640,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeaderRow: {
+  webPageHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 24,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.xl,
+    paddingBottom: SPACING.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  webBackButton: {
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  backButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
-    marginRight: 16,
+    backgroundColor: COLORS.white,
+    ...SHADOWS.sm,
   },
-  webBackButtonPressed: {
-    backgroundColor: COLORS.border,
+  backButtonPressed: {
+    backgroundColor: COLORS.gray100,
   },
-  webHeaderText: {
-    flex: 1,
+  headerIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  webTitle: {
-    fontSize: 28,
+  pageTitle: {
+    fontSize: 24,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
-  webSubtitle: {
+  pageSubtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    marginTop: 4,
+    marginTop: 2,
     fontFamily: Platform.OS === 'web' ? 'monospace' : undefined,
   },
-
-  // Profile Section
+  headerActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.infoLight,
+    borderWidth: 1,
+    borderColor: COLORS.info,
+  },
+  editButtonPressed: {
+    backgroundColor: COLORS.info,
+  },
+  editButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.info,
+  },
+  deleteButtonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.dangerLight,
+    borderWidth: 1,
+    borderColor: COLORS.danger,
+  },
+  deleteButtonHeaderPressed: {
+    backgroundColor: COLORS.danger,
+  },
+  deleteButtonHeaderText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.danger,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
+  },
+  webTwoColumnGrid: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: SPACING.xl,
+  },
+  webCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  webFullWidthCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    ...SHADOWS.md,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  cardIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
   profileSection: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   avatarContainer: {
     width: 96,
@@ -557,7 +614,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: SPACING.md,
   },
   avatarContainerDeleted: {
     backgroundColor: COLORS.grayLight,
@@ -579,7 +636,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   userName: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: 4,
@@ -592,7 +649,7 @@ const styles = StyleSheet.create({
   userEmail: {
     fontSize: 15,
     color: COLORS.textSecondary,
-    marginBottom: 12,
+    marginBottom: SPACING.sm,
   },
   statusContainer: {
     alignItems: 'center',
@@ -614,22 +671,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-
-  // Role Section
-  roleSection: {
-    marginBottom: 24,
-  },
   roleBadgeLarge: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
-    padding: 16,
-    gap: 16,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    gap: SPACING.md,
   },
   roleIconLarge: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -645,32 +697,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
   },
-
-  // Info Section
-  infoSection: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 12,
-  },
   infoCard: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 4,
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xs,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    gap: 12,
+    padding: SPACING.md,
+    gap: SPACING.md,
   },
   infoIconContainer: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -690,27 +731,23 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: COLORS.border,
-    marginHorizontal: 12,
-  },
-
-  // Deleted Section
-  deletedSection: {
-    marginBottom: 24,
+    marginHorizontal: SPACING.md,
   },
   deletedCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.dangerLight,
-    borderRadius: 16,
-    padding: 16,
-    gap: 16,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    marginTop: SPACING.lg,
     borderWidth: 1,
     borderColor: COLORS.danger,
   },
   deletedIconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
@@ -728,85 +765,40 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
   },
-
-  // Button Container
-  buttonContainer: {
+  consentGrid: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
+    gap: SPACING.xl,
+    marginBottom: SPACING.lg,
   },
-  backButton: {
-    flex: 1,
+  consentItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primaryLight,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+    gap: SPACING.md,
   },
-  backButtonPressed: {
-    backgroundColor: COLORS.primary,
-  },
-  backButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
-  editButton: {
-    flex: 1,
-    flexDirection: 'row',
+  consentIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.infoLight,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    borderWidth: 2,
-    borderColor: COLORS.info,
   },
-  editButtonPressed: {
-    backgroundColor: COLORS.info,
+  consentLabel: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginBottom: 2,
   },
-  editButtonText: {
+  consentValue: {
     fontSize: 15,
     fontWeight: '600',
-    color: COLORS.info,
+    color: COLORS.textPrimary,
   },
-  deleteButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.dangerLight,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    borderWidth: 2,
-    borderColor: COLORS.danger,
-  },
-  deleteButtonPressed: {
-    backgroundColor: COLORS.danger,
-  },
-  deleteButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.danger,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-
-  // Info Note
   infoNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: SPACING.sm,
   },
   infoNoteText: {
     flex: 1,
@@ -814,27 +806,31 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     lineHeight: 18,
   },
-
-  // Loading State
-  loadingContainer: {
+  loadingWrapper: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 48,
-    gap: 16,
+    gap: SPACING.md,
   },
   loadingText: {
     fontSize: 14,
     color: COLORS.textSecondary,
   },
-
-  // Error State
-  errorContainer: {
+  errorWrapper: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 48,
-    gap: 16,
+    gap: SPACING.md,
   },
   errorIconContainer: {
     width: 80,
@@ -850,9 +846,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.button,
     borderWidth: 2,
     borderColor: COLORS.primary,
   },
@@ -861,26 +857,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.primary,
   },
-
-  // Access Denied
   accessDeniedContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
+    padding: SPACING.xxxl,
     backgroundColor: COLORS.primaryLight,
   },
   accessDeniedCard: {
     backgroundColor: COLORS.white,
-    borderRadius: 24,
+    borderRadius: RADIUS.xl,
     padding: 48,
     alignItems: 'center',
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...SHADOWS.lg,
   },
   accessDeniedIconContainer: {
     width: 80,
@@ -889,26 +879,26 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   accessDeniedTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
   },
   accessDeniedDescription: {
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 24,
+    marginBottom: SPACING.xl,
   },
   accessDeniedButton: {
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 24,
+    paddingHorizontal: SPACING.xl,
     paddingVertical: 14,
-    borderRadius: 28,
+    borderRadius: RADIUS.button,
   },
   accessDeniedButtonText: {
     fontSize: 14,

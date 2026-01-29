@@ -12,44 +12,25 @@ import {
 import { router, useFocusEffect, Href } from 'expo-router';
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import {
+  COLORS,
+  SHADOWS,
+  RADIUS,
+  SPACING,
+  calculateAge,
+  getGenderColors,
+  ChildAvatar,
+  EmptyState,
+  ActionButton,
+  InfoTip,
+} from '@components/children';
 import type { Child, ChildrenListResponse } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryDark: '#1E6B5E',
-  primaryLight: '#E8F5F0',
-  white: '#FFFFFF',
-  black: '#1A1A1A',
-  gray: '#6B7280',
-  grayLight: '#F3F4F6',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  male: '#3B82F6',
-  maleLight: '#DBEAFE',
-  female: '#EC4899',
-  femaleLight: '#FCE7F3',
-};
-
-function calculateAge(birthDate: string): number {
-  const today = new Date();
-  const birth = new Date(birthDate);
-  let age = today.getFullYear() - birth.getFullYear();
-  const monthDiff = today.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age;
-}
-
-// Header Component - Curved green header with logo (matching results module)
+// Header Component - Mobile only
 const Header = memo(function Header() {
   return (
     <View style={styles.header}>
@@ -62,7 +43,63 @@ const Header = memo(function Header() {
   );
 });
 
-// Child Card Component - Clean horizontal layout
+// Child Card for Grid (Web)
+interface WebChildCardProps {
+  child: Child;
+  onPress: () => void;
+  delay?: number;
+}
+
+const WebChildCard = memo(function WebChildCard({ child, onPress, delay = 0 }: WebChildCardProps) {
+  const [isHovered, setIsHovered] = useState(false);
+  const age = calculateAge(child.birth_date);
+  const { main, light, label, icon } = getGenderColors(child.gender);
+
+  return (
+    <Animated.View style={styles.webCardWrapper} entering={FadeInDown.delay(delay).duration(400)}>
+      <Pressable
+        style={[
+          styles.webChildCard,
+          isHovered && styles.webChildCardHover,
+        ]}
+        onPress={onPress}
+        onHoverIn={() => setIsHovered(true)}
+        onHoverOut={() => setIsHovered(false)}
+        accessibilityRole="button"
+        accessibilityLabel={`Ver detalles de ${child.name}`}
+      >
+        {/* Avatar */}
+        <View style={[styles.webAvatarContainer, { backgroundColor: light }]}>
+          <View style={[styles.webAvatar, { backgroundColor: main }]}>
+            <Ionicons name={icon} size={28} color={COLORS.white} />
+          </View>
+        </View>
+
+        {/* Info */}
+        <View style={styles.webCardContent}>
+          <Text style={styles.webChildName} numberOfLines={1}>{child.name}</Text>
+          <Text style={styles.webChildDetails}>
+            {age} {age === 1 ? 'año' : 'años'} · {label}
+          </Text>
+        </View>
+
+        {/* Action */}
+        <View style={[styles.webViewButton, isHovered && styles.webViewButtonHover]}>
+          <Text style={[styles.webViewButtonText, isHovered && styles.webViewButtonTextHover]}>
+            Ver perfil
+          </Text>
+          <Ionicons 
+            name="arrow-forward" 
+            size={14} 
+            color={isHovered ? COLORS.white : COLORS.primary} 
+          />
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+});
+
+// Child Card for List (Mobile)
 interface ChildCardProps {
   child: Child;
   onPress: () => void;
@@ -70,49 +107,48 @@ interface ChildCardProps {
 
 const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
   const age = calculateAge(child.birth_date);
-  const isMale = child.gender === 'male';
-  const genderColor = isMale ? COLORS.male : COLORS.female;
+  const { main, label } = getGenderColors(child.gender);
 
   return (
     <Pressable
       style={({ pressed }) => [styles.childCard, pressed && styles.childCardPressed]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Ver detalles de ${child.name}`}
     >
-      <View style={[styles.avatar, { backgroundColor: genderColor }]}>
-        <Ionicons name={isMale ? 'male' : 'female'} size={20} color={COLORS.white} />
+      <View style={[styles.avatar, { backgroundColor: main }]}>
+        <Ionicons name={child.gender === 'male' ? 'male' : 'female'} size={20} color={COLORS.white} />
       </View>
       <View style={styles.childInfo}>
         <Text style={styles.childName} numberOfLines={1}>{child.name}</Text>
         <Text style={styles.childDetails}>
-          {age} {age === 1 ? 'año' : 'años'} - {isMale ? 'Niño' : 'Niña'}
+          {age} {age === 1 ? 'año' : 'años'} · {label}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
+      <View style={styles.chevronContainer}>
+        <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
+      </View>
     </Pressable>
   );
 });
 
-// Empty State Component - Updated to match results module style
-const EmptyState = memo(function EmptyState({ onAddChild }: { onAddChild: () => void }) {
+// Stats Card Component
+interface StatsCardProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  value: string | number;
+  label: string;
+  color?: string;
+}
+
+const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.primary }: StatsCardProps) {
   return (
-    <Animated.View style={styles.emptyContainer} entering={FadeIn.duration(400)}>
-      <View style={styles.emptyIconContainer}>
-        <View style={styles.emptyIconCircle}>
-          <Ionicons name="people-outline" size={40} color={COLORS.primary} />
-        </View>
+    <View style={styles.statsCard}>
+      <View style={[styles.statsIconContainer, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon} size={24} color={color} />
       </View>
-      <Text style={styles.emptyTitle}>No tienes niños registrados</Text>
-      <Text style={styles.emptySubtitle}>
-        Agrega a tus hijos para comenzar a realizar evaluaciones de anemia.
-      </Text>
-      <Pressable
-        style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}
-        onPress={onAddChild}
-      >
-        <Ionicons name="add" size={20} color={COLORS.white} />
-        <Text style={styles.primaryButtonText}>Agregar Nino</Text>
-      </Pressable>
-    </Animated.View>
+      <Text style={styles.statsValue}>{value}</Text>
+      <Text style={styles.statsLabel}>{label}</Text>
+    </View>
   );
 });
 
@@ -125,9 +161,7 @@ export default function ChildrenScreen() {
   const media = useMedia();
 
   const fetchChildren = useCallback(async (showLoading = true) => {
-    if (showLoading) {
-      setIsLoading(true);
-    }
+    if (showLoading) setIsLoading(true);
     setError(null);
 
     try {
@@ -141,7 +175,7 @@ export default function ChildrenScreen() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          setError('Tu sesion ha expirado.');
+          setError('Tu sesión ha expirado.');
           return;
         }
         throw new Error('Error al cargar');
@@ -149,7 +183,7 @@ export default function ChildrenScreen() {
 
       const data: ChildrenListResponse = await response.json();
       setChildren(data.children);
-    } catch (_err) {
+    } catch {
       setError('No se pudieron cargar los niños.');
     } finally {
       setIsLoading(false);
@@ -185,7 +219,7 @@ export default function ChildrenScreen() {
     return (
       <View style={styles.centerContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando...</Text>
+        <Text style={styles.loadingText}>Cargando…</Text>
       </View>
     );
   }
@@ -198,17 +232,20 @@ export default function ChildrenScreen() {
           <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
         </View>
         <Text style={styles.errorText}>{error}</Text>
-        <Pressable
-          style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
-          onPress={() => fetchChildren()}
-        >
-          <Text style={styles.secondaryButtonText}>Reintentar</Text>
-        </Pressable>
+        <ActionButton 
+          label="Reintentar" 
+          onPress={() => fetchChildren()} 
+          variant="secondary"
+        />
       </View>
     );
   }
 
-  // Web Layout - Centered card with grid
+  // Calculate stats
+  const maleCount = children.filter(c => c.gender === 'male').length;
+  const femaleCount = children.filter(c => c.gender === 'female').length;
+
+  // Web Layout - Full width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -216,77 +253,92 @@ export default function ChildrenScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.webCard}>
-            {/* Header */}
-            <View style={styles.webHeader}>
-              <View>
-                <Text style={styles.webTitle}>Mis Niños</Text>
-                <Text style={styles.webSubtitle}>
-                  {children.length} {children.length === 1 ? 'niño registrado' : 'niños registrados'}
-                </Text>
-              </View>
-              <Pressable
-                style={({ pressed }) => [styles.webAddButton, pressed && styles.webAddButtonPressed]}
-                onPress={handleAddChild}
-              >
-                <Ionicons name="add" size={20} color={COLORS.white} />
-                <Text style={styles.webAddButtonText}>Agregar Nino</Text>
-              </Pressable>
+          {/* Page Header */}
+          <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
+            <View style={styles.webTitleSection}>
+              <Text style={styles.webTitle}>Mis Niños</Text>
+              <Text style={styles.webSubtitle}>
+                Gestiona los perfiles de tus hijos y realiza evaluaciones
+              </Text>
             </View>
+            <ActionButton 
+              label="Agregar Niño" 
+              onPress={handleAddChild} 
+              icon="add"
+              size="lg"
+            />
+          </Animated.View>
 
-            {/* Empty state for web */}
-            {children.length === 0 ? (
-              <EmptyState onAddChild={handleAddChild} />
-            ) : (
-              /* Children grid */
-              <View style={styles.webGrid}>
-              {children.map((child) => (
-                  <Pressable
+          {/* Stats Row */}
+          {children.length > 0 && (
+            <Animated.View style={styles.statsRow} entering={FadeInDown.delay(100).duration(400)}>
+              <StatsCard 
+                icon="people" 
+                value={children.length} 
+                label="Niños registrados" 
+              />
+              <StatsCard 
+                icon="male" 
+                value={maleCount} 
+                label="Niños" 
+                color={COLORS.male}
+              />
+              <StatsCard 
+                icon="female" 
+                value={femaleCount} 
+                label="Niñas" 
+                color={COLORS.female}
+              />
+            </Animated.View>
+          )}
+
+          {/* Content */}
+          {children.length === 0 ? (
+            <View style={styles.emptyStateContainer}>
+              <EmptyState
+                icon="people-outline"
+                title="No tienes niños registrados"
+                subtitle="Agrega a tus hijos para comenzar a realizar evaluaciones de anemia preventivas."
+                actionLabel="Agregar Niño"
+                onAction={handleAddChild}
+              />
+            </View>
+          ) : (
+            <>
+              {/* Section Header */}
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Perfiles</Text>
+                <Text style={styles.sectionCount}>{children.length} {children.length === 1 ? 'perfil' : 'perfiles'}</Text>
+              </View>
+
+              {/* Grid */}
+              <View style={[styles.webGrid, { gap: SPACING.xl }]}>
+                {children.map((child, index) => (
+                  <WebChildCard
                     key={child.id}
-                    style={({ pressed }) => [styles.webChildCard, pressed && styles.webChildCardPressed]}
+                    child={child}
                     onPress={() => handleChildPress(child.id)}
-                  >
-                    <View style={[
-                      styles.webAvatar,
-                      { backgroundColor: child.gender === 'male' ? COLORS.male : COLORS.female }
-                    ]}>
-                      <Ionicons
-                        name={child.gender === 'male' ? 'male' : 'female'}
-                        size={28}
-                        color={COLORS.white}
-                      />
-                    </View>
-                    <Text style={styles.webChildName}>{child.name}</Text>
-                    <Text style={styles.webChildDetails}>
-                      {calculateAge(child.birth_date)} años - {child.gender === 'male' ? 'Niño' : 'Niña'}
-                    </Text>
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.webViewButton,
-                        pressed && styles.webViewButtonPressed
-                      ]}
-                      onPress={() => handleChildPress(child.id)}
-                    >
-                      <Text style={styles.webViewButtonText}>Ver detalles</Text>
-                      <Ionicons name="chevron-forward" size={14} color={COLORS.primary} />
-                    </Pressable>
-                  </Pressable>
+                    delay={150 + index * 50}
+                  />
                 ))}
               </View>
-            )}
-          </View>
+
+              {/* Info Footer */}
+              <InfoTip 
+                text="Selecciona un perfil para ver detalles, historial de evaluaciones y realizar nuevas evaluaciones."
+                style={{ marginTop: SPACING.xxxl }}
+              />
+            </>
+          )}
         </ScrollView>
       </View>
     );
   }
 
-  // Mobile Layout - Curved header with floating card (matching results module)
+  // Mobile Layout
   return (
     <View style={styles.container}>
-      {/* Curved Header */}
       <Header />
-
-      {/* Floating Card */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -312,6 +364,8 @@ export default function ChildrenScreen() {
             <Pressable
               style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
               onPress={handleAddChild}
+              accessibilityRole="button"
+              accessibilityLabel="Agregar niño"
             >
               <Ionicons name="add" size={18} color={COLORS.white} />
             </Pressable>
@@ -319,27 +373,29 @@ export default function ChildrenScreen() {
 
           {/* Children List or Empty State */}
           {children.length === 0 ? (
-            <EmptyState onAddChild={handleAddChild} />
+            <EmptyState
+              icon="people-outline"
+              title="No tienes niños registrados"
+              subtitle="Agrega a tus hijos para comenzar a realizar evaluaciones."
+              actionLabel="Agregar Niño"
+              onAction={handleAddChild}
+            />
           ) : (
-            <View style={styles.childrenList}>
-              {children.map((child) => (
-                <ChildCard
-                  key={child.id}
-                  child={child}
-                  onPress={() => handleChildPress(child.id)}
-                />
-              ))}
-            </View>
-          )}
-
-          {/* Info tip */}
-          {children.length > 0 && (
-            <View style={styles.infoContainer}>
-              <Ionicons name="information-circle" size={18} color={COLORS.primary} />
-              <Text style={styles.infoText}>
-                Toca en un niño para ver su perfil y realizar evaluaciones.
-              </Text>
-            </View>
+            <>
+              <View style={styles.childrenList}>
+                {children.map((child) => (
+                  <ChildCard
+                    key={child.id}
+                    child={child}
+                    onPress={() => handleChildPress(child.id)}
+                  />
+                ))}
+              </View>
+              <InfoTip 
+                text="Toca en un niño para ver su perfil y realizar evaluaciones."
+                style={{ marginTop: SPACING.xl }}
+              />
+            </>
           )}
         </Animated.View>
       </ScrollView>
@@ -358,8 +414,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
-    gap: 16,
+    padding: SPACING.xxl,
+    gap: SPACING.lg,
   },
   loadingText: {
     fontSize: 14,
@@ -372,7 +428,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
   },
   errorText: {
     fontSize: 16,
@@ -380,7 +436,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  // Header - Curved green header with logo (matching results module)
+  // Header - Mobile
   header: {
     backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
@@ -395,7 +451,7 @@ const styles = StyleSheet.create({
     height: 70,
   },
 
-  // ScrollView for floating card
+  // ScrollView
   scrollView: {
     flex: 1,
     marginTop: -24,
@@ -404,23 +460,19 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  // Floating Card (matching results module)
+  // Card - Mobile
   card: {
     backgroundColor: COLORS.white,
     marginHorizontal: 16,
-    borderRadius: 24,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    borderRadius: RADIUS.card,
+    padding: SPACING.xxl,
+    ...SHADOWS.lg,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: SPACING.xl,
   },
   cardTitle: {
     fontSize: 22,
@@ -433,7 +485,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Add button (circular for mobile)
+  // Add button - Mobile
   addButton: {
     width: 44,
     height: 44,
@@ -441,32 +493,30 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    ...SHADOWS.md,
   },
   addButtonPressed: {
     backgroundColor: COLORS.primaryDark,
   },
 
-  // Children list container
+  // Children list - Mobile
   childrenList: {
-    gap: 12,
+    gap: SPACING.md,
   },
 
-  // Child Card - Clean horizontal layout
+  // Child Card - Mobile
   childCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 12,
+    backgroundColor: COLORS.gray50,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
   },
   childCardPressed: {
-    backgroundColor: COLORS.border,
+    backgroundColor: COLORS.gray100,
   },
   avatar: {
     width: 44,
@@ -488,217 +538,210 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
   },
-
-  // Info container
-  infoContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    marginTop: 20,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 13,
-    color: COLORS.primaryDark,
-    lineHeight: 18,
-  },
-
-  // Empty State - Updated to match results module
-  emptyContainer: {
-    alignItems: 'center',
-    paddingVertical: 32,
-  },
-  emptyIconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+  chevronContainer: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
-  },
-  emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 3,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
-    maxWidth: 280,
   },
 
-  // Buttons (matching results module style)
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-  },
-  primaryButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  primaryButtonText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    gap: 8,
-  },
-  secondaryButtonPressed: {
-    backgroundColor: COLORS.grayLight,
-  },
-  secondaryButtonText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  // Web Layout - Centered card approach (matching results module)
+  // Web Layout - Full Width Dashboard
   webContainer: {
     flex: 1,
     backgroundColor: COLORS.primaryLight,
   },
   webScrollContent: {
     flexGrow: 1,
-    alignItems: 'center',
-    padding: 32,
-    minHeight: '100%',
+    paddingHorizontal: 48,
+    paddingVertical: 40,
   },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 800,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeader: {
+
+  // Web Page Header
+  webPageHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 32,
+    paddingBottom: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.gray200,
+  },
+  webTitleSection: {
+    flex: 1,
   },
   webTitle: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  webSubtitle: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    lineHeight: 24,
+  },
+
+  // Stats Row
+  statsRow: {
+    flexDirection: 'row',
+    gap: SPACING.xl,
+    marginBottom: 40,
+  },
+  statsCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xxl,
+    alignItems: 'center',
+    ...SHADOWS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  statsIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  statsValue: {
     fontSize: 28,
     fontWeight: '700',
     color: COLORS.textPrimary,
+    marginBottom: 4,
   },
-  webSubtitle: {
-    fontSize: 15,
+  statsLabel: {
+    fontSize: 14,
     color: COLORS.textSecondary,
-    marginTop: 4,
   },
-  webAddButton: {
+
+  // Section Header
+  sectionHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    marginBottom: SPACING.xl,
   },
-  webAddButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  webAddButtonText: {
-    fontSize: 15,
+  sectionTitle: {
+    fontSize: 20,
     fontWeight: '600',
-    color: COLORS.white,
+    color: COLORS.textPrimary,
   },
+  sectionCount: {
+    fontSize: 14,
+    color: COLORS.textMuted,
+  },
+
+  // Web Grid - Responsive
   webGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 20,
-    justifyContent: 'flex-start',
   },
+
+  // Web Child Card Wrapper
+  webCardWrapper: {
+    width: '100%',
+    maxWidth: 320,
+    minWidth: 260,
+    flexGrow: 1,
+    flexBasis: '23%',
+  },
+
+  // Web Child Card
   webChildCard: {
-    width: 220,
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 20,
-    padding: 24,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.xxl,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    height: '100%',
+    ...SHADOWS.sm,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms ease-out',
+      cursor: 'pointer',
+    } : {}),
   },
-  webChildCardPressed: {
-    backgroundColor: COLORS.border,
+  webChildCardHover: {
+    borderColor: COLORS.primary,
+    transform: [{ translateY: -4 }],
+    ...SHADOWS.lg,
   },
-  webAvatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+
+  // Web Avatar
+  webAvatarContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: SPACING.lg,
+  },
+  webAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Web Card Content
+  webCardContent: {
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
   },
   webChildName: {
     fontSize: 18,
     fontWeight: '600',
     color: COLORS.textPrimary,
-    marginBottom: 4,
+    marginBottom: 6,
     textAlign: 'center',
   },
   webChildDetails: {
     fontSize: 14,
     color: COLORS.textSecondary,
-    marginBottom: 16,
     textAlign: 'center',
   },
+
+  // Web View Button
   webViewButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.full,
     backgroundColor: COLORS.primaryLight,
-    gap: 4,
+    gap: 6,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms ease-out',
+    } : {}),
   },
-  webViewButtonPressed: {
+  webViewButtonHover: {
     backgroundColor: COLORS.primary,
   },
   webViewButtonText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: COLORS.primary,
+  },
+  webViewButtonTextHover: {
+    color: COLORS.white,
+  },
+
+  // Empty State Container
+  emptyStateContainer: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    padding: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 400,
+    ...SHADOWS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
   },
 });
