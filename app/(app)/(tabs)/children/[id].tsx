@@ -16,9 +16,10 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   calculateAge,
   formatBirthDate,
   getGenderColors,
@@ -47,7 +48,7 @@ function formatEvalDate(dateString: string): string {
   });
 }
 
-// Info Card Component
+// Info Card Component with neumorphism
 interface InfoCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -56,8 +57,14 @@ interface InfoCardProps {
 }
 
 const InfoCard = memo(function InfoCard({ icon, label, value, color }: InfoCardProps) {
+  const isWebPlatform = Platform.OS === 'web';
+  
   return (
-    <View style={styles.infoCard}>
+    <View style={[
+      styles.infoCard,
+      NEUMORPHISM.raisedSoft,
+      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+    ]}>
       <View style={styles.infoCardIcon}>
         <Ionicons name={icon} size={20} color={COLORS.primary} />
       </View>
@@ -67,7 +74,7 @@ const InfoCard = memo(function InfoCard({ icon, label, value, color }: InfoCardP
   );
 });
 
-// Evaluation Item Component
+// Evaluation Item Component with neumorphic pressed effect
 interface EvalItemProps {
   evaluation: EvaluationResult;
   onPress: () => void;
@@ -76,15 +83,31 @@ interface EvalItemProps {
 
 const EvalItem = memo(function EvalItem({ evaluation, onPress, delay = 0 }: EvalItemProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
   const config = RISK_CONFIG[evaluation.risk_level];
+  const isWebPlatform = Platform.OS === 'web';
+
+  const getWebShadow = () => {
+    if (isPressed) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.raisedSoft;
+    return { boxShadow: '2px 2px 4px rgba(0,0,0,0.05), -2px -2px 4px rgba(255,255,255,0.7)' };
+  };
 
   return (
     <Animated.View entering={FadeInDown.delay(delay).duration(400)}>
       <Pressable
-        style={[styles.evalItem, isHovered && styles.evalItemHover]}
+        style={[
+          styles.evalItem,
+          !isPressed && NEUMORPHISM.raisedSoft,
+          isPressed && NEUMORPHISM.pressed,
+          isHovered && styles.evalItemHover,
+          isWebPlatform && getWebShadow(),
+        ]}
         onPress={onPress}
         onHoverIn={() => setIsHovered(true)}
         onHoverOut={() => setIsHovered(false)}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
         accessibilityRole="button"
         accessibilityLabel={`Ver evaluación del ${formatEvalDate(evaluation.evaluated_at)}`}
       >
@@ -213,12 +236,14 @@ export default function ChildDetailScreen() {
     }
   }, [child?.name, handleDelete]);
 
+  const isWebPlatform = Platform.OS === 'web';
+
   // Loading
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando…</Text>
+        <Text style={styles.loadingText}>Cargando...</Text>
       </View>
     );
   }
@@ -239,11 +264,16 @@ export default function ChildDetailScreen() {
   const age = calculateAge(child.birth_date);
   const { main, label, labelFull, icon } = getGenderColors(child.gender);
 
-  // Delete Modal
+  // Neumorphic Delete Modal with blur backdrop
   const renderDeleteModal = () => (
     <Modal visible={showDeleteModal} transparent animationType="fade">
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowDeleteModal(false)} />
+        <View style={[
+          styles.modalContent,
+          NEUMORPHISM.raised,
+          isWebPlatform && WEB_NEUMORPHISM.card,
+        ]}>
           <View style={styles.modalIcon}>
             <Ionicons name="warning" size={32} color={COLORS.danger} />
           </View>
@@ -252,10 +282,23 @@ export default function ChildDetailScreen() {
             ¿Estás seguro de eliminar a {child.name}? Esta acción no se puede deshacer.
           </Text>
           <View style={styles.modalButtons}>
-            <Pressable style={styles.modalCancelBtn} onPress={() => setShowDeleteModal(false)}>
+            <Pressable 
+              style={[
+                styles.modalCancelBtn,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]} 
+              onPress={() => setShowDeleteModal(false)}
+            >
               <Text style={styles.modalCancelText}>Cancelar</Text>
             </Pressable>
-            <Pressable style={styles.modalDeleteBtn} onPress={handleDelete}>
+            <Pressable 
+              style={[
+                styles.modalDeleteBtn,
+                NEUMORPHISM.raisedSoft,
+              ]} 
+              onPress={handleDelete}
+            >
               <Text style={styles.modalDeleteText}>Eliminar</Text>
             </Pressable>
           </View>
@@ -290,7 +333,11 @@ export default function ChildDetailScreen() {
             {/* Left Column - Profile */}
             <View style={styles.webMainColumn}>
               {/* Profile Card */}
-              <View style={styles.webProfileCard}>
+              <View style={[
+                styles.webProfileCard,
+                NEUMORPHISM.raised,
+                isWebPlatform && WEB_NEUMORPHISM.card,
+              ]}>
                 <View style={styles.webProfileHeader}>
                   <ChildAvatar gender={child.gender} size="xl" />
                   <View style={styles.webProfileInfo}>
@@ -323,7 +370,11 @@ export default function ChildDetailScreen() {
 
               {/* History Section */}
               <Pressable
-                style={({ pressed }) => [styles.historyBtn, pressed && styles.historyBtnPressed]}
+                style={({ pressed }) => [
+                  styles.historyBtn, 
+                  pressed && styles.historyBtnPressed,
+                  NEUMORPHISM.raisedSoft,
+                ]}
                 onPress={handleViewHistory}
               >
                 <View style={styles.historyIconWrap}>
@@ -342,7 +393,11 @@ export default function ChildDetailScreen() {
             {/* Right Column - Evaluations & Actions */}
             <View style={styles.webSideColumn}>
               {/* Recent Evaluations */}
-              <View style={styles.webSideCard}>
+              <View style={[
+                styles.webSideCard,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}>
                 <Text style={styles.webSideCardTitle}>Evaluaciones Recientes</Text>
                 {evaluations.length > 0 ? (
                   <View style={styles.evalList}>
@@ -359,7 +414,11 @@ export default function ChildDetailScreen() {
               </View>
 
               {/* Danger Zone */}
-              <View style={[styles.webSideCard, { borderColor: COLORS.dangerLight }]}>
+              <View style={[
+                styles.webSideCard, 
+                { borderColor: COLORS.dangerLight },
+                NEUMORPHISM.raisedSoft,
+              ]}>
                 <Text style={[styles.webSideCardTitle, { color: COLORS.danger }]}>Zona de peligro</Text>
                 <Text style={styles.webDangerText}>
                   Eliminar este perfil borrará permanentemente todos los datos y evaluaciones asociadas.
@@ -393,7 +452,14 @@ export default function ChildDetailScreen() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View style={styles.mobileCard} entering={FadeIn.duration(400)}>
+        <Animated.View 
+          style={[
+            styles.mobileCard,
+            NEUMORPHISM.raised,
+            isWebPlatform && WEB_NEUMORPHISM.card,
+          ]} 
+          entering={FadeIn.duration(400)}
+        >
           {/* Profile */}
           <View style={styles.profileHeader}>
             <ChildAvatar gender={child.gender} size="lg" />
@@ -408,7 +474,14 @@ export default function ChildDetailScreen() {
           </View>
 
           {/* History */}
-          <Pressable style={({ pressed }) => [styles.historyBtn, pressed && styles.historyBtnPressed]} onPress={handleViewHistory}>
+          <Pressable 
+            style={({ pressed }) => [
+              styles.historyBtn, 
+              pressed && styles.historyBtnPressed,
+              NEUMORPHISM.raisedSoft,
+            ]} 
+            onPress={handleViewHistory}
+          >
             <View style={styles.historyIconWrap}>
               <Ionicons name="time" size={24} color={COLORS.white} />
             </View>
@@ -447,8 +520,8 @@ export default function ChildDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.primaryLight },
-  centerContainer: { flex: 1, backgroundColor: COLORS.primaryLight, justifyContent: 'center', alignItems: 'center', padding: SPACING.xxl, gap: SPACING.lg },
+  container: { flex: 1, backgroundColor: COLORS.neumorphBg },
+  centerContainer: { flex: 1, backgroundColor: COLORS.neumorphBg, justifyContent: 'center', alignItems: 'center', padding: SPACING.xxl, gap: SPACING.lg },
   loadingText: { fontSize: 14, color: COLORS.textSecondary },
   errorIcon: { width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.dangerLight, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.sm },
   errorText: { fontSize: 16, color: COLORS.danger, textAlign: 'center' },
@@ -459,14 +532,14 @@ const styles = StyleSheet.create({
   mobileEditBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   scrollView: { flex: 1, marginTop: -32 },
   scrollContent: { paddingBottom: SPACING.xxxl },
-  mobileCard: { backgroundColor: COLORS.white, marginHorizontal: SPACING.lg, borderRadius: RADIUS.card, padding: SPACING.xxl, ...SHADOWS.lg },
+  mobileCard: { backgroundColor: COLORS.neumorphBg, marginHorizontal: SPACING.lg, borderRadius: RADIUS.card, padding: SPACING.xxl, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
 
   // Web
-  webContainer: { flex: 1, backgroundColor: COLORS.primaryLight },
+  webContainer: { flex: 1, backgroundColor: COLORS.neumorphBg },
   webScrollContent: { flexGrow: 1, paddingHorizontal: 48, paddingVertical: 40 },
   
   // Web Page Header
-  webPageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: COLORS.gray200 },
+  webPageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' },
   webTitleSection: { flex: 1 },
   webTitle: { fontSize: 32, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 8 },
   webSubtitle: { fontSize: 16, color: COLORS.textSecondary, lineHeight: 24 },
@@ -478,19 +551,19 @@ const styles = StyleSheet.create({
   webSideColumn: { flex: 1, maxWidth: 400, gap: SPACING.xl },
 
   // Web Profile Card
-  webProfileCard: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: SPACING.xxl, marginBottom: SPACING.xl, ...SHADOWS.sm, borderWidth: 1, borderColor: COLORS.borderLight },
-  webProfileHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xl, marginBottom: SPACING.xxl, paddingBottom: SPACING.xxl, borderBottomWidth: 1, borderBottomColor: COLORS.gray200 },
+  webProfileCard: { backgroundColor: COLORS.neumorphBg, borderRadius: RADIUS.card, padding: SPACING.xxl, marginBottom: SPACING.xl, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
+  webProfileHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xl, marginBottom: SPACING.xxl, paddingBottom: SPACING.xxl, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' },
   webProfileInfo: { flex: 1 },
   webProfileName: { fontSize: 24, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 4 },
   webProfileMeta: { fontSize: 15, color: COLORS.textSecondary },
   webProfileDetails: { flexDirection: 'row', gap: SPACING.xxl },
   webDetailItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  webDetailIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  webDetailIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center' },
   webDetailLabel: { fontSize: 12, color: COLORS.textMuted, marginBottom: 2 },
   webDetailValue: { fontSize: 15, fontWeight: '600', color: COLORS.textPrimary },
 
   // Web Side Cards
-  webSideCard: { backgroundColor: COLORS.white, borderRadius: RADIUS.card, padding: SPACING.xxl, ...SHADOWS.sm, borderWidth: 1, borderColor: COLORS.borderLight },
+  webSideCard: { backgroundColor: COLORS.neumorphBg, borderRadius: RADIUS.card, padding: SPACING.xxl, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   webSideCardTitle: { fontSize: 16, fontWeight: '600', color: COLORS.textPrimary, marginBottom: SPACING.lg },
   webEmptyEvals: { alignItems: 'center', paddingVertical: SPACING.xxl, gap: SPACING.md },
   webEmptyText: { fontSize: 14, color: COLORS.textMuted },
@@ -501,45 +574,46 @@ const styles = StyleSheet.create({
   profileName: { fontSize: 24, fontWeight: '700', color: COLORS.textPrimary, marginTop: SPACING.lg, marginBottom: SPACING.xs },
   profileMeta: { fontSize: 15, color: COLORS.textSecondary },
 
-  // Info Grid
+  // Info Grid with neumorphism
   infoGrid: { flexDirection: 'row', gap: SPACING.lg, marginBottom: SPACING.xxl },
-  infoCard: { flex: 1, backgroundColor: COLORS.gray50, borderRadius: RADIUS.lg, padding: SPACING.xl, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderLight },
-  infoCardIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.md },
+  infoCard: { flex: 1, backgroundColor: COLORS.neumorphBg, borderRadius: RADIUS.lg, padding: SPACING.xl, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
+  infoCardIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.md },
   infoCardLabel: { fontSize: 12, color: COLORS.textMuted, marginBottom: SPACING.xs, textAlign: 'center' },
   infoCardValue: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary, textAlign: 'center' },
 
   // History Button
-  historyBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary, borderRadius: RADIUS.xl, padding: SPACING.lg, marginBottom: SPACING.xxl, ...(Platform.OS === 'web' ? { cursor: 'pointer', transition: 'background-color 200ms ease-out' } : {}) },
+  historyBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary, borderRadius: RADIUS.xl, padding: SPACING.lg, marginBottom: SPACING.xxl, ...(Platform.OS === 'web' ? { cursor: 'pointer', transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)' } : {}) },
   historyBtnPressed: { backgroundColor: COLORS.primaryDark },
   historyIconWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginRight: SPACING.lg },
   historyTextWrap: { flex: 1 },
   historyTitle: { fontSize: 16, fontWeight: '700', color: COLORS.white, marginBottom: 2 },
   historySub: { fontSize: 13, color: 'rgba(255,255,255,0.8)' },
 
-  // Evaluations
+  // Evaluations with neumorphism
   evalSection: { marginBottom: SPACING.xxl },
   sectionTitle: { fontSize: 16, fontWeight: '600', color: COLORS.textPrimary, marginBottom: SPACING.lg },
   evalList: { gap: SPACING.md },
-  evalItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.gray50, borderRadius: RADIUS.md, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.borderLight, ...(Platform.OS === 'web' ? { cursor: 'pointer', transition: 'all 200ms ease-out' } : {}) },
-  evalItemHover: { backgroundColor: COLORS.gray100, borderColor: COLORS.primary },
+  evalItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.neumorphBg, borderRadius: RADIUS.md, padding: SPACING.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', ...(Platform.OS === 'web' ? { cursor: 'pointer', transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)' } : {}) },
+  evalItemHover: { borderColor: COLORS.primary },
   evalBadge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginRight: SPACING.md },
   evalInfo: { flex: 1 },
   evalDate: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary, marginBottom: 2 },
   evalRisk: { fontSize: 13, fontWeight: '500' },
-  evalArrow: { width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  evalArrow: { width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center' },
 
   // Actions
   actionsRow: { flexDirection: 'row', gap: SPACING.md },
 
-  // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalContent: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.xxl, width: '90%', maxWidth: 400, alignItems: 'center' },
+  // Neumorphic Modal with blur backdrop
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(8px)' } : {}) },
+  modalBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  modalContent: { backgroundColor: COLORS.neumorphBg, borderRadius: RADIUS.card, padding: SPACING.xxl, width: '90%', maxWidth: 400, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   modalIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: COLORS.dangerLight, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.lg },
   modalTitle: { fontSize: 18, fontWeight: '600', color: COLORS.textPrimary, marginBottom: SPACING.sm },
   modalText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.xxl },
   modalButtons: { flexDirection: 'row', gap: SPACING.md, width: '100%' },
-  modalCancelBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.gray300, alignItems: 'center' },
+  modalCancelBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: RADIUS.button, backgroundColor: COLORS.neumorphBg, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   modalCancelText: { fontSize: 15, fontWeight: '500', color: COLORS.textPrimary },
-  modalDeleteBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: RADIUS.sm, backgroundColor: COLORS.danger, alignItems: 'center' },
+  modalDeleteBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: RADIUS.button, backgroundColor: COLORS.danger, alignItems: 'center' },
   modalDeleteText: { fontSize: 15, fontWeight: '500', color: COLORS.white },
 });

@@ -17,9 +17,10 @@ import { useAuthStore } from '@stores/authStore';
 import { TrendChart } from '@components/charts';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   ActionButton,
   InfoTip,
   EmptyState,
@@ -58,7 +59,7 @@ function formatDateTime(dateString: string): string {
   });
 }
 
-// Stats Card Component
+// Stats Card Component with neumorphism
 interface StatsCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   value: string | number;
@@ -67,8 +68,13 @@ interface StatsCardProps {
 }
 
 const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.primary }: StatsCardProps) {
+  const isWebPlatform = Platform.OS === 'web';
   return (
-    <View style={styles.statsCard}>
+    <View style={[
+      styles.statsCard,
+      NEUMORPHISM.raisedSoft,
+      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+    ]}>
       <View style={[styles.statsIconContainer, { backgroundColor: `${color}15` }]}>
         <Ionicons name={icon} size={24} color={color} />
       </View>
@@ -78,7 +84,7 @@ const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.p
   );
 });
 
-// Web Evaluation Card Component
+// Web Evaluation Card Component with neumorphism
 interface WebEvaluationCardProps {
   evaluation: EvaluationResult;
   childName: string;
@@ -93,19 +99,32 @@ const WebEvaluationCard = memo(function WebEvaluationCard({
   delay = 0,
 }: WebEvaluationCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
   const riskConfig = RISK_LEVEL_CONFIG[evaluation.risk_level];
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
+  const isWebPlatform = Platform.OS === 'web';
+
+  const getWebShadow = () => {
+    if (isPressed) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.card;
+    return WEB_NEUMORPHISM.raisedSoft;
+  };
 
   return (
     <Animated.View style={styles.webCardWrapper} entering={FadeInDown.delay(delay).duration(400)}>
       <Pressable
         style={[
           styles.webEvaluationCard,
+          !isPressed && NEUMORPHISM.raisedSoft,
+          isPressed && NEUMORPHISM.pressed,
           isHovered && styles.webEvaluationCardHover,
+          isWebPlatform && getWebShadow(),
         ]}
         onPress={onPress}
         onHoverIn={() => setIsHovered(true)}
         onHoverOut={() => setIsHovered(false)}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
       >
         {/* Left - Risk Icon */}
         <View style={[styles.webEvalIconContainer, { backgroundColor: riskConfig.bgColor }]}>
@@ -147,7 +166,7 @@ const WebEvaluationCard = memo(function WebEvaluationCard({
   );
 });
 
-// Mobile Evaluation Card Component
+// Mobile Evaluation Card Component with neumorphism
 interface EvaluationCardProps {
   evaluation: EvaluationResult;
   childName: string;
@@ -159,13 +178,22 @@ const EvaluationCard = memo(function EvaluationCard({
   childName,
   onPress,
 }: EvaluationCardProps) {
+  const [isPressed, setIsPressed] = useState(false);
   const riskConfig = RISK_LEVEL_CONFIG[evaluation.risk_level];
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
+  const isWebPlatform = Platform.OS === 'web';
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.evaluationCard, pressed && styles.evaluationCardPressed]}
+      style={[
+        styles.evaluationCard,
+        !isPressed && NEUMORPHISM.raisedSoft,
+        isPressed && NEUMORPHISM.pressed,
+        isWebPlatform && (isPressed ? WEB_NEUMORPHISM.pressed : WEB_NEUMORPHISM.raisedSoft),
+      ]}
       onPress={onPress}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
     >
       <View style={styles.evaluationHeader}>
         <View style={[styles.evaluationBadge, { backgroundColor: riskConfig.bgColor }]}>
@@ -206,7 +234,7 @@ const EvaluationCard = memo(function EvaluationCard({
   );
 });
 
-// Filter Chip Component
+// Filter Chip Component with neumorphism
 interface FilterChipProps {
   label: string;
   selected: boolean;
@@ -214,12 +242,14 @@ interface FilterChipProps {
 }
 
 const FilterChip = memo(function FilterChip({ label, selected, onPress }: FilterChipProps) {
+  const isWebPlatform = Platform.OS === 'web';
   return (
     <Pressable
-      style={({ pressed }) => [
+      style={[
         styles.filterChip,
+        !selected && NEUMORPHISM.raisedSoft,
         selected && styles.filterChipSelected,
-        pressed && styles.filterChipPressed
+        isWebPlatform && (!selected ? WEB_NEUMORPHISM.raisedSoft : {}),
       ]}
       onPress={onPress}
     >
@@ -241,7 +271,6 @@ export default function HistoryScreen() {
   const { token } = useAuthStore();
   const media = useMedia();
 
-  // Update selected child when childId param changes
   useEffect(() => {
     if (childId) {
       setSelectedChildId(childId);
@@ -263,7 +292,6 @@ export default function HistoryScreen() {
     return evaluations.filter((e) => e.child_id === selectedChildId);
   }, [evaluations, selectedChildId]);
 
-  // Prepare chart data
   const chartData = useMemo(() => {
     return filteredEvaluations
       .map((e) => ({
@@ -310,7 +338,6 @@ export default function HistoryScreen() {
       const evaluationsData: EvaluationsListResponse = await evaluationsResponse.json();
 
       setChildren(childrenData.children);
-      // Sort evaluations by date descending
       const sorted = [...evaluationsData.evaluations].sort(
         (a, b) => new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime()
       );
@@ -347,7 +374,6 @@ export default function HistoryScreen() {
     router.back();
   }, []);
 
-  // Get selected child name
   const selectedChildName = useMemo(() => {
     if (selectedChildId && childMap[selectedChildId]) {
       return childMap[selectedChildId].name;
@@ -355,7 +381,6 @@ export default function HistoryScreen() {
     return null;
   }, [selectedChildId, childMap]);
 
-  // Stats summary
   const stats = useMemo(() => {
     const total = filteredEvaluations.length;
     const highRisk = filteredEvaluations.filter(e => e.risk_level === 'high').length;
@@ -363,6 +388,8 @@ export default function HistoryScreen() {
     const lowRisk = filteredEvaluations.filter(e => e.risk_level === 'low' || e.risk_level === 'very_low').length;
     return { total, highRisk, mediumRisk, lowRisk };
   }, [filteredEvaluations]);
+
+  const isWebPlatform = Platform.OS === 'web';
 
   // Loading state
   if (isLoading) {
@@ -378,7 +405,7 @@ export default function HistoryScreen() {
   if (error) {
     return (
       <View style={styles.centerContainer}>
-        <View style={styles.errorIconContainer}>
+        <View style={[styles.errorIconContainer, NEUMORPHISM.pressed]}>
           <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
         </View>
         <Text style={styles.errorText}>{error}</Text>
@@ -391,7 +418,7 @@ export default function HistoryScreen() {
     );
   }
 
-  // Web Layout - Full width dashboard
+  // Web Layout with neumorphism
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -435,7 +462,11 @@ export default function HistoryScreen() {
           </Animated.View>
 
           {evaluations.length === 0 ? (
-            <View style={styles.emptyStateContainer}>
+            <View style={[
+              styles.emptyStateContainer,
+              NEUMORPHISM.raised,
+              isWebPlatform && WEB_NEUMORPHISM.card,
+            ]}>
               <EmptyState
                 icon="bar-chart-outline"
                 title="No hay evaluaciones"
@@ -498,7 +529,11 @@ export default function HistoryScreen() {
               )}
 
               {filteredEvaluations.length === 0 ? (
-                <View style={styles.emptyStateContainer}>
+                <View style={[
+                  styles.emptyStateContainer,
+                  NEUMORPHISM.raised,
+                  isWebPlatform && WEB_NEUMORPHISM.card,
+                ]}>
                   <EmptyState
                     icon="bar-chart-outline"
                     title="No hay evaluaciones para este niño"
@@ -511,9 +546,27 @@ export default function HistoryScreen() {
                 <>
                   {/* Trend Chart */}
                   {chartData.length >= 2 && (
-                    <Animated.View style={styles.chartContainer} entering={FadeInDown.delay(200).duration(400)}>
-                      <Text style={styles.chartTitle}>Tendencia de Probabilidad</Text>
-                      <TrendChart data={chartData} height={200} />
+                    <Animated.View 
+                      style={[
+                        styles.chartContainer,
+                        NEUMORPHISM.raised,
+                        isWebPlatform && WEB_NEUMORPHISM.card,
+                      ]} 
+                      entering={FadeInDown.delay(200).duration(400)}
+                    >
+                      <View style={styles.chartHeader}>
+                        <View>
+                          <Text style={styles.chartTitle}>Tendencia de Probabilidad</Text>
+                          <Text style={styles.chartSubtitle}>Evolución del riesgo en el tiempo</Text>
+                        </View>
+                        <View style={styles.chartLegendBadge}>
+                          <Ionicons name="analytics" size={16} color={COLORS.primary} />
+                          <Text style={styles.chartLegendText}>{chartData.length} evaluaciones</Text>
+                        </View>
+                      </View>
+                      <View style={styles.chartContent}>
+                        <TrendChart data={chartData} height={280} />
+                      </View>
                     </Animated.View>
                   )}
 
@@ -554,7 +607,7 @@ export default function HistoryScreen() {
     );
   }
 
-  // Mobile Layout
+  // Mobile Layout with neumorphism
   return (
     <View style={styles.container}>
       {/* Curved Header */}
@@ -575,7 +628,11 @@ export default function HistoryScreen() {
       </View>
 
       {/* Floating Card */}
-      <Animated.View style={styles.card} entering={FadeIn.duration(400)}>
+      <Animated.View style={[
+        styles.card,
+        NEUMORPHISM.raised,
+        isWebPlatform && WEB_NEUMORPHISM.card,
+      ]} entering={FadeIn.duration(400)}>
         {evaluations.length === 0 ? (
           <EmptyState
             icon="bar-chart-outline"
@@ -632,7 +689,11 @@ export default function HistoryScreen() {
                 }
               >
                 {/* Stats Summary */}
-                <View style={styles.mobileStatsContainer}>
+                <View style={[
+                  styles.mobileStatsContainer,
+                  NEUMORPHISM.raisedSoft,
+                  isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                ]}>
                   <View style={styles.mobileStatItem}>
                     <Text style={styles.mobileStatValue}>{stats.total}</Text>
                     <Text style={styles.mobileStatLabel}>Total</Text>
@@ -682,7 +743,7 @@ export default function HistoryScreen() {
                 </View>
 
                 {/* Info Tip */}
-                <View style={styles.infoTip}>
+                <View style={[styles.infoTip, NEUMORPHISM.pressed]}>
                   <Ionicons name="information-circle" size={18} color={COLORS.primary} />
                   <Text style={styles.infoTipText}>
                     Toca una evaluación para ver más detalles y recomendaciones.
@@ -701,11 +762,11 @@ const styles = StyleSheet.create({
   // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: SPACING.xxl,
@@ -723,6 +784,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   errorText: {
     fontSize: 16,
@@ -763,31 +826,34 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  // Card - Mobile
+  // Card - Mobile with neumorphism
   card: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     marginTop: -24,
     borderRadius: RADIUS.card,
-    ...SHADOWS.lg,
     marginBottom: 16,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   scrollContent: {
     padding: 16,
     paddingBottom: 32,
   },
 
-  // Mobile Stats
+  // Mobile Stats with neumorphism
   mobileStatsContainer: {
     flexDirection: 'row',
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     alignItems: 'center',
     justifyContent: 'space-around',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   mobileStatItem: {
     alignItems: 'center',
@@ -805,7 +871,7 @@ const styles = StyleSheet.create({
   mobileStatDivider: {
     width: 1,
     height: 32,
-    backgroundColor: COLORS.gray200,
+    backgroundColor: 'rgba(0,0,0,0.08)',
   },
 
   // Mobile Section Header
@@ -823,7 +889,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Filter Section
+  // Filter Section with neumorphism
   filterSection: {
     paddingHorizontal: 16,
     paddingTop: 16,
@@ -843,15 +909,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: RADIUS.full,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   filterChipSelected: {
     backgroundColor: COLORS.primary,
-  },
-  filterChipPressed: {
-    opacity: 0.8,
+    borderColor: COLORS.primary,
   },
   filterChipText: {
     fontSize: 13,
@@ -862,17 +930,20 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
 
-  // Evaluations List - Mobile
+  // Evaluations List - Mobile with neumorphism
   evaluationsList: {
     gap: 12,
   },
   evaluationCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
-  },
-  evaluationCardPressed: {
-    backgroundColor: COLORS.gray200,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   evaluationHeader: {
     flexDirection: 'row',
@@ -904,7 +975,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -954,15 +1025,17 @@ const styles = StyleSheet.create({
     color: '#8B5CF6',
   },
 
-  // Info Tip - Mobile
+  // Info Tip - Mobile with neumorphism
   infoTip: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: 8,
     marginTop: SPACING.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoTipText: {
     flex: 1,
@@ -971,10 +1044,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  // Web Layout
+  // Web Layout with neumorphism
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -988,6 +1061,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: SPACING.xl,
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
   },
   webBreadcrumbText: {
     fontSize: 14,
@@ -1003,7 +1077,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   webTitleSection: {
     flex: 1,
@@ -1021,7 +1095,7 @@ const styles = StyleSheet.create({
     maxWidth: 500,
   },
 
-  // Stats Row - Web
+  // Stats Row - Web with neumorphism
   statsRow: {
     flexDirection: 'row',
     gap: SPACING.xl,
@@ -1029,13 +1103,12 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xxl,
     alignItems: 'center',
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   statsIconContainer: {
     width: 56,
@@ -1055,21 +1128,47 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Chart Container
+  // Chart Container with neumorphism
   chartContainer: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
     marginBottom: 32,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.xl,
   },
   chartTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 20,
+    fontWeight: '700',
     color: COLORS.textPrimary,
-    marginBottom: SPACING.lg,
+  },
+  chartSubtitle: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  chartLegendBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 6,
+  },
+  chartLegendText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  chartContent: {
+    width: '100%',
   },
 
   // Section Header
@@ -1089,7 +1188,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
 
-  // Web Evaluations Grid
+  // Web Evaluations Grid with neumorphism
   webEvaluationsGrid: {
     gap: SPACING.lg,
   },
@@ -1099,21 +1198,19 @@ const styles = StyleSheet.create({
   webEvaluationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xl,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    ...SHADOWS.sm,
+    borderColor: 'rgba(255,255,255,0.6)',
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
   webEvaluationCardHover: {
     borderColor: COLORS.primary,
     transform: [{ translateY: -2 }],
-    ...SHADOWS.md,
   },
   webEvalIconContainer: {
     width: 56,
@@ -1172,7 +1269,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: SPACING.lg,
@@ -1184,17 +1281,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
 
-  // Empty State Container
+  // Empty State Container with neumorphism
   emptyStateContainer: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: 60,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 400,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 });

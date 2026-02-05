@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { 
   StyleSheet, 
   View, 
@@ -23,9 +23,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   ActionButton,
   InfoTip,
 } from '@components/children';
@@ -79,6 +80,7 @@ export default function ResultsScreen() {
   const riskLevel = (params.riskLevel || 'low') as RiskLevel;
   const isSimulation = params.isSimulation === 'true';
   const config = RISK_LEVEL_CONFIG[riskLevel];
+  const isWebPlatform = Platform.OS === 'web';
 
   // Animations
   const iconScale = useSharedValue(0);
@@ -122,7 +124,7 @@ export default function ResultsScreen() {
     router.back();
   }, []);
 
-  // Web Layout - Full width dashboard
+  // Web Layout with neumorphism
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -159,9 +161,18 @@ export default function ResultsScreen() {
             {/* Left Column - Result Card */}
             <Animated.View style={styles.webResultColumn} entering={FadeInDown.delay(100).duration(400)}>
               {/* Result Header Card */}
-              <View style={styles.webResultCard}>
+              <View style={[
+                styles.webResultCard,
+                NEUMORPHISM.raised,
+                isWebPlatform && WEB_NEUMORPHISM.card,
+              ]}>
                 {/* Icon */}
-                <Animated.View style={[styles.webIconContainer, { backgroundColor: config.bgColor }, iconAnimStyle]}>
+                <Animated.View style={[
+                  styles.webIconContainer, 
+                  { backgroundColor: config.bgColor }, 
+                  iconAnimStyle,
+                  NEUMORPHISM.raised,
+                ]}>
                   <View style={[styles.webIconCircle, { borderColor: config.color }]}>
                     <Ionicons name={config.icon} size={48} color={config.color} />
                   </View>
@@ -170,7 +181,7 @@ export default function ResultsScreen() {
                 <Animated.View style={contentAnimStyle}>
                   {/* Simulation badge */}
                   {isSimulation && (
-                    <View style={styles.simulationBadge}>
+                    <View style={[styles.simulationBadge, NEUMORPHISM.raisedSoft]}>
                       <Ionicons name="flash" size={14} color="#8B5CF6" />
                       <Text style={styles.simulationText}>Modo Simulación</Text>
                     </View>
@@ -180,7 +191,11 @@ export default function ResultsScreen() {
                   <View style={styles.webRiskLevelContainer}>
                     <Text style={styles.webRiskLabel}>NIVEL DE RIESGO</Text>
                     <View style={styles.webRiskBadgeContainer}>
-                      <View style={[styles.webRiskBadge, { backgroundColor: config.bgColor }]}>
+                      <View style={[
+                        styles.webRiskBadge, 
+                        { backgroundColor: config.bgColor },
+                        NEUMORPHISM.raisedSoft,
+                      ]}>
                         <Ionicons name={config.icon} size={20} color={config.color} />
                         <Text style={[styles.webRiskBadgeText, { color: config.color }]}>
                           {config.label}
@@ -197,7 +212,7 @@ export default function ResultsScreen() {
                         {probability.toFixed(1)}%
                       </Text>
                     </View>
-                    <View style={styles.webProgressBarContainer}>
+                    <View style={[styles.webProgressBarContainer, NEUMORPHISM.pressed]}>
                       <Animated.View 
                         style={[
                           styles.webProgressBarFill, 
@@ -214,9 +229,13 @@ export default function ResultsScreen() {
             {/* Right Column - Info & Actions */}
             <Animated.View style={styles.webInfoColumn} entering={FadeInDown.delay(200).duration(400)}>
               {/* What's Next Card */}
-              <View style={styles.webInfoCard}>
+              <View style={[
+                styles.webInfoCard,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}>
                 <View style={styles.webInfoHeader}>
-                  <View style={styles.webInfoIconContainer}>
+                  <View style={[styles.webInfoIconContainer, NEUMORPHISM.raised]}>
                     <Ionicons name="bulb" size={22} color={COLORS.primary} />
                   </View>
                   <Text style={styles.webInfoTitle}>¿Qué sigue?</Text>
@@ -229,7 +248,11 @@ export default function ResultsScreen() {
               </View>
 
               {/* Recommendations Card */}
-              <View style={styles.webRecommendationsCard}>
+              <View style={[
+                styles.webRecommendationsCard,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}>
                 <Text style={styles.webRecommendationsTitle}>Recomendaciones</Text>
                 <View style={styles.webRecommendationsList}>
                   <View style={styles.webRecommendationItem}>
@@ -262,7 +285,11 @@ export default function ResultsScreen() {
               {/* Actions */}
               <View style={styles.webActionsContainer}>
                 <Pressable 
-                  style={({ pressed }) => [styles.webPrimaryButton, pressed && styles.buttonPressed]} 
+                  style={[
+                    styles.webPrimaryButton,
+                    NEUMORPHISM.raised,
+                    isWebPlatform && WEB_NEUMORPHISM.raised,
+                  ]} 
                   onPress={handleNewCapture}
                 >
                   <Ionicons name="camera" size={20} color={COLORS.white} />
@@ -271,7 +298,11 @@ export default function ResultsScreen() {
 
                 <View style={styles.webSecondaryButtons}>
                   <Pressable 
-                    style={({ pressed }) => [styles.webSecondaryButton, pressed && styles.buttonPressed]} 
+                    style={[
+                      styles.webSecondaryButton,
+                      NEUMORPHISM.raisedSoft,
+                      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                    ]} 
                     onPress={handleViewHistory}
                   >
                     <Ionicons name="time" size={18} color={COLORS.primary} />
@@ -279,7 +310,11 @@ export default function ResultsScreen() {
                   </Pressable>
                   
                   <Pressable 
-                    style={({ pressed }) => [styles.webSecondaryButton, pressed && styles.buttonPressed]} 
+                    style={[
+                      styles.webSecondaryButton,
+                      NEUMORPHISM.raisedSoft,
+                      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                    ]} 
                     onPress={handleGoHome}
                   >
                     <Ionicons name="home" size={18} color={COLORS.primary} />
@@ -300,7 +335,7 @@ export default function ResultsScreen() {
     );
   }
 
-  // Mobile Layout - Curved header with floating card
+  // Mobile Layout with neumorphism
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -321,9 +356,18 @@ export default function ResultsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <View style={[
+          styles.card,
+          NEUMORPHISM.raised,
+          isWebPlatform && WEB_NEUMORPHISM.card,
+        ]}>
           {/* Success icon */}
-          <Animated.View style={[styles.iconContainer, { backgroundColor: config.bgColor }, iconAnimStyle]}>
+          <Animated.View style={[
+            styles.iconContainer, 
+            { backgroundColor: config.bgColor }, 
+            iconAnimStyle,
+            NEUMORPHISM.raised,
+          ]}>
             <View style={[styles.iconCircle, { borderColor: config.color }]}>
               <Ionicons name={config.icon} size={48} color={config.color} />
             </View>
@@ -344,14 +388,18 @@ export default function ResultsScreen() {
 
             {/* Simulation badge */}
             {isSimulation && (
-              <View style={styles.simulationBadge}>
+              <View style={[styles.simulationBadge, NEUMORPHISM.raisedSoft]}>
                 <Ionicons name="flash" size={14} color="#8B5CF6" />
                 <Text style={styles.simulationText}>Modo Simulación</Text>
               </View>
             )}
 
             {/* Result card */}
-            <View style={styles.resultCard}>
+            <View style={[
+              styles.resultCard,
+              NEUMORPHISM.raisedSoft,
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+            ]}>
               <View style={styles.resultHeader}>
                 <View style={[styles.resultIconContainer, { backgroundColor: config.color }]}>
                   <Ionicons name={config.icon} size={20} color={COLORS.white} />
@@ -368,7 +416,7 @@ export default function ResultsScreen() {
                   <Text style={styles.probabilityLabel}>Probabilidad de anemia</Text>
                   <Text style={[styles.probabilityValue, { color: config.color }]}>{probability.toFixed(1)}%</Text>
                 </View>
-                <View style={styles.progressBarContainer}>
+                <View style={[styles.progressBarContainer, NEUMORPHISM.pressed]}>
                   <Animated.View 
                     style={[
                       styles.progressBarFill, 
@@ -381,7 +429,11 @@ export default function ResultsScreen() {
             </View>
 
             {/* Info card */}
-            <View style={styles.infoCard}>
+            <View style={[
+              styles.infoCard,
+              NEUMORPHISM.raisedSoft,
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+            ]}>
               <Text style={styles.infoTitle}>¿Qué sigue?</Text>
               <Text style={styles.infoText}>
                 {riskLevel === 'high' || riskLevel === 'medium'
@@ -391,7 +443,7 @@ export default function ResultsScreen() {
             </View>
 
             {/* Disclaimer */}
-            <View style={styles.disclaimerContainer}>
+            <View style={[styles.disclaimerContainer, NEUMORPHISM.pressed]}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.disclaimerText}>
                 Este resultado es una evaluación preventiva y NO constituye un diagnóstico médico.
@@ -401,7 +453,11 @@ export default function ResultsScreen() {
             {/* Actions */}
             <View style={styles.actionsContainer}>
               <Pressable 
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]} 
+                style={[
+                  styles.primaryButton,
+                  NEUMORPHISM.raised,
+                  isWebPlatform && WEB_NEUMORPHISM.raised,
+                ]} 
                 onPress={handleNewCapture}
               >
                 <Ionicons name="camera" size={20} color={COLORS.white} />
@@ -409,7 +465,11 @@ export default function ResultsScreen() {
               </Pressable>
 
               <Pressable 
-                style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]} 
+                style={[
+                  styles.secondaryButton,
+                  NEUMORPHISM.raisedSoft,
+                  isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                ]} 
                 onPress={handleGoHome}
               >
                 <Ionicons name="home" size={20} color={COLORS.primary} />
@@ -427,7 +487,7 @@ const styles = StyleSheet.create({
   // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
 
   // Header - Mobile
@@ -465,16 +525,17 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  // Card - Mobile
+  // Card - Mobile with neumorphism
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: RADIUS.card,
     padding: SPACING.xxl,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 
-  // Icon - Mobile
+  // Icon - Mobile with neumorphism
   iconContainer: {
     width: 100,
     height: 100,
@@ -483,6 +544,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
     marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   iconCircle: {
     width: 80,
@@ -510,17 +573,19 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
 
-  // Simulation Badge
+  // Simulation Badge with neumorphism
   simulationBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'center',
-    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
     gap: 4,
     marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   simulationText: {
     fontSize: 12,
@@ -528,12 +593,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  // Result Card - Mobile
+  // Result Card - Mobile with neumorphism
   resultCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   resultHeader: {
     flexDirection: 'row',
@@ -563,7 +630,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Probability - Mobile
+  // Probability - Mobile with neumorphism
   probabilityContainer: {
     gap: 8,
   },
@@ -582,21 +649,25 @@ const styles = StyleSheet.create({
   },
   progressBarContainer: {
     height: 8,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 4,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   progressBarFill: {
     height: '100%',
     borderRadius: 4,
   },
 
-  // Info Card - Mobile
+  // Info Card - Mobile with neumorphism
   infoCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoTitle: {
     fontSize: 16,
@@ -610,15 +681,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Disclaimer - Mobile
+  // Disclaimer - Mobile with neumorphism
   disclaimerContainer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: 8,
     marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   disclaimerText: {
     flex: 1,
@@ -627,7 +700,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  // Actions - Mobile
+  // Actions - Mobile with neumorphism
   actionsContainer: {
     gap: 12,
   },
@@ -639,9 +712,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: RADIUS.button,
     gap: 8,
-  },
-  primaryButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   primaryButtonText: {
     color: COLORS.white,
@@ -652,29 +726,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     paddingVertical: 14,
     borderRadius: RADIUS.button,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
     gap: 8,
-  },
-  secondaryButtonPressed: {
-    backgroundColor: COLORS.gray100,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   secondaryButtonText: {
     color: COLORS.primary,
     fontSize: 15,
     fontWeight: '600',
   },
-  buttonPressed: {
-    opacity: 0.8,
-  },
 
-  // Web styles - Full Width Dashboard
+  // Web styles with neumorphism
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -688,6 +760,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: SPACING.xl,
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
   },
   webBreadcrumbText: {
     fontSize: 14,
@@ -705,7 +778,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   webTitleSection: {
     flex: 1,
@@ -738,14 +811,13 @@ const styles = StyleSheet.create({
     gap: SPACING.xl,
   },
 
-  // Web Result Card
+  // Web Result Card with neumorphism
   webResultCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxxl,
-    ...SHADOWS.md,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webIconContainer: {
     width: 120,
@@ -755,6 +827,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
     marginBottom: SPACING.xxl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webIconCircle: {
     width: 96,
@@ -786,6 +860,8 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     borderRadius: RADIUS.full,
     gap: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webRiskBadgeText: {
     fontSize: 18,
@@ -809,23 +885,24 @@ const styles = StyleSheet.create({
   },
   webProgressBarContainer: {
     height: 12,
-    backgroundColor: COLORS.gray200,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 6,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webProgressBarFill: {
     height: '100%',
     borderRadius: 6,
   },
 
-  // Web Info Card
+  // Web Info Card with neumorphism
   webInfoCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webInfoHeader: {
     flexDirection: 'row',
@@ -836,10 +913,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webInfoTitle: {
     fontSize: 18,
@@ -852,14 +931,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 
-  // Web Recommendations Card
+  // Web Recommendations Card with neumorphism
   webRecommendationsCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webRecommendationsTitle: {
     fontSize: 16,
@@ -888,7 +966,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Web Actions
+  // Web Actions with neumorphism
   webActionsContainer: {
     gap: SPACING.md,
   },
@@ -901,7 +979,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.button,
     gap: 10,
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
@@ -919,14 +997,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     paddingVertical: 14,
     borderRadius: RADIUS.button,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
     gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },

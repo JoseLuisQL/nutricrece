@@ -26,9 +26,10 @@ import { useAuthStore } from '@stores/authStore';
 import { createEvaluation, simulateEvaluation } from '@services/evaluationService';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   InfoTip,
 } from '@components/children';
 import type { RiskLevel, Diagnosis } from '@/types';
@@ -113,6 +114,7 @@ export default function ProcessingScreen() {
 
   const stage = stages[currentStage];
   const completedSteps = getCompletedSteps();
+  const isWebPlatform = Platform.OS === 'web';
 
   // Process evaluation
   const processEvaluation = useCallback(async () => {
@@ -216,25 +218,37 @@ export default function ProcessingScreen() {
     router.back();
   }, []);
 
-  // Error state
+  // Error state with neumorphism
   if (error) {
     return (
       <View style={styles.centerContainer}>
-        <View style={styles.errorCard}>
-          <View style={styles.errorIconContainer}>
+        <View style={[
+          styles.errorCard,
+          NEUMORPHISM.raised,
+          isWebPlatform && WEB_NEUMORPHISM.card,
+        ]}>
+          <View style={[styles.errorIconContainer, NEUMORPHISM.pressed]}>
             <Ionicons name="alert-circle" size={56} color={COLORS.danger} />
           </View>
           <Text style={styles.errorTitle}>Error de procesamiento</Text>
           <Text style={styles.errorText}>{error}</Text>
           <View style={styles.errorButtons}>
             <Pressable 
-              style={({ pressed }) => [styles.errorButtonOutline, pressed && styles.buttonPressed]} 
+              style={[
+                styles.errorButtonOutline,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]} 
               onPress={handleCancel}
             >
               <Text style={styles.errorButtonOutlineText}>Cancelar</Text>
             </Pressable>
             <Pressable 
-              style={({ pressed }) => [styles.errorButtonPrimary, pressed && styles.buttonPressed]} 
+              style={[
+                styles.errorButtonPrimary,
+                NEUMORPHISM.raised,
+                isWebPlatform && WEB_NEUMORPHISM.raised,
+              ]} 
               onPress={handleRetry}
             >
               <Text style={styles.errorButtonPrimaryText}>Reintentar</Text>
@@ -245,7 +259,7 @@ export default function ProcessingScreen() {
     );
   }
 
-  // Web Layout - Full width dashboard style
+  // Web Layout with neumorphism
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -263,7 +277,15 @@ export default function ProcessingScreen() {
 
           {/* Main Content Card */}
           <View style={styles.webContentWrapper}>
-            <Animated.View style={[styles.webProcessingCard, fadeStyle]} entering={FadeInDown.duration(400)}>
+            <Animated.View 
+              style={[
+                styles.webProcessingCard,
+                fadeStyle,
+                NEUMORPHISM.raised,
+                isWebPlatform && WEB_NEUMORPHISM.card,
+              ]} 
+              entering={FadeInDown.duration(400)}
+            >
               {/* Progress Circle */}
               <View style={styles.progressContainer}>
                 <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.progressSvg}>
@@ -272,7 +294,7 @@ export default function ProcessingScreen() {
                     cx={CIRCLE_SIZE / 2}
                     cy={CIRCLE_SIZE / 2}
                     r={RADIUS_CIRCLE}
-                    stroke={COLORS.gray200}
+                    stroke="rgba(0,0,0,0.05)"
                     strokeWidth={STROKE_WIDTH}
                     fill="transparent"
                   />
@@ -294,7 +316,7 @@ export default function ProcessingScreen() {
                 {/* Center content */}
                 <View style={styles.progressCenter}>
                   <Animated.View style={[styles.iconWrapper, pulseStyle]}>
-                    <View style={styles.iconContainer}>
+                    <View style={[styles.iconContainer, NEUMORPHISM.raisedSoft]}>
                       <Ionicons 
                         name={currentStage === 0 ? "cloud-upload" : "analytics"} 
                         size={40} 
@@ -312,7 +334,14 @@ export default function ProcessingScreen() {
               {/* Steps */}
               <View style={styles.stepsContainer}>
                 {stage.steps.map((step, index) => (
-                  <View key={index} style={styles.stepRow}>
+                  <View 
+                    key={index} 
+                    style={[
+                      styles.stepRow,
+                      NEUMORPHISM.raisedSoft,
+                      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                    ]}
+                  >
                     <View style={[
                       styles.stepIconContainer,
                       completedSteps[index] && styles.stepIconContainerCompleted
@@ -336,7 +365,7 @@ export default function ProcessingScreen() {
               </View>
 
               {/* Disclaimer */}
-              <View style={styles.disclaimerContainer}>
+              <View style={[styles.disclaimerContainer, NEUMORPHISM.pressed]}>
                 <Ionicons name="information-circle" size={20} color={COLORS.primary} />
                 <Text style={styles.disclaimerText}>{stage.disclaimer}</Text>
               </View>
@@ -347,7 +376,7 @@ export default function ProcessingScreen() {
     );
   }
 
-  // Mobile Layout - Curved header with floating card
+  // Mobile Layout with neumorphism
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -363,7 +392,12 @@ export default function ProcessingScreen() {
       </View>
 
       {/* Card */}
-      <Animated.View style={[styles.card, fadeStyle]}>
+      <Animated.View style={[
+        styles.card,
+        fadeStyle,
+        NEUMORPHISM.raised,
+        isWebPlatform && WEB_NEUMORPHISM.card,
+      ]}>
         {/* Progress Circle */}
         <View style={styles.progressContainer}>
           <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.progressSvg}>
@@ -372,7 +406,7 @@ export default function ProcessingScreen() {
               cx={CIRCLE_SIZE / 2}
               cy={CIRCLE_SIZE / 2}
               r={RADIUS_CIRCLE}
-              stroke={COLORS.gray200}
+              stroke="rgba(0,0,0,0.05)"
               strokeWidth={STROKE_WIDTH}
               fill="transparent"
             />
@@ -394,7 +428,7 @@ export default function ProcessingScreen() {
           {/* Center content */}
           <View style={styles.progressCenter}>
             <Animated.View style={[styles.iconWrapper, pulseStyle]}>
-              <View style={styles.iconContainer}>
+              <View style={[styles.iconContainer, NEUMORPHISM.raisedSoft]}>
                 <Ionicons 
                   name={currentStage === 0 ? "cloud-upload" : "analytics"} 
                   size={36} 
@@ -412,7 +446,14 @@ export default function ProcessingScreen() {
         {/* Steps */}
         <View style={styles.stepsContainer}>
           {stage.steps.map((step, index) => (
-            <View key={index} style={styles.stepRow}>
+            <View 
+              key={index} 
+              style={[
+                styles.stepRow,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}
+            >
               <View style={[
                 styles.stepIconContainer,
                 completedSteps[index] && styles.stepIconContainerCompleted
@@ -436,7 +477,7 @@ export default function ProcessingScreen() {
         </View>
 
         {/* Disclaimer */}
-        <View style={styles.disclaimerContainer}>
+        <View style={[styles.disclaimerContainer, NEUMORPHISM.pressed]}>
           <Ionicons name="information-circle" size={20} color={COLORS.primary} />
           <Text style={styles.disclaimerText}>{stage.disclaimer}</Text>
         </View>
@@ -449,11 +490,11 @@ const styles = StyleSheet.create({
   // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: SPACING.xxl,
@@ -485,16 +526,17 @@ const styles = StyleSheet.create({
     height: 70,
   },
 
-  // Card - Mobile
+  // Card - Mobile with neumorphism
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     marginTop: -24,
     borderRadius: RADIUS.card,
     padding: SPACING.xxl,
-    ...SHADOWS.lg,
     flex: 1,
     marginBottom: 32,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 
   // Progress Circle
@@ -523,9 +565,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   iconContainer: {
-    position: 'relative',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   percentageText: {
     fontSize: 28,
@@ -543,7 +590,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xxl,
   },
 
-  // Steps
+  // Steps with neumorphism
   stepsContainer: {
     gap: SPACING.md,
     marginBottom: SPACING.xxl,
@@ -552,12 +599,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   stepIconContainer: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: COLORS.gray200,
+    backgroundColor: 'rgba(0,0,0,0.05)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -574,14 +626,16 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  // Disclaimer
+  // Disclaimer with neumorphism
   disclaimerContainer: {
     flexDirection: 'row',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.lg,
     gap: SPACING.md,
     marginTop: 'auto',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   disclaimerText: {
     flex: 1,
@@ -590,15 +644,16 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Error styles
+  // Error styles with neumorphism
   errorCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxxl,
     alignItems: 'center',
-    ...SHADOWS.lg,
     maxWidth: 400,
     width: '100%',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   errorIconContainer: {
     width: 96,
@@ -608,6 +663,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   errorTitle: {
     fontSize: 20,
@@ -630,8 +687,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 14,
     borderRadius: RADIUS.button,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   errorButtonOutlineText: {
     color: COLORS.primary,
@@ -643,20 +705,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: RADIUS.button,
     backgroundColor: COLORS.primary,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   errorButtonPrimaryText: {
     color: COLORS.white,
     fontSize: 15,
     fontWeight: '600',
   },
-  buttonPressed: {
-    opacity: 0.8,
-  },
 
-  // Web styles - Full Width Dashboard
+  // Web styles with neumorphism
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -670,6 +733,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: SPACING.xxxl,
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
   },
   webBreadcrumbText: {
     fontSize: 14,
@@ -685,16 +749,15 @@ const styles = StyleSheet.create({
     minHeight: 500,
   },
 
-  // Web Processing Card
+  // Web Processing Card with neumorphism
   webProcessingCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: 48,
     width: '100%',
     maxWidth: 520,
-    ...SHADOWS.lg,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 
   // Web Title

@@ -9,44 +9,31 @@ import {
   View,
 } from 'react-native';
 import { Link, router } from 'expo-router';
-import { YStack, Text, XStack, Spinner, Image, isWeb, useMedia } from 'tamagui';
+import { YStack, Text, XStack, Image, isWeb, useMedia } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
+import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { AuthCard, AuthInput, AuthButton } from '@components/auth';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryHover: '#247A6B',
-  primaryLight: '#E8F5F0',
-  primaryLighter: '#D4EDE5',
-  white: '#FFFFFF',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  border: '#E5E7EB',
-  borderLight: 'rgba(43, 139, 123, 0.15)',
-  error: '#EF4444',
-  errorBg: '#FEF2F2',
-};
-
-// Validation utilities
 const validators = {
   email: (value: string): string | null => {
     if (!value.trim()) {
-      return 'El correo electrónico es requerido';
+      return 'El correo electronico es requerido';
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(value.trim())) {
-      return 'Por favor ingresa un correo electrónico válido';
+      return 'Por favor ingresa un correo electronico valido';
     }
     return null;
   },
   password: (value: string): string | null => {
     if (!value) {
-      return 'La contraseña es requerida';
+      return 'La contrasena es requerida';
     }
     if (value.length < 6) {
-      return 'La contraseña debe tener al menos 6 caracteres';
+      return 'La contrasena debe tener al menos 6 caracteres';
     }
     return null;
   },
@@ -58,128 +45,102 @@ interface FormErrors {
   general?: string;
 }
 
-// Memoized Input Component using uncontrolled pattern
-interface LoginInputProps {
-  placeholder: string;
-  iconName: 'user' | 'lock';
-  secureTextEntry?: boolean;
-  keyboardType?: 'default' | 'email-address';
-  autoCapitalize?: 'none' | 'sentences';
-  autoComplete?: 'email' | 'password';
-  error?: string;
-  onChangeText: (text: string) => void;
-  defaultValue?: string;
-  editable?: boolean;
-  inputRef?: React.RefObject<RNTextInput | null>;
-  onSubmitEditing?: () => void;
-  returnKeyType?: 'next' | 'done' | 'go';
-}
+const webStyles = {
+  container: {
+    background: 'linear-gradient(135deg, #E8F5F0 0%, #d4ede5 50%, #E8F5F0 100%)',
+    minHeight: '100vh',
+  },
+  leftPanel: {
+    background: 'linear-gradient(180deg, #E8F5F0 0%, #c9e8de 100%)',
+  },
+  rightPanel: {
+    background: 'linear-gradient(145deg, #dff0eb 0%, #e8f5f0 100%)',
+  },
+  badge: {
+    boxShadow: '4px 4px 10px rgba(43, 139, 123, 0.15), -4px -4px 10px rgba(255, 255, 255, 0.9)',
+  },
+  disclaimerBox: {
+    boxShadow: 'inset 3px 3px 6px rgba(43, 139, 123, 0.06), inset -3px -3px 6px rgba(255, 255, 255, 0.9)',
+    backdropFilter: 'blur(8px)',
+  },
+  errorAlert: {
+    boxShadow: 'inset 3px 3px 6px rgba(239, 68, 68, 0.1), inset -3px -3px 6px rgba(255, 255, 255, 0.9)',
+  },
+};
 
-const LoginInput = memo(function LoginInput({
-  placeholder,
-  iconName,
-  secureTextEntry: initialSecure = false,
-  keyboardType = 'default',
-  autoCapitalize = 'none',
-  autoComplete,
-  error,
-  onChangeText,
-  defaultValue = '',
-  editable = true,
-  inputRef,
-  onSubmitEditing,
-  returnKeyType,
-}: LoginInputProps) {
-  const [isSecure, setIsSecure] = useState(initialSecure);
-  const [isFocused, setIsFocused] = useState(false);
-
-  const toggleSecure = useCallback(() => {
-    setIsSecure(prev => !prev);
-  }, []);
-
-  const handleFocus = useCallback(() => setIsFocused(true), []);
-  const handleBlur = useCallback(() => setIsFocused(false), []);
-
+const LogoSection = memo(function LogoSection({ size = 'normal' }: { size?: 'normal' | 'large' }) {
+  const isLarge = size === 'large';
   return (
-    <View style={styles.inputWrapper}>
-      <View 
-        style={[
-          styles.inputContainer,
-          isFocused && styles.inputContainerFocused,
-          error && styles.inputContainerError,
-        ]}
-      >
-        <View style={styles.iconContainer}>
-          <Feather name={iconName} size={20} color="#9CA3AF" />
-        </View>
-        <RNTextInput
-          ref={inputRef}
-          style={styles.textInput}
-          placeholder={placeholder}
-          placeholderTextColor="#9CA3AF"
-          defaultValue={defaultValue}
-          onChangeText={onChangeText}
-          secureTextEntry={isSecure}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize}
-          autoComplete={autoComplete}
-          autoCorrect={false}
-          editable={editable}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onSubmitEditing={onSubmitEditing}
-          returnKeyType={returnKeyType}
-          blurOnSubmit={returnKeyType === 'done' || returnKeyType === 'go'}
-        />
-        {initialSecure && (
-          <Pressable onPress={toggleSecure} style={styles.eyeButton} hitSlop={8}>
-            <Feather 
-              name={isSecure ? 'eye' : 'eye-off'} 
-              size={20} 
-              color="#9CA3AF" 
-            />
-          </Pressable>
-        )}
-      </View>
-      {error && (
-        <Text style={styles.errorText}>{error}</Text>
-      )}
+    <YStack alignItems="center" marginBottom={isLarge ? '$5' : '$3'}>
+      <Image
+        source={require('../../assets/images/logo-nutricrece.png')}
+        width={isLarge ? 200 : 120}
+        height={isLarge ? 130 : 80}
+        resizeMode="contain"
+      />
+    </YStack>
+  );
+});
+
+const PageBadge = memo(function PageBadge({ icon, text }: { icon: string; text: string }) {
+  return (
+    <View style={[styles.badge, isWeb && webStyles.badge as object]}>
+      <Feather name={icon as any} size={14} color="#2B8B7B" />
+      <Text fontSize={13} fontWeight="600" color="#2B8B7B">
+        {text}
+      </Text>
     </View>
   );
 });
 
-// Memoized Disclaimer Component - Minimal design
 const DisclaimerBox = memo(function DisclaimerBox() {
   return (
-    <XStack
-      paddingVertical="$3"
-      paddingHorizontal="$2"
-      gap="$2"
-      alignItems="center"
-      marginTop="$4"
-    >
-      <Feather name="info" size={16} color="#6B7280" />
-      <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
-        <Text fontWeight="600">Importante:</Text> Esta aplicación es una herramienta preventiva y educativa. NO reemplaza un diagnóstico médico profesional.
-      </Text>
-    </XStack>
+    <View style={[styles.disclaimerBox, isWeb && webStyles.disclaimerBox as object]}>
+      <XStack gap="$2" alignItems="flex-start" marginBottom="$3">
+        <View style={styles.disclaimerIcon}>
+          <Feather name="info" size={14} color="#2B8B7B" />
+        </View>
+        <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+          <Text fontWeight="600" color="#1F2937">Importante:</Text> Esta app es una herramienta preventiva y educativa, no reemplaza un diagnostico medico.
+        </Text>
+      </XStack>
+      <XStack gap="$2" alignItems="flex-start">
+        <View style={styles.disclaimerIcon}>
+          <Feather name="shield" size={14} color="#2B8B7B" />
+        </View>
+        <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+          <Text fontWeight="600" color="#1F2937">Tus datos estan seguros.</Text> Nos tomamos muy en serio tu privacidad.
+        </Text>
+      </XStack>
+    </View>
   );
 });
 
-// Memoized Logo Component
-const LogoSection = memo(function LogoSection() {
+const ErrorAlert = memo(function ErrorAlert({ message }: { message: string }) {
   return (
-    <YStack alignItems="center" marginBottom="$4">
-      <Image
-        source={require('../../assets/images/logo-nutricrece.png')}
-        width={180}
-        height={120}
-        resizeMode="contain"
-      />
-      <Text fontSize={15} color="#6B7280" marginTop="$2">
-        Salud y prevención para tu familia.
+    <Animated.View 
+      entering={FadeInDown.duration(300)}
+      style={[styles.errorAlert, isWeb && webStyles.errorAlert as object]}
+    >
+      <XStack gap="$2" alignItems="center">
+        <View style={styles.errorIcon}>
+          <Feather name="alert-circle" size={16} color="#EF4444" />
+        </View>
+        <Text color="#DC2626" fontSize={14} flex={1} fontWeight="500">
+          {message}
+        </Text>
+      </XStack>
+    </Animated.View>
+  );
+});
+
+const Footer = memo(function Footer() {
+  return (
+    <View style={styles.footer}>
+      <Text fontSize={12} color="#9CA3AF">
+        NutriCrece v1.0.0
       </Text>
-    </YStack>
+    </View>
   );
 });
 
@@ -251,13 +212,13 @@ export default function LoginScreen() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          setErrors({ general: 'Correo electrónico o contraseña incorrectos' });
+          setErrors({ general: 'Correo electronico o contrasena incorrectos' });
         } else if (response.status === 422) {
           setErrors({ general: 'Por favor verifica los datos ingresados' });
         } else if (response.status >= 500) {
-          setErrors({ general: 'Error del servidor. Intenta más tarde.' });
+          setErrors({ general: 'Error del servidor. Intenta mas tarde.' });
         } else {
-          setErrors({ general: 'Error al iniciar sesión. Intenta de nuevo.' });
+          setErrors({ general: 'Error al iniciar sesion. Intenta de nuevo.' });
         }
         return;
       }
@@ -268,7 +229,6 @@ export default function LoginScreen() {
         token_type: data.token_type,
       });
 
-      // Fetch user profile
       try {
         const userResponse = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
           headers: {
@@ -281,13 +241,13 @@ export default function LoginScreen() {
           setUser(userData);
         }
       } catch {
-        // Continue even if user fetch fails - tokens are valid
+        // Continue even if user fetch fails
       }
 
       router.replace('/(app)/(tabs)/home');
-    } catch (_err) {
+    } catch {
       setErrors({
-        general: 'No se pudo conectar. Verifica tu conexión a internet.',
+        general: 'No se pudo conectar. Verifica tu conexion a internet.',
       });
     } finally {
       setIsLoading(false);
@@ -295,237 +255,134 @@ export default function LoginScreen() {
   }, [validateForm, login, setUser]);
 
   const renderForm = () => (
-    <YStack gap="$3" width="100%" maxWidth={400} alignSelf="center" padding="$5">
-      <LogoSection />
-
-      {errors.general && (
-        <YStack
-          backgroundColor="#FEF2F2"
-          padding="$3"
-          borderRadius={12}
-          borderWidth={1}
-          borderColor="#EF4444"
-        >
-          <XStack gap="$2" alignItems="center">
-            <Feather name="alert-circle" size={18} color="#EF4444" />
-            <Text color="#DC2626" fontSize={14} flex={1}>
-              {errors.general}
-            </Text>
-          </XStack>
-        </YStack>
-      )}
+    <YStack gap="$4" width="100%">
+      {errors.general && <ErrorAlert message={errors.general} />}
 
       <YStack gap="$3">
-        <LoginInput
-          placeholder="Correo electrónico o Teléfono"
-          iconName="user"
-          keyboardType="email-address"
-          autoComplete="email"
-          error={errors.email}
-          onChangeText={handleEmailChange}
-          editable={!isLoading}
-          onSubmitEditing={focusPassword}
-          returnKeyType="next"
-        />
+        <Animated.View entering={FadeInDown.delay(100).duration(400)}>
+          <AuthInput
+            placeholder="Correo electronico"
+            icon="mail"
+            keyboardType="email-address"
+            autoComplete="email"
+            error={errors.email}
+            onChangeText={handleEmailChange}
+            editable={!isLoading}
+            onSubmitEditing={focusPassword}
+            returnKeyType="next"
+          />
+        </Animated.View>
 
-        <LoginInput
-          placeholder="Contraseña"
-          iconName="lock"
-          secureTextEntry
-          autoComplete="password"
-          error={errors.password}
-          onChangeText={handlePasswordChange}
-          editable={!isLoading}
-          inputRef={passwordInputRef}
-          onSubmitEditing={handleLogin}
-          returnKeyType="go"
-        />
+        <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+          <AuthInput
+            ref={passwordInputRef}
+            placeholder="Contrasena"
+            icon="lock"
+            secureTextEntry
+            autoComplete="password"
+            error={errors.password}
+            onChangeText={handlePasswordChange}
+            editable={!isLoading}
+            onSubmitEditing={handleLogin}
+            returnKeyType="go"
+          />
+        </Animated.View>
       </YStack>
 
-      <Pressable 
-        onPress={handleLogin} 
-        disabled={isLoading} 
-        style={({ pressed }) => [
-          styles.primaryButton,
-          pressed && styles.primaryButtonPressed,
-          isLoading && styles.buttonDisabled,
-        ]}
-      >
-        {isLoading ? (
-          <XStack gap="$2" alignItems="center">
-            <Spinner size="small" color="white" />
-            <Text color="white" fontWeight="600" fontSize={15}>
-              Iniciando sesión...
-            </Text>
-          </XStack>
-        ) : (
-          <Text color="white" fontWeight="700" fontSize={16} textTransform="uppercase">
-            Iniciar Sesión
+      <Animated.View entering={FadeInDown.delay(300).duration(400)}>
+        <Pressable style={styles.forgotPassword} disabled={isLoading}>
+          <Text color="#2B8B7B" fontSize={14} fontWeight="600" textAlign="right">
+            Olvidaste tu contrasena?
           </Text>
-        )}
-      </Pressable>
-
-      <Link href="/(auth)/register" asChild>
-        <Pressable>
-          {({ pressed }) => (
-            <View style={[
-              styles.outlineButton,
-              pressed && styles.outlineButtonPressed,
-            ]}>
-              <Text style={styles.outlineButtonText}>
-                Crear mi cuenta
-              </Text>
-              <Text style={styles.outlineButtonSubtext}>
-                (SOY PADRE/MADRE)
-              </Text>
-            </View>
-          )}
         </Pressable>
-      </Link>
+      </Animated.View>
 
-      <DisclaimerBox />
+      <Animated.View entering={FadeInDown.delay(400).duration(400)}>
+        <AuthButton
+          onPress={handleLogin}
+          loading={isLoading}
+          loadingText="Iniciando sesion..."
+          disabled={isLoading}
+          icon="log-in"
+        >
+          Iniciar Sesion
+        </AuthButton>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(500).duration(400)}>
+        <XStack justifyContent="center" marginTop="$3" gap="$1" alignItems="center">
+          <Text color="#6B7280" fontSize={14}>
+            No tienes cuenta?
+          </Text>
+          <Link href="/(auth)/register" asChild>
+            <Pressable style={styles.navLink}>
+              <Text color="#2B8B7B" fontSize={14} fontWeight="700">
+                Registrate
+              </Text>
+              <Feather name="arrow-right" size={16} color="#2B8B7B" />
+            </Pressable>
+          </Link>
+        </XStack>
+      </Animated.View>
     </YStack>
   );
 
   // Web layout with split view
   if (isWeb && media.gtMd) {
     return (
-      <XStack flex={1} backgroundColor="#E8F5F0">
+      <XStack flex={1} style={webStyles.container as object}>
         {/* Left side - Illustration */}
         <YStack
           flex={1}
-          backgroundColor="#E8F5F0"
           alignItems="center"
           justifyContent="center"
-          padding="$8"
+          padding="$6"
+          style={webStyles.leftPanel as object}
         >
-          {/* Logo for web left side */}
-          <YStack alignItems="center" marginBottom="$6">
+          <Animated.View entering={FadeIn.duration(600)}>
+            <LogoSection size="large" />
+          </Animated.View>
+          <Animated.View entering={FadeInUp.delay(200).duration(600)}>
             <Image
-              source={require('../../assets/images/logo-nutricrece.png')}
-              width={200}
-              height={140}
+              source={require('../../assets/images/login-illustration.png')}
+              width={550}
+              height={440}
               resizeMode="contain"
             />
-            <Text fontSize={16} color="#6B7280" marginTop="$2">
-              Salud y prevención para tu familia.
-            </Text>
-          </YStack>
-          
-          <Image
-            source={require('../../assets/images/login-illustration.png')}
-            width={500}
-            height={400}
-            resizeMode="contain"
-          />
+          </Animated.View>
         </YStack>
 
         {/* Right side - Form */}
         <YStack
-          width={420}
-          backgroundColor="#D4EDE5"
+          width={480}
           justifyContent="center"
+          alignItems="center"
           paddingHorizontal="$5"
           paddingVertical="$6"
+          style={webStyles.rightPanel as object}
         >
-          <YStack gap="$3" width="100%">
-            {errors.general && (
-              <YStack
-                backgroundColor="#FEF2F2"
-                padding="$3"
-                borderRadius={12}
-                borderWidth={1}
-                borderColor="#EF4444"
-              >
-                <XStack gap="$2" alignItems="center">
-                  <Feather name="alert-circle" size={18} color="#EF4444" />
-                  <Text color="#DC2626" fontSize={14} flex={1}>
-                    {errors.general}
+          <Animated.View entering={FadeInDown.duration(500)} style={{ width: '100%', alignItems: 'center' }}>
+            <AuthCard>
+              <YStack gap="$4">
+                <LogoSection />
+                
+                <YStack alignItems="center" marginBottom="$2">
+                  <PageBadge icon="heart" text="Bienvenido de vuelta" />
+                  <Text fontSize={24} fontWeight="700" color="#1F2937" textAlign="center" marginTop="$3">
+                    Iniciar Sesion
                   </Text>
-                </XStack>
+                  <Text fontSize={14} color="#6B7280" textAlign="center" marginTop="$1">
+                    Ingresa tus credenciales para continuar
+                  </Text>
+                </YStack>
+                
+                {renderForm()}
+                
+                <DisclaimerBox />
               </YStack>
-            )}
-
-            <YStack gap="$3">
-              <LoginInput
-                placeholder="Correo electrónico o Teléfono"
-                iconName="user"
-                keyboardType="email-address"
-                autoComplete="email"
-                error={errors.email}
-                onChangeText={handleEmailChange}
-                editable={!isLoading}
-                onSubmitEditing={focusPassword}
-                returnKeyType="next"
-              />
-
-              <LoginInput
-                placeholder="Contraseña"
-                iconName="lock"
-                secureTextEntry
-                autoComplete="password"
-                error={errors.password}
-                onChangeText={handlePasswordChange}
-                editable={!isLoading}
-                inputRef={passwordInputRef}
-                onSubmitEditing={handleLogin}
-                returnKeyType="go"
-              />
-            </YStack>
-
-            <Pressable 
-              onPress={handleLogin} 
-              disabled={isLoading} 
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.primaryButtonPressed,
-                isLoading && styles.buttonDisabled,
-              ]}
-            >
-              {isLoading ? (
-                <XStack gap="$2" alignItems="center">
-                  <Spinner size="small" color="white" />
-                  <Text color="white" fontWeight="600" fontSize={15}>
-                    Iniciando sesión...
-                  </Text>
-                </XStack>
-              ) : (
-                <Text color="white" fontWeight="700" fontSize={16} textTransform="uppercase">
-                  Iniciar Sesión
-                </Text>
-              )}
-            </Pressable>
-
-            <Link href="/(auth)/register" asChild>
-              <Pressable>
-                {({ pressed }) => (
-                  <View style={[
-                    styles.outlineButton,
-                    pressed && styles.outlineButtonPressed,
-                  ]}>
-                    <Text style={styles.outlineButtonText}>
-                      Crear mi cuenta
-                    </Text>
-                  </View>
-                )}
-              </Pressable>
-            </Link>
-
-            {/* Disclaimer for web */}
-            <YStack
-              backgroundColor="#FFFFFF"
-              padding="$3"
-              borderRadius={12}
-              marginTop="$3"
-            >
-              <XStack gap="$2" alignItems="flex-start">
-                <Feather name="info" size={16} color="#2B8B7B" style={{ marginTop: 2 }} />
-                <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
-                  <Text fontWeight="600" color="#1F2937">Importante:</Text> Esta aplicación es una herramienta preventiva y educativa. NO reemplaza un diagnóstico médico profesional. Consulta siempre a tu centro de salud.
-                </Text>
-              </XStack>
-            </YStack>
-          </YStack>
+            </AuthCard>
+            <Footer />
+          </Animated.View>
         </YStack>
       </XStack>
     );
@@ -546,11 +403,25 @@ export default function LoginScreen() {
       >
         <YStack
           flex={1}
-          backgroundColor="#E8F5F0"
           justifyContent="center"
           minHeight="100%"
+          padding="$5"
         >
-          {renderForm()}
+          <LogoSection />
+          <AuthCard style={{ alignSelf: 'center' }}>
+            <YStack alignItems="center" marginBottom="$3">
+              <PageBadge icon="heart" text="Bienvenido de vuelta" />
+              <Text fontSize={22} fontWeight="700" color="#1F2937" textAlign="center" marginTop="$2">
+                Iniciar Sesion
+              </Text>
+              <Text fontSize={14} color="#6B7280" textAlign="center" marginTop="$1">
+                Ingresa tus credenciales para continuar
+              </Text>
+            </YStack>
+            {renderForm()}
+            <DisclaimerBox />
+          </AuthCard>
+          <Footer />
         </YStack>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -560,113 +431,66 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: '#E8F5F0',
   },
   scrollContent: {
     flexGrow: 1,
   },
-  inputWrapper: {
-    width: '100%',
-  },
-  inputContainer: {
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
+    gap: 8,
+    backgroundColor: '#e8f5f0',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    height: 52,
-    paddingHorizontal: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
+    borderColor: 'rgba(43, 139, 123, 0.2)',
   },
-  inputContainerFocused: {
-    borderColor: COLORS.primary,
-    borderWidth: 2,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-  },
-  inputContainerError: {
-    borderColor: COLORS.error,
+  errorAlert: {
+    backgroundColor: '#FEF2F2',
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
+    borderColor: '#FECACA',
   },
-  iconContainer: {
+  errorIcon: {
     width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  textInput: {
-    flex: 1,
-    fontSize: 16,
-    color: COLORS.textPrimary,
-    paddingVertical: 12,
-    ...(Platform.OS === 'web' ? {
-      outline: 'none',
-      border: 'none',
-      background: 'transparent',
-    } : {}),
+  disclaimerBox: {
+    backgroundColor: 'rgba(232, 245, 240, 0.6)',
+    padding: 14,
+    borderRadius: 14,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(43, 139, 123, 0.1)',
   },
-  eyeButton: {
-    padding: 8,
-  },
-  errorText: {
-    color: COLORS.error,
-    fontSize: 12,
-    marginTop: 4,
-    marginLeft: 4,
-  },
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 25,
-    height: 52,
+  disclaimerIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#e8f5f0',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  primaryButtonPressed: {
-    backgroundColor: COLORS.primaryHover,
-    transform: [{ scale: 0.98 }],
+  forgotPassword: {
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
   },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  outlineButton: {
-    backgroundColor: COLORS.white,
-    borderRadius: 25,
-    height: 58,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+  navLink: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
+    gap: 4,
+    paddingVertical: 4,
   },
-  outlineButtonPressed: {
-    backgroundColor: COLORS.primaryLight,
-    transform: [{ scale: 0.98 }],
-  },
-  outlineButtonText: {
-    color: COLORS.primary,
-    fontWeight: '700',
-    fontSize: 14,
-    textTransform: 'uppercase',
-  },
-  outlineButtonSubtext: {
-    color: COLORS.primary,
-    fontSize: 11,
-    marginTop: 2,
+  footer: {
+    alignItems: 'center',
+    marginTop: 24,
+    paddingBottom: 16,
   },
 });

@@ -26,18 +26,19 @@ import Animated, {
   withSpring,
   Easing,
 } from 'react-native-reanimated';
+import React from 'react';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
-  ActionButton,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   InfoTip,
 } from '@components/children';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// Step Card Component
+// Step Card Component with neumorphism
 interface StepCardProps {
   number: number;
   icon: keyof typeof Ionicons.glyphMap;
@@ -58,6 +59,14 @@ const StepCard = memo(function StepCard({
   delay = 0,
 }: StepCardProps) {
   const [isHovered, setIsHovered] = React.useState(false);
+  const [isPressed, setIsPressed] = React.useState(false);
+  const isWebPlatform = Platform.OS === 'web';
+
+  const getWebShadow = () => {
+    if (isPressed) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.card;
+    return WEB_NEUMORPHISM.raisedSoft;
+  };
   
   return (
     <Animated.View 
@@ -67,10 +76,15 @@ const StepCard = memo(function StepCard({
       <Pressable
         style={[
           styles.stepCard,
+          !isPressed && NEUMORPHISM.raisedSoft,
+          isPressed && NEUMORPHISM.pressed,
           isHovered && styles.stepCardHover,
+          isWebPlatform && getWebShadow(),
         ]}
         onHoverIn={() => setIsHovered(true)}
         onHoverOut={() => setIsHovered(false)}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
       >
         <View style={[styles.stepNumber, { backgroundColor: COLORS.primary }]}>
           <Text style={styles.stepNumberText}>{number}</Text>
@@ -85,9 +99,7 @@ const StepCard = memo(function StepCard({
   );
 });
 
-import React from 'react';
-
-// Stats Card Component
+// Stats Card Component with neumorphism
 interface StatsCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   value: string | number;
@@ -96,8 +108,14 @@ interface StatsCardProps {
 }
 
 const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.primary }: StatsCardProps) {
+  const isWebPlatform = Platform.OS === 'web';
+  
   return (
-    <View style={styles.statsCard}>
+    <View style={[
+      styles.statsCard,
+      NEUMORPHISM.raisedSoft,
+      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+    ]}>
       <View style={[styles.statsIconContainer, { backgroundColor: `${color}15` }]}>
         <Ionicons name={icon} size={24} color={color} />
       </View>
@@ -110,11 +128,9 @@ const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.p
 export default function EvaluationsScreen() {
   const media = useMedia();
   
-  // Animated button scale for pulse effect
   const buttonScale = useSharedValue(1);
-  const isPressed = useSharedValue(false);
+  const isButtonPressed = useSharedValue(false);
 
-  // Start pulse animation on mount
   useEffect(() => {
     buttonScale.value = withRepeat(
       withSequence(
@@ -126,21 +142,20 @@ export default function EvaluationsScreen() {
     );
   }, []);
 
-  // Animated style for button
   const animatedButtonStyle = useAnimatedStyle(() => {
     return {
       transform: [
-        { scale: isPressed.value ? withSpring(0.96, { damping: 15, stiffness: 300 }) : buttonScale.value }
+        { scale: isButtonPressed.value ? withSpring(0.96, { damping: 15, stiffness: 300 }) : buttonScale.value }
       ],
     };
   });
 
   const handlePressIn = useCallback(() => {
-    isPressed.value = true;
+    isButtonPressed.value = true;
   }, []);
 
   const handlePressOut = useCallback(() => {
-    isPressed.value = false;
+    isButtonPressed.value = false;
   }, []);
 
   const handleNewEvaluation = useCallback(() => {
@@ -151,7 +166,9 @@ export default function EvaluationsScreen() {
     router.push('/(app)/(tabs)/history');
   }, []);
 
-  // Web Layout - Full width dashboard
+  const isWebPlatform = Platform.OS === 'web';
+
+  // Web Layout with neumorphism
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -169,9 +186,10 @@ export default function EvaluationsScreen() {
             </View>
             <Animated.View style={animatedButtonStyle}>
               <Pressable
-                style={({ pressed }) => [
+                style={[
                   styles.webStartButton,
-                  pressed && styles.webStartButtonPressed,
+                  NEUMORPHISM.raisedSoft,
+                  isWebPlatform && WEB_NEUMORPHISM.raised,
                 ]}
                 onPress={handleNewEvaluation}
                 onPressIn={handlePressIn}
@@ -244,9 +262,10 @@ export default function EvaluationsScreen() {
           {/* History Link */}
           <Animated.View entering={FadeInDown.delay(500).duration(400)}>
             <Pressable
-              style={({ pressed }) => [
+              style={[
                 styles.webHistoryButton,
-                pressed && styles.webHistoryButtonPressed,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
               ]}
               onPress={handleViewHistory}
             >
@@ -290,7 +309,7 @@ export default function EvaluationsScreen() {
           <View style={styles.heroOverlay}>
             {/* Hero Content */}
             <View style={styles.heroContent}>
-              <View style={styles.heroIconCircle}>
+              <View style={[styles.heroIconCircle, NEUMORPHISM.raised]}>
                 <Image
                   source={require('../../../../assets/images/logo.png')}
                   style={styles.heroLogo}
@@ -310,9 +329,9 @@ export default function EvaluationsScreen() {
               style={animatedButtonStyle}
             >
               <Pressable
-                style={({ pressed }) => [
+                style={[
                   styles.startButton,
-                  pressed && styles.startButtonPressed,
+                  NEUMORPHISM.raised,
                 ]}
                 onPress={handleNewEvaluation}
                 onPressIn={handlePressIn}
@@ -328,7 +347,11 @@ export default function EvaluationsScreen() {
         {/* Content Section */}
         <View style={styles.contentSection}>
           {/* How it works - Compact Card */}
-          <View style={styles.stepsCard}>
+          <View style={[
+            styles.stepsCard,
+            NEUMORPHISM.raisedSoft,
+            isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+          ]}>
             <Text style={styles.stepsSectionTitle}>¿Cómo funciona?</Text>
             
             <View style={styles.stepsContainer}>
@@ -379,9 +402,10 @@ export default function EvaluationsScreen() {
 
           {/* History Link */}
           <Pressable
-            style={({ pressed }) => [
+            style={[
               styles.historyButton,
-              pressed && styles.historyButtonPressed,
+              NEUMORPHISM.raisedSoft,
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
             ]}
             onPress={handleViewHistory}
           >
@@ -396,14 +420,9 @@ export default function EvaluationsScreen() {
           </Pressable>
 
           {/* Disclaimer */}
-          <View style={styles.disclaimer}>
-            <View style={styles.disclaimerIcon}>
-              <Ionicons name="shield-checkmark" size={14} color={COLORS.primary} />
-            </View>
-            <Text style={styles.disclaimerText}>
-              Evaluación preventiva y educativa. No reemplaza un diagnóstico médico profesional.
-            </Text>
-          </View>
+          <InfoTip 
+            text="Evaluación preventiva y educativa. No reemplaza un diagnóstico médico profesional."
+          />
         </View>
       </ScrollView>
     </View>
@@ -413,7 +432,7 @@ export default function EvaluationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
   },
   scrollContent: {
     flexGrow: 1,
@@ -447,7 +466,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
-    ...SHADOWS.lg,
   },
   heroLogo: {
     width: 70,
@@ -474,7 +492,7 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
 
-  // Start Button - Mobile
+  // Start Button - Mobile with neumorphism
   startButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -484,12 +502,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 32,
     gap: 10,
-    ...SHADOWS.lg,
     minWidth: 280,
-  },
-  startButtonPressed: {
-    backgroundColor: COLORS.primaryLight,
-    transform: [{ scale: 0.98 }],
   },
   startButtonText: {
     color: COLORS.primary,
@@ -504,16 +517,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 32,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
   },
 
-  // Steps Card - Mobile
+  // Steps Card - Mobile with neumorphism
   stepsCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: 20,
     marginBottom: 16,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   stepsContainer: {
     marginTop: 4,
@@ -562,7 +576,7 @@ const styles = StyleSheet.create({
   },
   stepDivider: {
     height: 1,
-    backgroundColor: COLORS.gray200,
+    backgroundColor: 'rgba(0,0,0,0.06)',
     marginLeft: 74,
   },
   stepNumberText: {
@@ -571,18 +585,16 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
 
-  // History Button - Mobile
+  // History Button - Mobile with neumorphism
   historyButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: 14,
     marginBottom: 16,
-    ...SHADOWS.sm,
-  },
-  historyButtonPressed: {
-    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   historyIconContainer: {
     width: 40,
@@ -607,34 +619,10 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Disclaimer - Mobile
-  disclaimer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    gap: 10,
-  },
-  disclaimerIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disclaimerText: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-    flex: 1,
-    lineHeight: 16,
-  },
-
-  // Web Styles - Full Width Dashboard
+  // Web Styles with neumorphism
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -650,7 +638,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   webTitleSection: {
     flex: 1,
@@ -668,7 +656,7 @@ const styles = StyleSheet.create({
     maxWidth: 500,
   },
 
-  // Web Start Button
+  // Web Start Button with neumorphism
   webStartButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -678,15 +666,10 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 28,
     gap: 10,
-    ...SHADOWS.md,
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
-  },
-  webStartButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-    transform: [{ scale: 0.98 }],
   },
   webStartButtonText: {
     color: COLORS.white,
@@ -694,7 +677,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  // Stats Row
+  // Stats Row with neumorphism
   statsRow: {
     flexDirection: 'row',
     gap: SPACING.xl,
@@ -702,13 +685,12 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xxl,
     alignItems: 'center',
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   statsIconContainer: {
     width: 56,
@@ -744,7 +726,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
 
-  // Steps Grid - Web
+  // Steps Grid - Web with neumorphism
   stepsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -757,23 +739,21 @@ const styles = StyleSheet.create({
     maxWidth: 400,
   },
   stepCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
     height: '100%',
-    ...SHADOWS.sm,
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
   stepCardHover: {
     borderColor: COLORS.primary,
     transform: [{ translateY: -4 }],
-    ...SHADOWS.lg,
   },
   stepNumber: {
     position: 'absolute',
@@ -807,30 +787,25 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Web History Button
+  // Web History Button with neumorphism
   webHistoryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xl,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    ...SHADOWS.sm,
+    borderColor: 'rgba(255,255,255,0.6)',
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
-  },
-  webHistoryButtonPressed: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primary,
   },
   webHistoryIconContainer: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.lg,

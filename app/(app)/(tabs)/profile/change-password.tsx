@@ -16,11 +16,10 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { Input } from '@components/ui/Input';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-// Header Component - Curved green header with logo (matching other modules)
 const Header = memo(function Header() {
   return (
     <View style={styles.header}>
@@ -43,7 +42,6 @@ const Header = memo(function Header() {
   );
 });
 
-// Lock Icon Component
 const LockIcon = memo(function LockIcon() {
   return (
     <Animated.View
@@ -57,25 +55,6 @@ const LockIcon = memo(function LockIcon() {
   );
 });
 
-// Web Header Component
-const WebHeader = memo(function WebHeader() {
-  return (
-    <View style={styles.webHeaderRow}>
-      <Pressable
-        style={({ pressed }) => [styles.webBackButton, pressed && styles.webBackButtonPressed]}
-        onPress={() => router.back()}
-      >
-        <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
-      </Pressable>
-      <View style={styles.webHeaderText}>
-        <Text style={styles.webTitle}>Cambiar Contrasena</Text>
-        <Text style={styles.webSubtitle}>Actualiza tu contrasena de acceso</Text>
-      </View>
-    </View>
-  );
-});
-
-// Password Requirements Component
 const PasswordRequirements = memo(function PasswordRequirements({ password }: { password: string }) {
   const requirements = [
     { label: 'Minimo 8 caracteres', met: password.length >= 8 },
@@ -110,11 +89,29 @@ const PasswordRequirements = memo(function PasswordRequirements({ password }: { 
   );
 });
 
+const webStyles = {
+  card: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  formSection: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  requirementsCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+  },
+  infoCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+  },
+  button: {
+    boxShadow: WEB_NEUMORPHISM.raised,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+};
+
 export default function ChangePasswordScreen() {
   const { token } = useAuthStore();
   const media = useMedia();
 
-  // Form states
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -180,7 +177,6 @@ export default function ChangePasswordScreen() {
     router.back();
   };
 
-  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -188,7 +184,6 @@ export default function ChangePasswordScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View>
               <Text style={styles.webTitle}>Cambiar Contrasena</Text>
@@ -203,10 +198,11 @@ export default function ChangePasswordScreen() {
             </Pressable>
           </Animated.View>
 
-          {/* Two Column Grid */}
           <View style={styles.webTwoColumnGrid}>
-            {/* Left Column - Form */}
-            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(100).duration(400)}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.formSection as never]}
+              entering={FadeInDown.delay(100).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.warningLight }]}>
                   <Ionicons name="lock-closed-outline" size={20} color={COLORS.warning} />
@@ -261,8 +257,10 @@ export default function ChangePasswordScreen() {
               </View>
             </Animated.View>
 
-            {/* Right Column - Requirements & Info */}
-            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(200).duration(400)}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.formSection as never]}
+              entering={FadeInDown.delay(200).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.successLight }]}>
                   <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.success} />
@@ -270,8 +268,7 @@ export default function ChangePasswordScreen() {
                 <Text style={styles.webSectionTitle}>Requisitos de Seguridad</Text>
               </View>
               
-              {/* Requirements Card */}
-              <View style={styles.webRequirementsCard}>
+              <View style={[styles.webRequirementsCard, isWeb && webStyles.requirementsCard as never]}>
                 {[
                   { label: 'Minimo 8 caracteres', met: newPassword.length >= 8 },
                   { label: 'Al menos una letra', met: /[a-zA-Z]/.test(newPassword) },
@@ -290,8 +287,7 @@ export default function ChangePasswordScreen() {
                 ))}
               </View>
 
-              {/* Info Card */}
-              <View style={styles.webInfoCard}>
+              <View style={[styles.webInfoCard, isWeb && webStyles.infoCard as never]}>
                 <View style={styles.webInfoRow}>
                   <Ionicons name="information-circle" size={20} color={COLORS.primary} />
                   <Text style={styles.webInfoTitle}>Importante</Text>
@@ -303,13 +299,16 @@ export default function ChangePasswordScreen() {
             </Animated.View>
           </View>
 
-          {/* Action Button - Full Width */}
-          <Animated.View style={styles.webActionBar} entering={FadeInDown.delay(300).duration(400)}>
+          <Animated.View
+            style={[styles.webActionBar, isWeb && webStyles.card as never]}
+            entering={FadeInDown.delay(300).duration(400)}
+          >
             <Pressable
               style={({ pressed }) => [
                 styles.webPrimaryButton,
                 pressed && styles.webPrimaryButtonPressed,
                 loading && styles.buttonDisabled,
+                isWeb && webStyles.button as never,
               ]}
               onPress={handleSave}
               disabled={loading}
@@ -329,13 +328,9 @@ export default function ChangePasswordScreen() {
     );
   }
 
-  // Mobile Layout - Curved header with floating card
   return (
     <View style={styles.container}>
-      {/* Curved Header */}
       <Header />
-
-      {/* Floating Card */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -343,10 +338,8 @@ export default function ChangePasswordScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Animated.View style={styles.card} entering={FadeIn.duration(400)}>
-          {/* Lock Icon */}
           <LockIcon />
 
-          {/* Description */}
           <Animated.View
             entering={FadeIn.delay(150).duration(400)}
             style={styles.descriptionContainer}
@@ -356,7 +349,6 @@ export default function ChangePasswordScreen() {
             </Text>
           </Animated.View>
 
-          {/* Form */}
           <Animated.View
             entering={FadeInDown.delay(200).duration(400).springify()}
             style={styles.formContainer}
@@ -407,10 +399,8 @@ export default function ChangePasswordScreen() {
             />
           </Animated.View>
 
-          {/* Password Requirements */}
           <PasswordRequirements password={newPassword} />
 
-          {/* Info Note */}
           <Animated.View
             entering={FadeIn.delay(400).duration(400)}
             style={styles.infoContainer}
@@ -421,7 +411,6 @@ export default function ChangePasswordScreen() {
             </Text>
           </Animated.View>
 
-          {/* Buttons */}
           <Animated.View
             entering={FadeInDown.delay(500).duration(400).springify()}
             style={styles.buttonContainer}
@@ -462,13 +451,10 @@ export default function ChangePasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
-
-  // Header - Curved green header with logo (matching other modules)
   header: {
     backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
@@ -508,8 +494,6 @@ const styles = StyleSheet.create({
     width: 140,
     height: 50,
   },
-
-  // ScrollView for floating card
   scrollView: {
     flex: 1,
     marginTop: -24,
@@ -517,21 +501,15 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 32,
   },
-
-  // Floating Card (matching other modules)
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...NEUMORPHISM.raised,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
-
-  // Icon Container
   iconContainer: {
     alignItems: 'center',
     marginBottom: 16,
@@ -541,12 +519,11 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     borderWidth: 3,
-    backgroundColor: COLORS.warningLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    ...NEUMORPHISM.raisedSoft,
   },
-
-  // Description
   descriptionContainer: {
     marginBottom: 20,
   },
@@ -556,21 +533,20 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-
-  // Form
   formContainer: {
     marginBottom: 16,
   },
   inputSpacer: {
     height: 16,
   },
-
-  // Password Requirements
   requirementsContainer: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 12,
     padding: 12,
     marginBottom: 16,
+    ...NEUMORPHISM.pressed,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   requirementsTitle: {
     fontSize: 13,
@@ -591,16 +567,17 @@ const styles = StyleSheet.create({
   requirementTextMet: {
     color: COLORS.success,
   },
-
-  // Info Container
   infoContainer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 12,
     padding: 12,
     gap: 8,
     marginBottom: 24,
+    ...NEUMORPHISM.pressed,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   infoText: {
     flex: 1,
@@ -608,8 +585,6 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     lineHeight: 18,
   },
-
-  // Buttons
   buttonContainer: {
     gap: 12,
   },
@@ -621,6 +596,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 28,
     gap: 8,
+    ...NEUMORPHISM.raised,
   },
   primaryButtonPressed: {
     backgroundColor: COLORS.primaryDark,
@@ -634,12 +610,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     paddingVertical: 14,
     borderRadius: 28,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   secondaryButtonPressed: {
-    backgroundColor: COLORS.border,
+    ...NEUMORPHISM.pressed,
   },
   secondaryButtonText: {
     fontSize: 15,
@@ -649,11 +628,9 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.7,
   },
-
-  // Web Layout - Full-width dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     padding: SPACING.xl,
@@ -679,10 +656,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webCancelBtnPressed: {
     backgroundColor: COLORS.border,
@@ -699,10 +678,11 @@ const styles = StyleSheet.create({
   },
   webColumn: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webSectionHeader: {
     flexDirection: 'row',
@@ -730,10 +710,12 @@ const styles = StyleSheet.create({
     height: SPACING.md,
   },
   webRequirementsCard: {
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webRequirementRow: {
     flexDirection: 'row',
@@ -750,9 +732,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   webInfoCard: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webInfoRow: {
     flexDirection: 'row',
@@ -771,10 +755,11 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   webActionBar: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webPrimaryButton: {
     flexDirection: 'row',
@@ -792,25 +777,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: COLORS.white,
-  },
-  webHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 32,
-  },
-  webBackButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.gray100,
-    marginRight: 16,
-  },
-  webBackButtonPressed: {
-    backgroundColor: COLORS.border,
-  },
-  webHeaderText: {
-    flex: 1,
   },
 });

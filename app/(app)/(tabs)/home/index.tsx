@@ -3,31 +3,230 @@ import { ScrollView, RefreshControl, StyleSheet, View, Pressable, Platform, Imag
 import { router, useFocusEffect, Href } from 'expo-router';
 import { Text, Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-import type {
-  Child,
-  ChildrenListResponse,
-} from '@/types';
+import {
+  COLORS,
+  SPACING,
+  RADIUS,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
+} from '@components/children';
+import type { Child, ChildrenListResponse } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryHover: '#247A6B',
-  primaryLight: '#E8F5F0',
-  primaryLighter: '#B8E0D4',
-  background: '#F8FAFB',
-  backgroundAlt: '#E8F5F0',
-  white: '#FFFFFF',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  borderLight: 'rgba(43, 139, 123, 0.1)',
-  danger: '#EF4444',
-};
+// Header para web con neumorphism profesional
+const WebHeader = memo(function WebHeader({ userName }: { userName: string }) {
+  const [isNotifHovered, setIsNotifHovered] = useState(false);
+  
+  return (
+    <Animated.View 
+      style={styles.webHeader}
+      entering={FadeInDown.duration(400)}
+    >
+      <View style={styles.webHeaderLeft}>
+        <Text style={styles.webWelcome}>Bienvenido a NutriCrece</Text>
+        <Text style={styles.webWelcomeSubtitle}>
+          Hola, <Text style={styles.webUserName}>{userName}</Text>. ¿Qué deseas hacer hoy?
+        </Text>
+      </View>
+      <View style={styles.webHeaderRight}>
+        <Pressable 
+          style={[
+            styles.webNotificationBtn,
+            isNotifHovered && styles.webNotificationBtnHover,
+          ]}
+          onHoverIn={() => setIsNotifHovered(true)}
+          onHoverOut={() => setIsNotifHovered(false)}
+        >
+          <Ionicons 
+            name="notifications-outline" 
+            size={20} 
+            color={isNotifHovered ? COLORS.primary : COLORS.textSecondary} 
+          />
+        </Pressable>
+        <View style={styles.webAvatarContainer}>
+          <View style={styles.webAvatar}>
+            <Ionicons name="person" size={18} color={COLORS.white} />
+          </View>
+          <View style={styles.webAvatarBadge}>
+            <Ionicons name="checkmark" size={10} color={COLORS.white} />
+          </View>
+        </View>
+      </View>
+    </Animated.View>
+  );
+});
 
-// Header con logo y saludo
+// Banner hero profesional
+const WebHeroBanner = memo(function WebHeroBanner() {
+  return (
+    <Animated.View 
+      style={styles.webHeroBanner}
+      entering={FadeIn.delay(100).duration(500)}
+    >
+      <Image
+        source={require('../../../../assets/images/ilustracion_familia.png')}
+        style={styles.webHeroImage}
+        resizeMode="cover"
+      />
+      <View style={styles.webHeroGradient} />
+      <View style={styles.webHeroContent}>
+        <View style={styles.webHeroBadge}>
+          <Ionicons name="shield-checkmark" size={16} color={COLORS.white} />
+          <Text style={styles.webHeroBadgeText}>Prevención sin dolor</Text>
+        </View>
+        <Text style={styles.webHeroTitle}>
+          NutriCrece: Tu aliado{'\n'}para un futuro saludable.
+        </Text>
+        <Text style={styles.webHeroSubtitle}>
+          Prevención de anemia sin dolor, desde casa.
+        </Text>
+      </View>
+      <View style={styles.webHeroPattern} />
+    </Animated.View>
+  );
+});
+
+// Dashboard Card profesional con iconos mejorados
+interface DashboardCardProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  description: string;
+  onPress: () => void;
+  variant?: 'primary' | 'default';
+  delay?: number;
+}
+
+const DashboardCard = memo(function DashboardCard({ 
+  icon, 
+  title, 
+  description, 
+  onPress, 
+  variant = 'default',
+  delay = 0,
+}: DashboardCardProps) {
+  const isPrimary = variant === 'primary';
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
+
+  return (
+    <Animated.View 
+      style={styles.dashboardCardWrapper}
+      entering={FadeInUp.delay(delay).duration(400)}
+    >
+      <Pressable
+        onPress={onPress}
+        onHoverIn={() => setIsHovered(true)}
+        onHoverOut={() => setIsHovered(false)}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
+        style={[
+          styles.dashboardCard,
+          isPrimary ? styles.dashboardCardPrimary : styles.dashboardCardDefault,
+          isHovered && styles.dashboardCardHover,
+          isPressed && styles.dashboardCardPressed,
+        ]}
+      >
+        {/* Icon container with professional neumorphism */}
+        <View style={[
+          styles.dashboardIconOuter,
+          isPrimary ? styles.dashboardIconOuterPrimary : styles.dashboardIconOuterDefault,
+        ]}>
+          <View style={[
+            styles.dashboardIconInner,
+            isPrimary ? styles.dashboardIconInnerPrimary : styles.dashboardIconInnerDefault,
+          ]}>
+            <Ionicons 
+              name={icon} 
+              size={28} 
+              color={isPrimary ? COLORS.white : COLORS.primary} 
+            />
+          </View>
+        </View>
+
+        {/* Content */}
+        <Text style={[
+          styles.dashboardTitle, 
+          isPrimary && styles.dashboardTitlePrimary
+        ]}>
+          {title}
+        </Text>
+        <Text style={[
+          styles.dashboardDescription, 
+          isPrimary && styles.dashboardDescriptionPrimary
+        ]}>
+          {description}
+        </Text>
+
+        {/* Hover indicator */}
+        <View style={[
+          styles.dashboardArrow,
+          { opacity: isHovered ? 1 : 0, transform: [{ translateX: isHovered ? 0 : -8 }] }
+        ]}>
+          <View style={[
+            styles.dashboardArrowCircle,
+            isPrimary && styles.dashboardArrowCirclePrimary,
+          ]}>
+            <Ionicons 
+              name="arrow-forward" 
+              size={16} 
+              color={isPrimary ? COLORS.primary : COLORS.white} 
+            />
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+});
+
+// Section Title Component
+const SectionTitle = memo(function SectionTitle({ 
+  title, 
+  subtitle,
+  delay = 0,
+}: { 
+  title: string; 
+  subtitle?: string;
+  delay?: number;
+}) {
+  return (
+    <Animated.View 
+      style={styles.sectionHeader}
+      entering={FadeInDown.delay(delay).duration(300)}
+    >
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {subtitle && <Text style={styles.sectionSubtitle}>{subtitle}</Text>}
+    </Animated.View>
+  );
+});
+
+// Stats Card para mostrar metricas
+interface StatsCardProps {
+  icon: keyof typeof Ionicons.glyphMap;
+  value: string;
+  label: string;
+  color: string;
+  delay?: number;
+}
+
+const StatsCard = memo(function StatsCard({ icon, value, label, color, delay = 0 }: StatsCardProps) {
+  return (
+    <Animated.View 
+      style={styles.statsCard}
+      entering={FadeInUp.delay(delay).duration(400)}
+    >
+      <View style={[styles.statsIconContainer, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon} size={22} color={color} />
+      </View>
+      <Text style={styles.statsValue}>{value}</Text>
+      <Text style={styles.statsLabel}>{label}</Text>
+    </Animated.View>
+  );
+});
+
+// Mobile components
 const HomeHeader = memo(function HomeHeader({ userName }: { userName: string }) {
   return (
     <View style={styles.header}>
@@ -46,19 +245,17 @@ const HomeHeader = memo(function HomeHeader({ userName }: { userName: string }) 
   );
 });
 
-// Banner motivacional
 const MotivationalBanner = memo(function MotivationalBanner() {
   return (
     <View style={styles.motivationalBanner}>
-      <Ionicons name="shield-checkmark" size={24} color={COLORS.primary} />
+      <Ionicons name="shield-checkmark-outline" size={24} color={COLORS.primary} />
       <Text style={styles.motivationalText}>
-        Prevencion es salud.{'\n'}Manten a tus hijos fuertes.
+        Prevención es salud.{'\n'}Mantén a tus hijos fuertes.
       </Text>
     </View>
   );
 });
 
-// Card de accion principal
 interface ActionCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -67,24 +264,31 @@ interface ActionCardProps {
 }
 
 const ActionCard = memo(function ActionCard({ icon, title, subtitle, onPress }: ActionCardProps) {
+  const [isPressed, setIsPressed] = useState(false);
+
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.actionCard, pressed && styles.actionCardPressed]}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
+      style={[
+        styles.actionCard,
+        !isPressed && NEUMORPHISM.raisedSoft,
+        isPressed && styles.actionCardPressed,
+      ]}
     >
       <View style={styles.actionIconContainer}>
-        <Ionicons name={icon} size={28} color={COLORS.white} />
+        <Ionicons name={icon} size={26} color={COLORS.white} />
       </View>
       <View style={styles.actionTextContainer}>
         <Text style={styles.actionTitle}>{title}</Text>
         {subtitle && <Text style={styles.actionSubtitle}>{subtitle}</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={24} color={COLORS.white} style={styles.actionArrow} />
+      <Ionicons name="chevron-forward-outline" size={22} color={COLORS.white} style={styles.actionArrow} />
     </Pressable>
   );
 });
 
-// Boton circular de acceso rapido
 interface QuickAccessButtonProps {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -92,75 +296,24 @@ interface QuickAccessButtonProps {
 }
 
 const QuickAccessButton = memo(function QuickAccessButton({ icon, label, onPress }: QuickAccessButtonProps) {
+  const [isPressed, setIsPressed] = useState(false);
+
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.quickAccessButton, pressed && styles.quickAccessButtonPressed]}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
+      style={[
+        styles.quickAccessButton,
+        !isPressed && NEUMORPHISM.raisedSoft,
+        isPressed && NEUMORPHISM.pressed,
+      ]}
     >
       <View style={styles.quickAccessIcon}>
-        <Ionicons name={icon} size={28} color={COLORS.primary} />
+        <Ionicons name={icon} size={26} color={COLORS.primary} />
       </View>
       <Text style={styles.quickAccessLabel}>{label}</Text>
     </Pressable>
-  );
-});
-
-// Card de acceso rapido para web con hover profesional
-interface WebAccessCardProps {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  description: string;
-  onPress: () => void;
-  variant?: 'primary' | 'secondary';
-}
-
-const WebAccessCard = memo(function WebAccessCard({ icon, title, description, onPress, variant = 'primary' }: WebAccessCardProps) {
-  const isPrimary = variant === 'primary';
-  const [isHovered, setIsHovered] = useState(false);
-  
-  return (
-    <Pressable
-      onPress={onPress}
-      onHoverIn={() => setIsHovered(true)}
-      onHoverOut={() => setIsHovered(false)}
-      style={({ pressed }) => [
-        styles.webAccessCard,
-        isPrimary ? styles.webAccessCardPrimary : styles.webAccessCardSecondary,
-        isHovered && (isPrimary ? styles.webAccessCardPrimaryHover : styles.webAccessCardSecondaryHover),
-        pressed && styles.webAccessCardPressed,
-      ]}
-    >
-      <View style={[
-        styles.webAccessIconContainer, 
-        isPrimary ? styles.webAccessIconPrimary : styles.webAccessIconSecondary,
-        isHovered && !isPrimary && styles.webAccessIconSecondaryHover,
-      ]}>
-        <Ionicons name={icon} size={32} color={isPrimary ? COLORS.white : COLORS.primary} />
-      </View>
-      <Text style={[styles.webAccessTitle, isPrimary && styles.webAccessTitlePrimary]}>{title}</Text>
-      <Text style={[styles.webAccessDescription, isPrimary && styles.webAccessDescriptionPrimary]}>{description}</Text>
-      {isHovered && (
-        <View style={styles.webAccessArrow}>
-          <Ionicons name="arrow-forward" size={16} color={isPrimary ? COLORS.white : COLORS.primary} />
-        </View>
-      )}
-    </Pressable>
-  );
-});
-
-// Banner hero para web
-const WebHeroBanner = memo(function WebHeroBanner() {
-  return (
-    <View style={styles.webHeroBanner}>
-      <Image
-        source={require('../../../../assets/images/ilustracion_familia.png')}
-        style={styles.webHeroImage}
-        resizeMode="cover"
-      />
-      <View style={styles.webHeroOverlay}>
-        <Text style={styles.webHeroTitle}>NutriCrece: Tu aliado{'\n'}para un futuro saludable.</Text>
-      </View>
-    </View>
   );
 });
 
@@ -173,9 +326,7 @@ export default function HomeScreen() {
   const media = useMedia();
 
   const fetchData = useCallback(async (showLoading = true) => {
-    if (showLoading) {
-      setIsLoading(true);
-    }
+    if (showLoading) setIsLoading(true);
     setError(null);
 
     try {
@@ -189,7 +340,7 @@ export default function HomeScreen() {
 
       if (!childrenResponse.ok) {
         if (childrenResponse.status === 401) {
-          setError('Tu sesion ha expirado. Por favor, inicia sesion nuevamente.');
+          setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
           return;
         }
         throw new Error('Error al cargar los datos');
@@ -197,7 +348,7 @@ export default function HomeScreen() {
 
       const childrenData: ChildrenListResponse = await childrenResponse.json();
       setChildren(childrenData.children);
-    } catch (_err) {
+    } catch {
       setError('No se pudo cargar el dashboard. Por favor, intenta de nuevo.');
     } finally {
       setIsLoading(false);
@@ -245,8 +396,10 @@ export default function HomeScreen() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando...</Text>
+        <View style={styles.loadingCard}>
+          <Spinner size="large" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Cargando tu dashboard...</Text>
+        </View>
       </View>
     );
   }
@@ -254,24 +407,34 @@ export default function HomeScreen() {
   if (error) {
     return (
       <View style={styles.errorContainer}>
-        <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
-        <Text style={styles.errorText}>{error}</Text>
-        <Pressable
-          onPress={() => fetchData()}
-          style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
-        >
-          <Text style={styles.retryButtonText}>Reintentar</Text>
-        </Pressable>
+        <View style={styles.errorCard}>
+          <View style={styles.errorIconContainer}>
+            <Ionicons name="alert-circle-outline" size={48} color={COLORS.danger} />
+          </View>
+          <Text style={styles.errorTitle}>Algo salió mal</Text>
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable
+            onPress={() => fetchData()}
+            style={({ pressed }) => [
+              styles.retryButton, 
+              pressed && styles.retryButtonPressed,
+            ]}
+          >
+            <Ionicons name="refresh" size={18} color={COLORS.white} />
+            <Text style={styles.retryButtonText}>Reintentar</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
-  // Web layout
+  // Web layout profesional
   if (isWeb && media.gtMd) {
     return (
       <ScrollView
-        style={styles.webMainContent}
-        contentContainerStyle={styles.webMainContentInner}
+        style={styles.webContainer}
+        contentContainerStyle={styles.webContent}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -281,58 +444,92 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.webHeader}>
-          <Text style={styles.webWelcome}>Bienvenido a NutriCrece</Text>
-          <View style={styles.webHeaderRight}>
-            <Ionicons name="notifications-outline" size={24} color={COLORS.textSecondary} />
-            <View style={styles.webAvatar}>
-              <Ionicons name="person" size={20} color={COLORS.white} />
-            </View>
-          </View>
-        </View>
-
+        <WebHeader userName={userName} />
         <WebHeroBanner />
 
-        <Text style={styles.webSectionTitle}>Accesos Rapidos</Text>
-        <View style={styles.webAccessGrid}>
-          <WebAccessCard
-            icon="person-add"
-            title="Registrar Nuevo Nino/a"
-            description="Anade a tus hijos para su seguimiento."
-            onPress={handleAddChild}
-            variant="secondary"
+        {/* Stats Row */}
+        <View style={styles.statsRow}>
+          <StatsCard 
+            icon="people" 
+            value={String(children.length)} 
+            label="Niños registrados" 
+            color={COLORS.primary}
+            delay={200}
           />
-          <WebAccessCard
-            icon="eye"
-            title="Realizar Estudio Preventivo"
-            description="Facil, rapido y sin dolor. Desde casa."
-            onPress={handleNewEvaluation}
-            variant="primary"
+          <StatsCard 
+            icon="analytics" 
+            value="0" 
+            label="Evaluaciones" 
+            color={COLORS.info}
+            delay={250}
           />
-          <WebAccessCard
-            icon="document-text"
-            title="Consultar Historial"
-            description="Revisa los resultados de tus hijos."
-            onPress={handleHistory}
-            variant="secondary"
+          <StatsCard 
+            icon="checkmark-circle" 
+            value="--" 
+            label="Última evaluación" 
+            color={COLORS.success}
+            delay={300}
+          />
+          <StatsCard 
+            icon="trending-up" 
+            value="--" 
+            label="Tendencia" 
+            color={COLORS.warning}
+            delay={350}
           />
         </View>
 
-        <Text style={styles.webSectionTitle}>Rincon Educativo</Text>
-        <View style={styles.webEducationGrid}>
-          <WebAccessCard
-            icon="nutrition"
-            title="Consejos para Prevenir la Anemia"
-            description="Aprende que alimentos son clave."
-            onPress={handleEducation}
-            variant="secondary"
+        {/* Acciones principales */}
+        <SectionTitle 
+          title="Acciones Principales" 
+          subtitle="Gestiona la salud de tu familia"
+          delay={400}
+        />
+        <View style={styles.mainActionsGrid}>
+          <DashboardCard
+            icon="person-add"
+            title="Registrar Niño/a"
+            description="Añade a tus hijos para realizar su seguimiento de salud preventivo."
+            onPress={handleAddChild}
+            delay={450}
           />
-          <WebAccessCard
-            icon="medical"
-            title="Guia de Sintomas Tempranos"
-            description="Identifica las senales a tiempo."
+          <DashboardCard
+            icon="eye"
+            title="Nueva Evaluación"
+            description="Realiza un estudio preventivo. Fácil, rápido y sin dolor."
+            onPress={handleNewEvaluation}
+            variant="primary"
+            delay={500}
+          />
+          <DashboardCard
+            icon="document-text"
+            title="Ver Historial"
+            description="Consulta todos los resultados anteriores de tus hijos."
+            onPress={handleHistory}
+            delay={550}
+          />
+        </View>
+
+        {/* Recursos educativos */}
+        <SectionTitle 
+          title="Recursos Educativos" 
+          subtitle="Aprende sobre prevención y nutrición"
+          delay={600}
+        />
+        <View style={styles.educationGrid}>
+          <DashboardCard
+            icon="nutrition"
+            title="Guía de Alimentación"
+            description="Descubre qué alimentos ayudan a prevenir la anemia en niños."
             onPress={handleEducation}
-            variant="secondary"
+            delay={650}
+          />
+          <DashboardCard
+            icon="medkit"
+            title="Síntomas y Señales"
+            description="Identifica las señales tempranas y actúa con prevención."
+            onPress={handleEducation}
+            delay={700}
           />
         </View>
       </ScrollView>
@@ -354,17 +551,16 @@ export default function HomeScreen() {
       }
     >
       <HomeHeader userName={userName} />
-      
       <MotivationalBanner />
 
       <ActionCard
-        icon="person-add"
-        title="Registrar Nino/a"
+        icon="person-add-outline"
+        title="Registrar Niño/a"
         onPress={handleAddChild}
       />
 
       <ActionCard
-        icon="eye"
+        icon="eye-outline"
         title="Nuevo Estudio Preventivo"
         subtitle="(Sin Pinchazo)"
         onPress={handleNewEvaluation}
@@ -372,17 +568,17 @@ export default function HomeScreen() {
 
       <View style={styles.quickAccessRow}>
         <QuickAccessButton
-          icon="clipboard"
+          icon="clipboard-outline"
           label="Historial de Estudios"
           onPress={handleHistory}
         />
         <QuickAccessButton
-          icon="book"
+          icon="book-outline"
           label="Consejos Educativos"
           onPress={handleEducation}
         />
         <QuickAccessButton
-          icon="nutrition"
+          icon="nutrition-outline"
           label="Recetas Saludables"
           onPress={handleEducation}
         />
@@ -392,9 +588,10 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.neumorphBg,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -403,46 +600,88 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  errorContainer: {
-    flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.neumorphBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
+  },
+  loadingCard: {
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
+    padding: 48,
+    alignItems: 'center',
     gap: 16,
+    ...Platform.select({
+      web: {
+        boxShadow: '8px 8px 16px rgba(0,0,0,0.08), -8px -8px 16px rgba(255,255,255,0.95)',
+      },
+    }),
+  },
+  loadingText: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
+  },
+  errorContainer: {
+    flex: 1,
+    backgroundColor: COLORS.neumorphBg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  errorCard: {
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
+    padding: 40,
+    alignItems: 'center',
+    maxWidth: 400,
+    ...Platform.select({
+      web: {
+        boxShadow: '8px 8px 16px rgba(0,0,0,0.08), -8px -8px 16px rgba(255,255,255,0.95)',
+      },
+    }),
+  },
+  errorIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: COLORS.dangerLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
   },
   errorText: {
-    fontSize: 16,
-    color: COLORS.danger,
+    fontSize: 15,
+    color: COLORS.textSecondary,
     textAlign: 'center',
+    marginBottom: 24,
+    lineHeight: 22,
   },
   retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 25,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
+    paddingVertical: 14,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.primary,
   },
   retryButtonPressed: {
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.primaryDark,
   },
   retryButtonText: {
-    color: COLORS.primary,
+    color: COLORS.white,
     fontSize: 15,
     fontWeight: '600',
   },
 
-  // Header
+  // Mobile Header
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -476,11 +715,18 @@ const styles = StyleSheet.create({
   motivationalBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 16,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.lg,
     padding: 16,
     marginBottom: 16,
     gap: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+    ...Platform.select({
+      web: {
+        boxShadow: 'inset 2px 2px 4px rgba(0,0,0,0.04), inset -2px -2px 4px rgba(255,255,255,0.6)',
+      },
+    }),
   },
   motivationalText: {
     flex: 1,
@@ -490,29 +736,29 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 
-  // Action Cards
+  // Mobile Action Cards
   actionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.primary,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: RADIUS.xl,
+    padding: 18,
     marginBottom: 12,
   },
   actionCardPressed: {
-    backgroundColor: COLORS.primaryHover,
+    backgroundColor: COLORS.primaryDark,
   },
   actionIconContainer: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionTextContainer: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 14,
   },
   actionTitle: {
     fontSize: 16,
@@ -525,10 +771,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   actionArrow: {
-    opacity: 0.8,
+    opacity: 0.7,
   },
 
-  // Quick Access
+  // Mobile Quick Access
   quickAccessRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -538,26 +784,20 @@ const styles = StyleSheet.create({
   quickAccessButton: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.xl,
     padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  quickAccessButtonPressed: {
-    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   quickAccessIcon: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   quickAccessLabel: {
     fontSize: 11,
@@ -569,198 +809,387 @@ const styles = StyleSheet.create({
   // Web Layout
   webContainer: {
     flex: 1,
-    flexDirection: 'row',
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.neumorphBg,
   },
-  webSidebar: {
-    width: 240,
-    backgroundColor: COLORS.white,
-    borderRightWidth: 1,
-    borderRightColor: COLORS.border,
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-  },
-  webSidebarLogo: {
-    width: 140,
-    height: 50,
-    marginBottom: 32,
+  webContent: {
+    paddingHorizontal: 48,
+    paddingTop: 32,
+    paddingBottom: 48,
+    maxWidth: 1400,
     alignSelf: 'center',
+    width: '100%',
   },
-  webNavItems: {
-    gap: 4,
-  },
-  webNavItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    gap: 12,
-  },
-  webNavItemActive: {
-    backgroundColor: COLORS.background,
-  },
-  webNavLabel: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  webNavLabelActive: {
-    color: COLORS.primary,
-    fontWeight: '600',
-  },
-  webMainContent: {
-    flex: 1,
-  },
-  webMainContentInner: {
-    padding: 32,
-  },
+
+  // Web Header
   webHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 32,
+  },
+  webHeaderLeft: {
+    flex: 1,
   },
   webWelcome: {
-    fontSize: 24,
+    fontSize: 32,
     fontWeight: '700',
     color: COLORS.textPrimary,
+    letterSpacing: -0.5,
+  },
+  webWelcomeSubtitle: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    marginTop: 6,
+  },
+  webUserName: {
+    color: COLORS.primary,
+    fontWeight: '600',
   },
   webHeaderRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
   },
+  webNotificationBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...Platform.select({
+      web: {
+        boxShadow: '4px 4px 8px rgba(0,0,0,0.06), -4px -4px 8px rgba(255,255,255,0.8)',
+        transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+        cursor: 'pointer',
+      },
+    }),
+  },
+  webNotificationBtnHover: {
+    borderColor: COLORS.primary,
+    ...Platform.select({
+      web: {
+        transform: 'translateY(-2px)',
+        boxShadow: '6px 6px 12px rgba(0,0,0,0.08), -6px -6px 12px rgba(255,255,255,0.9)',
+      },
+    }),
+  },
+  webAvatarContainer: {
+    position: 'relative',
+  },
   webAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: COLORS.neumorphBg,
+    ...Platform.select({
+      web: {
+        boxShadow: '4px 4px 12px rgba(43, 139, 123, 0.25)',
+      },
+    }),
+  },
+  webAvatarBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: COLORS.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.neumorphBg,
   },
 
   // Web Hero Banner
   webHeroBanner: {
-    height: 200,
-    borderRadius: 20,
+    height: 280,
+    borderRadius: RADIUS.card,
     overflow: 'hidden',
     marginBottom: 32,
-    backgroundColor: COLORS.primary,
+    position: 'relative',
+    ...Platform.select({
+      web: {
+        boxShadow: '12px 12px 24px rgba(0,0,0,0.1), -12px -12px 24px rgba(255,255,255,0.9)',
+      },
+    }),
   },
   webHeroImage: {
     width: '100%',
     height: '100%',
+    position: 'absolute',
   },
-  webHeroOverlay: {
+  webHeroGradient: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(43, 139, 123, 0.7)',
+    backgroundColor: 'rgba(43, 139, 123, 0.85)',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, rgba(43, 139, 123, 0.92) 0%, rgba(30, 107, 94, 0.88) 100%)',
+      },
+    }),
+  },
+  webHeroContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     justifyContent: 'center',
-    paddingLeft: 32,
+    paddingHorizontal: 56,
+  },
+  webHeroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+    marginBottom: 20,
+  },
+  webHeroBadgeText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.white,
   },
   webHeroTitle: {
-    fontSize: 28,
+    fontSize: 40,
     fontWeight: '700',
     color: COLORS.white,
-    lineHeight: 36,
+    lineHeight: 52,
+    letterSpacing: -0.5,
+  },
+  webHeroSubtitle: {
+    fontSize: 18,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 16,
+    letterSpacing: 0.2,
+  },
+  webHeroPattern: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 200,
+    opacity: 0.1,
+    ...Platform.select({
+      web: {
+        background: 'radial-gradient(circle at 80% 50%, rgba(255,255,255,0.3) 0%, transparent 60%)',
+      },
+    }),
   },
 
-  // Web Section
-  webSectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 16,
-  },
-  webAccessGrid: {
+  // Stats Row
+  statsRow: {
     flexDirection: 'row',
-    gap: 16,
+    gap: 20,
+    marginBottom: 40,
+  },
+  statsCard: {
+    flex: 1,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.lg,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...Platform.select({
+      web: {
+        boxShadow: '6px 6px 12px rgba(0,0,0,0.06), -6px -6px 12px rgba(255,255,255,0.8)',
+      },
+    }),
+  },
+  statsIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  statsValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  statsLabel: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+
+  // Section Header
+  sectionHeader: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    letterSpacing: -0.3,
+  },
+  sectionSubtitle: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginTop: 6,
+  },
+
+  // Main Actions Grid
+  mainActionsGrid: {
+    flexDirection: 'row',
+    gap: 24,
+    marginBottom: 48,
+  },
+
+  // Education Grid
+  educationGrid: {
+    flexDirection: 'row',
+    gap: 24,
     marginBottom: 32,
   },
-  webEducationGrid: {
-    flexDirection: 'row',
-    gap: 16,
+
+  // Dashboard Cards
+  dashboardCardWrapper: {
+    flex: 1,
+  },
+  dashboardCard: {
+    flex: 1,
+    borderRadius: RADIUS.card,
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 260,
+    position: 'relative',
+    overflow: 'hidden',
+    ...Platform.select({
+      web: {
+        transition: 'all 250ms cubic-bezier(0.4, 0, 0.2, 1)',
+        cursor: 'pointer',
+      },
+    }),
+  },
+  dashboardCardDefault: {
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...Platform.select({
+      web: {
+        boxShadow: '8px 8px 16px rgba(0,0,0,0.08), -8px -8px 16px rgba(255,255,255,0.95)',
+      },
+    }),
+  },
+  dashboardCardPrimary: {
+    backgroundColor: COLORS.primary,
+    borderWidth: 0,
+    ...Platform.select({
+      web: {
+        boxShadow: '8px 8px 24px rgba(43, 139, 123, 0.3)',
+      },
+    }),
+  },
+  dashboardCardHover: {
+    ...Platform.select({
+      web: {
+        transform: 'translateY(-6px)',
+      },
+    }),
+  },
+  dashboardCardPressed: {
+    opacity: 0.95,
   },
 
-  // Web Access Cards
-  webAccessCard: {
-    flex: 1,
-    borderRadius: 16,
-    padding: 20,
+  // Dashboard Icon - Professional nested circles
+  dashboardIconOuter: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
   },
-  webAccessCardPrimary: {
-    backgroundColor: COLORS.primary,
+  dashboardIconOuterDefault: {
+    backgroundColor: COLORS.neumorphBg,
+    ...Platform.select({
+      web: {
+        boxShadow: '4px 4px 8px rgba(0,0,0,0.06), -4px -4px 8px rgba(255,255,255,0.8)',
+      },
+    }),
   },
-  webAccessCardSecondary: {
-    backgroundColor: COLORS.white,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: 'transparent',
+  dashboardIconOuterPrimary: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
-  webAccessCardPrimaryHover: {
-    backgroundColor: COLORS.primaryHover,
-    transform: [{ translateY: -2 }],
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-  },
-  webAccessCardSecondaryHover: {
-    transform: [{ translateY: -2 }],
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    borderColor: COLORS.borderLight,
-  },
-  webAccessCardPressed: {
-    opacity: 0.95,
-    transform: [{ scale: 0.98 }],
-  },
-  webAccessIconContainer: {
+  dashboardIconInner: {
     width: 64,
     height: 64,
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
   },
-  webAccessIconPrimary: {
+  dashboardIconInnerDefault: {
+    backgroundColor: COLORS.white,
+    ...Platform.select({
+      web: {
+        boxShadow: 'inset 2px 2px 4px rgba(0,0,0,0.04), inset -2px -2px 4px rgba(255,255,255,0.8)',
+      },
+    }),
+  },
+  dashboardIconInnerPrimary: {
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  webAccessIconSecondary: {
-    backgroundColor: COLORS.primaryLight,
-  },
-  webAccessIconSecondaryHover: {
-    backgroundColor: COLORS.primaryLighter,
-  },
-  webAccessTitle: {
-    fontSize: 14,
-    fontWeight: '600',
+
+  dashboardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
     color: COLORS.textPrimary,
     textAlign: 'center',
-    marginBottom: 4,
+    marginBottom: 10,
+    letterSpacing: -0.2,
   },
-  webAccessTitlePrimary: {
+  dashboardTitlePrimary: {
     color: COLORS.white,
   },
-  webAccessDescription: {
-    fontSize: 12,
+  dashboardDescription: {
+    fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
+    lineHeight: 22,
+    paddingHorizontal: 8,
   },
-  webAccessDescriptionPrimary: {
-    color: 'rgba(255,255,255,0.8)',
+  dashboardDescriptionPrimary: {
+    color: 'rgba(255,255,255,0.85)',
   },
-  webAccessArrow: {
-    marginTop: 12,
-    opacity: 0.8,
+  dashboardArrow: {
+    position: 'absolute',
+    bottom: 24,
+    right: 24,
+    ...Platform.select({
+      web: {
+        transition: 'all 200ms ease',
+      },
+    }),
+  },
+  dashboardArrowCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dashboardArrowCirclePrimary: {
+    backgroundColor: COLORS.white,
   },
 });

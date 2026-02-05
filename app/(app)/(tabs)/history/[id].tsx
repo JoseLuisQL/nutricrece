@@ -23,9 +23,10 @@ import Animated, {
 import { useAuthStore } from '@stores/authStore';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   ActionButton,
   InfoTip,
 } from '@components/children';
@@ -95,7 +96,7 @@ function formatDateShort(dateString: string): string {
   });
 }
 
-// Mini Evaluation Card for history list
+// Mini Evaluation Card for history list with neumorphism
 interface MiniEvaluationCardProps {
   evaluation: EvaluationResult;
   onPress: () => void;
@@ -104,20 +105,30 @@ interface MiniEvaluationCardProps {
 
 function MiniEvaluationCard({ evaluation, onPress, isCurrentEvaluation }: MiniEvaluationCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
   const riskConfig = RISK_LEVEL_CONFIG[evaluation.risk_level];
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
+  const isWebPlatform = Platform.OS === 'web';
+
+  const getCardStyle = () => {
+    if (isCurrentEvaluation) return styles.miniCardCurrent;
+    if (isPressed) return NEUMORPHISM.pressed;
+    return NEUMORPHISM.raisedSoft;
+  };
 
   return (
     <Pressable 
-      style={({ pressed }) => [
+      style={[
         styles.miniCard, 
-        pressed && styles.miniCardPressed,
-        isCurrentEvaluation && styles.miniCardCurrent,
+        getCardStyle(),
         isHovered && !isCurrentEvaluation && styles.miniCardHover,
+        isWebPlatform && !isCurrentEvaluation && (isPressed ? WEB_NEUMORPHISM.pressed : WEB_NEUMORPHISM.raisedSoft),
       ]}
       onPress={onPress}
       onHoverIn={() => setIsHovered(true)}
       onHoverOut={() => setIsHovered(false)}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
       disabled={isCurrentEvaluation}
     >
       <View style={styles.miniCardContent}>
@@ -180,7 +191,6 @@ export default function EvaluationDetailScreen() {
     setError(null);
 
     try {
-      // Fetch evaluation details
       const evalResponse = await fetch(`${API_BASE_URL}/api/v1/evaluations/${id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -200,14 +210,12 @@ export default function EvaluationDetailScreen() {
       const evalData: EvaluationResult = await evalResponse.json();
       setEvaluation(evalData);
 
-      // Start animations
       contentOpacity.value = withDelay(100, withTiming(1, { duration: 400 }));
       progressWidth.value = withDelay(400, withTiming(Math.min(evalData.probability, 100), { 
         duration: 800, 
         easing: Easing.out(Easing.ease) 
       }));
 
-      // Fetch child info
       const childResponse = await fetch(`${API_BASE_URL}/api/v1/children/${evalData.child_id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -220,7 +228,6 @@ export default function EvaluationDetailScreen() {
         setChild(childData);
       }
 
-      // Fetch other evaluations for same child
       const historyResponse = await fetch(
         `${API_BASE_URL}/api/v1/evaluations?child_id=${evalData.child_id}&limit=10`,
         {
@@ -233,7 +240,6 @@ export default function EvaluationDetailScreen() {
 
       if (historyResponse.ok) {
         const historyData = await historyResponse.json();
-        // Sort by date descending
         const sorted = historyData.evaluations
           .sort((a: EvaluationResult, b: EvaluationResult) => 
             new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime()
@@ -277,6 +283,8 @@ export default function EvaluationDetailScreen() {
     });
   }, []);
 
+  const isWebPlatform = Platform.OS === 'web';
+
   // Loading state
   if (isLoading) {
     return (
@@ -291,7 +299,7 @@ export default function EvaluationDetailScreen() {
   if (error || !evaluation) {
     return (
       <View style={styles.centerContainer}>
-        <View style={styles.errorIconContainer}>
+        <View style={[styles.errorIconContainer, NEUMORPHISM.pressed]}>
           <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
         </View>
         <Text style={styles.errorTitle}>Error</Text>
@@ -304,7 +312,7 @@ export default function EvaluationDetailScreen() {
   const riskConfig = RISK_LEVEL_CONFIG[evaluation.risk_level];
   const diagnosisConfig = DIAGNOSIS_CONFIG[evaluation.diagnosis];
 
-  // Web Layout - Full width dashboard with two columns
+  // Web Layout with neumorphism
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -341,9 +349,17 @@ export default function EvaluationDetailScreen() {
           <View style={styles.webMainContent}>
             {/* Left Column - Result */}
             <Animated.View style={[styles.webResultColumn, contentAnimStyle]} entering={FadeInDown.delay(100).duration(400)}>
-              <View style={styles.webResultCard}>
+              <View style={[
+                styles.webResultCard,
+                NEUMORPHISM.raised,
+                isWebPlatform && WEB_NEUMORPHISM.card,
+              ]}>
                 {/* Icon */}
-                <View style={[styles.webIconContainer, { backgroundColor: riskConfig.bgColor }]}>
+                <View style={[
+                  styles.webIconContainer, 
+                  { backgroundColor: riskConfig.bgColor },
+                  NEUMORPHISM.raised,
+                ]}>
                   <View style={[styles.webIconCircle, { borderColor: riskConfig.color }]}>
                     <Ionicons name={riskConfig.icon} size={48} color={riskConfig.color} />
                   </View>
@@ -351,7 +367,7 @@ export default function EvaluationDetailScreen() {
 
                 {/* Simulation badge */}
                 {evaluation.is_simulation && (
-                  <View style={styles.simulationBadge}>
+                  <View style={[styles.simulationBadge, NEUMORPHISM.raisedSoft]}>
                     <Ionicons name="flash" size={14} color="#8B5CF6" />
                     <Text style={styles.simulationText}>Modo Simulación</Text>
                   </View>
@@ -360,7 +376,11 @@ export default function EvaluationDetailScreen() {
                 {/* Risk Level */}
                 <View style={styles.webRiskLevelContainer}>
                   <Text style={styles.webRiskLabel}>NIVEL DE RIESGO</Text>
-                  <View style={[styles.webRiskBadge, { backgroundColor: riskConfig.bgColor }]}>
+                  <View style={[
+                    styles.webRiskBadge, 
+                    { backgroundColor: riskConfig.bgColor },
+                    NEUMORPHISM.raisedSoft,
+                  ]}>
                     <Ionicons name={riskConfig.icon} size={20} color={riskConfig.color} />
                     <Text style={[styles.webRiskBadgeText, { color: riskConfig.color }]}>
                       {riskConfig.label}
@@ -376,7 +396,7 @@ export default function EvaluationDetailScreen() {
                       {evaluation.probability.toFixed(1)}%
                     </Text>
                   </View>
-                  <View style={styles.webProgressBarContainer}>
+                  <View style={[styles.webProgressBarContainer, NEUMORPHISM.pressed]}>
                     <Animated.View 
                       style={[
                         styles.webProgressBarFill, 
@@ -402,9 +422,13 @@ export default function EvaluationDetailScreen() {
             {/* Right Column - Info & History */}
             <Animated.View style={styles.webInfoColumn} entering={FadeInDown.delay(200).duration(400)}>
               {/* Recommendations Card */}
-              <View style={styles.webInfoCard}>
+              <View style={[
+                styles.webInfoCard,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}>
                 <View style={styles.webInfoHeader}>
-                  <View style={styles.webInfoIconContainer}>
+                  <View style={[styles.webInfoIconContainer, NEUMORPHISM.raised]}>
                     <Ionicons name="bulb" size={22} color={COLORS.primary} />
                   </View>
                   <Text style={styles.webInfoTitle}>Recomendaciones</Text>
@@ -436,7 +460,11 @@ export default function EvaluationDetailScreen() {
 
               {/* History Card */}
               {previousEvaluations.length > 0 && (
-                <View style={styles.webHistoryCard}>
+                <View style={[
+                  styles.webHistoryCard,
+                  NEUMORPHISM.raisedSoft,
+                  isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                ]}>
                   <View style={styles.webHistoryHeader}>
                     <Ionicons name="time" size={20} color={COLORS.textPrimary} />
                     <Text style={styles.webHistoryTitle}>Historial de {child?.name || 'este niño'}</Text>
@@ -471,7 +499,7 @@ export default function EvaluationDetailScreen() {
     );
   }
 
-  // Mobile Layout
+  // Mobile Layout with neumorphism
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -492,10 +520,18 @@ export default function EvaluationDetailScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <View style={[
+          styles.card,
+          NEUMORPHISM.raised,
+          isWebPlatform && WEB_NEUMORPHISM.card,
+        ]}>
           <Animated.View style={contentAnimStyle}>
             {/* Child info */}
-            <View style={styles.childInfoSection}>
+            <View style={[
+              styles.childInfoSection,
+              NEUMORPHISM.raisedSoft,
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+            ]}>
               <View style={styles.childIconContainer}>
                 <Ionicons name="person" size={24} color={COLORS.primary} />
               </View>
@@ -506,7 +542,12 @@ export default function EvaluationDetailScreen() {
             </View>
 
             {/* Result card */}
-            <View style={[styles.resultCard, { borderLeftColor: riskConfig.color }]}>
+            <View style={[
+              styles.resultCard, 
+              { borderLeftColor: riskConfig.color },
+              NEUMORPHISM.raisedSoft,
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+            ]}>
               <View style={styles.resultHeader}>
                 <View style={[styles.resultIconContainer, { backgroundColor: riskConfig.color }]}>
                   <Ionicons name={riskConfig.icon} size={28} color={COLORS.white} />
@@ -523,7 +564,7 @@ export default function EvaluationDetailScreen() {
               {/* Progress bar */}
               <View style={styles.progressSection}>
                 <Text style={styles.progressLabel}>Probabilidad de anemia</Text>
-                <View style={styles.progressBarContainer}>
+                <View style={[styles.progressBarContainer, NEUMORPHISM.pressed]}>
                   <Animated.View 
                     style={[
                       styles.progressBarFill, 
@@ -552,7 +593,11 @@ export default function EvaluationDetailScreen() {
             </View>
 
             {/* Recommendations */}
-            <View style={styles.infoCard}>
+            <View style={[
+              styles.infoCard,
+              NEUMORPHISM.raisedSoft,
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+            ]}>
               <View style={styles.infoHeader}>
                 <Ionicons name="bulb" size={20} color={COLORS.primary} />
                 <Text style={styles.infoTitle}>Recomendaciones</Text>
@@ -561,7 +606,7 @@ export default function EvaluationDetailScreen() {
             </View>
 
             {/* Disclaimer */}
-            <View style={styles.disclaimerContainer}>
+            <View style={[styles.disclaimerContainer, NEUMORPHISM.pressed]}>
               <Ionicons name="information-circle" size={18} color={COLORS.primary} />
               <Text style={styles.disclaimerText}>
                 Este resultado es una evaluación preventiva y NO constituye un diagnóstico médico.
@@ -590,7 +635,11 @@ export default function EvaluationDetailScreen() {
 
             {/* New evaluation button */}
             <Pressable 
-              style={({ pressed }) => [styles.newEvaluationButton, pressed && styles.buttonPressed]}
+              style={[
+                styles.newEvaluationButton,
+                NEUMORPHISM.raised,
+                isWebPlatform && WEB_NEUMORPHISM.raised,
+              ]}
               onPress={handleNewEvaluation}
             >
               <Ionicons name="camera" size={20} color={COLORS.white} />
@@ -607,11 +656,11 @@ const styles = StyleSheet.create({
   // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: SPACING.xxl,
@@ -629,6 +678,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   errorTitle: {
     fontSize: 20,
@@ -676,21 +727,27 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  // Card - Mobile
+  // Card - Mobile with neumorphism
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: RADIUS.card,
     padding: SPACING.xl,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 
-  // Child Info Section
+  // Child Info Section with neumorphism
   childInfoSection: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: SPACING.xl,
     gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   childIconContainer: {
     width: 48,
@@ -714,13 +771,15 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Result Card - Mobile
+  // Result Card - Mobile with neumorphism
   resultCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     borderLeftWidth: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   resultHeader: {
     flexDirection: 'row',
@@ -763,9 +822,11 @@ const styles = StyleSheet.create({
   },
   progressBarContainer: {
     height: 10,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 5,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   progressBarFill: {
     height: '100%',
@@ -803,12 +864,14 @@ const styles = StyleSheet.create({
     color: '#8B5CF6',
   },
 
-  // Info Card - Mobile
+  // Info Card - Mobile with neumorphism
   infoCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoHeader: {
     flexDirection: 'row',
@@ -827,15 +890,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Disclaimer - Mobile
+  // Disclaimer - Mobile with neumorphism
   disclaimerContainer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: 8,
     marginBottom: SPACING.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   disclaimerText: {
     flex: 1,
@@ -863,14 +928,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  // Mini Card
+  // Mini Card with neumorphism
   miniCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
-  },
-  miniCardPressed: {
-    opacity: 0.7,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   miniCardCurrent: {
     borderWidth: 2,
@@ -878,7 +946,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
   },
   miniCardHover: {
-    backgroundColor: COLORS.gray200,
+    borderColor: COLORS.primary,
+    transform: [{ translateY: -1 }],
   },
   miniCardContent: {
     flexDirection: 'row',
@@ -926,7 +995,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
 
-  // New Evaluation Button - Mobile
+  // New Evaluation Button - Mobile with neumorphism
   newEvaluationButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -935,9 +1004,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: RADIUS.button,
     gap: 8,
-  },
-  buttonPressed: {
-    backgroundColor: COLORS.primaryDark,
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   newEvaluationButtonText: {
     color: COLORS.white,
@@ -945,10 +1015,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  // Web Layout
+  // Web Layout with neumorphism
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -962,6 +1032,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: SPACING.xl,
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
   },
   webBreadcrumbText: {
     fontSize: 14,
@@ -982,7 +1053,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   webTitleSection: {
     flex: 1,
@@ -1014,14 +1085,13 @@ const styles = StyleSheet.create({
     gap: SPACING.xl,
   },
 
-  // Web Result Card
+  // Web Result Card with neumorphism
   webResultCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxxl,
-    ...SHADOWS.md,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webIconContainer: {
     width: 120,
@@ -1031,6 +1101,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
     marginBottom: SPACING.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webIconCircle: {
     width: 96,
@@ -1045,12 +1117,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'center',
-    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 16,
     gap: 6,
     marginBottom: SPACING.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   simulationText: {
     fontSize: 13,
@@ -1075,6 +1149,8 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     borderRadius: RADIUS.full,
     gap: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webRiskBadgeText: {
     fontSize: 18,
@@ -1099,9 +1175,11 @@ const styles = StyleSheet.create({
   },
   webProgressBarContainer: {
     height: 12,
-    backgroundColor: COLORS.gray200,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 6,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webProgressBarFill: {
     height: '100%',
@@ -1111,14 +1189,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  // Web Info Card
+  // Web Info Card with neumorphism
   webInfoCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webInfoHeader: {
     flexDirection: 'row',
@@ -1129,10 +1206,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webInfoTitle: {
     fontSize: 18,
@@ -1166,14 +1245,13 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  // Web History Card
+  // Web History Card with neumorphism
   webHistoryCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webHistoryHeader: {
     flexDirection: 'row',
@@ -1197,7 +1275,8 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     marginTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: COLORS.gray200,
+    borderTopColor: 'rgba(0,0,0,0.06)',
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
   },
   webSeeAllText: {
     fontSize: 14,

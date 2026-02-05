@@ -19,7 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { listUsers, deleteUser } from '@services/userService';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 import type { AdminUser, UserRole } from '@/types';
 
 const ROLE_CONFIG: Record<UserRole, { label: string; color: string; bgColor: string }> = {
@@ -41,7 +41,6 @@ function formatDate(dateString: string): string {
   });
 }
 
-// Role Badge Component
 interface RoleBadgeProps {
   role: UserRole;
 }
@@ -55,7 +54,6 @@ const RoleBadge = memo(function RoleBadge({ role }: RoleBadgeProps) {
   );
 });
 
-// Status Badge Component
 interface StatusBadgeProps {
   isActive: boolean;
   isDeleted: boolean;
@@ -86,7 +84,6 @@ const StatusBadge = memo(function StatusBadge({ isActive, isDeleted }: StatusBad
   );
 });
 
-// Filter Chip Component
 interface FilterChipProps {
   label: string;
   selected: boolean;
@@ -94,12 +91,15 @@ interface FilterChipProps {
 }
 
 const FilterChip = memo(function FilterChip({ label, selected, onPress }: FilterChipProps) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
     <Pressable
       style={({ pressed }) => [
         styles.filterChip,
         selected && styles.filterChipSelected,
-        pressed && styles.filterChipPressed
+        pressed && styles.filterChipPressed,
+        isWeb && (selected ? WEB_NEUMORPHISM.pressed : WEB_NEUMORPHISM.raisedSoft),
       ]}
       onPress={onPress}
     >
@@ -110,7 +110,6 @@ const FilterChip = memo(function FilterChip({ label, selected, onPress }: Filter
   );
 });
 
-// User Row Component
 interface UserRowProps {
   user: AdminUser;
   delay?: number;
@@ -121,16 +120,24 @@ interface UserRowProps {
 const UserRow = memo(function UserRow({ user, delay = 0, onView, onDelete }: UserRowProps) {
   const initials = `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase();
   const isDeleted = user.deleted_at !== null;
+  const isWeb = Platform.OS === 'web';
 
   return (
     <Animated.View
       entering={FadeInDown.delay(delay).duration(300)}
       layout={Layout.springify()}
     >
-      <View style={[styles.tableRow, isDeleted && styles.tableRowDeleted]}>
-        {/* User Info Cell */}
+      <View style={[
+        styles.tableRow, 
+        isDeleted && styles.tableRowDeleted,
+        isWeb && styles.tableRowWeb,
+      ]}>
         <View style={styles.userInfoCell}>
-          <View style={[styles.avatar, isDeleted && styles.avatarDeleted]}>
+          <View style={[
+            styles.avatar, 
+            isDeleted && styles.avatarDeleted,
+            NEUMORPHISM.raisedSoft,
+          ]}>
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
           <View style={styles.userDetails}>
@@ -141,25 +148,25 @@ const UserRow = memo(function UserRow({ user, delay = 0, onView, onDelete }: Use
           </View>
         </View>
 
-        {/* Role Cell */}
         <View style={styles.roleCell}>
           <RoleBadge role={user.role} />
         </View>
 
-        {/* Date Cell */}
         <View style={styles.dateCell}>
           <Text style={styles.dateText}>{formatDate(user.created_at)}</Text>
         </View>
 
-        {/* Status Cell */}
         <View style={styles.statusCell}>
           <StatusBadge isActive={user.is_active} isDeleted={isDeleted} />
         </View>
 
-        {/* Actions Cell */}
         <View style={styles.actionsCell}>
           <Pressable
-            style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
+            style={({ pressed }) => [
+              styles.actionButton, 
+              pressed && styles.actionButtonPressed,
+              isWeb && WEB_NEUMORPHISM.raisedSoft,
+            ]}
             onPress={onView}
           >
             <Ionicons name="eye-outline" size={18} color={COLORS.primary} />
@@ -169,7 +176,8 @@ const UserRow = memo(function UserRow({ user, delay = 0, onView, onDelete }: Use
               style={({ pressed }) => [
                 styles.actionButton,
                 styles.actionButtonDanger,
-                pressed && styles.actionButtonDangerPressed
+                pressed && styles.actionButtonDangerPressed,
+                isWeb && WEB_NEUMORPHISM.raisedSoft,
               ]}
               onPress={onDelete}
             >
@@ -182,7 +190,6 @@ const UserRow = memo(function UserRow({ user, delay = 0, onView, onDelete }: Use
   );
 });
 
-// Pagination Component
 interface PaginationProps {
   currentPage: number;
   totalPages: number;
@@ -190,6 +197,8 @@ interface PaginationProps {
 }
 
 const Pagination = memo(function Pagination({ currentPage, totalPages, onPageChange }: PaginationProps) {
+  const isWeb = Platform.OS === 'web';
+  
   const pages = useMemo(() => {
     if (totalPages <= 1) return [];
 
@@ -225,7 +234,11 @@ const Pagination = memo(function Pagination({ currentPage, totalPages, onPageCha
   return (
     <View style={styles.pagination}>
       <Pressable
-        style={[styles.paginationButton, currentPage === 1 && styles.paginationButtonDisabled]}
+        style={[
+          styles.paginationButton, 
+          currentPage === 1 && styles.paginationButtonDisabled,
+          isWeb && WEB_NEUMORPHISM.raisedSoft,
+        ]}
         onPress={() => currentPage > 1 && onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
       >
@@ -236,7 +249,11 @@ const Pagination = memo(function Pagination({ currentPage, totalPages, onPageCha
         typeof page === 'number' ? (
           <Pressable
             key={index}
-            style={[styles.paginationNumber, currentPage === page && styles.paginationNumberActive]}
+            style={[
+              styles.paginationNumber, 
+              currentPage === page && styles.paginationNumberActive,
+              isWeb && (currentPage === page ? WEB_NEUMORPHISM.pressed : WEB_NEUMORPHISM.raisedSoft),
+            ]}
             onPress={() => onPageChange(page)}
           >
             <Text style={[styles.paginationNumberText, currentPage === page && styles.paginationNumberTextActive]}>
@@ -249,7 +266,11 @@ const Pagination = memo(function Pagination({ currentPage, totalPages, onPageCha
       ))}
 
       <Pressable
-        style={[styles.paginationButton, currentPage === totalPages && styles.paginationButtonDisabled]}
+        style={[
+          styles.paginationButton, 
+          currentPage === totalPages && styles.paginationButtonDisabled,
+          isWeb && WEB_NEUMORPHISM.raisedSoft,
+        ]}
         onPress={() => currentPage < totalPages && onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
       >
@@ -259,11 +280,18 @@ const Pagination = memo(function Pagination({ currentPage, totalPages, onPageCha
   );
 });
 
-// Empty State Component
 function EmptyState({ hasFilters }: { hasFilters: boolean }) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
-    <Animated.View style={styles.emptyState} entering={FadeIn.duration(400)}>
-      <View style={styles.emptyIconContainer}>
+    <Animated.View 
+      style={[
+        styles.emptyState,
+        isWeb && WEB_NEUMORPHISM.card,
+      ]} 
+      entering={FadeIn.duration(400)}
+    >
+      <View style={[styles.emptyIconContainer, NEUMORPHISM.raisedSoft]}>
         <Ionicons name="people-outline" size={48} color={COLORS.primary} />
       </View>
       <Text style={styles.emptyTitle}>
@@ -278,12 +306,16 @@ function EmptyState({ hasFilters }: { hasFilters: boolean }) {
   );
 }
 
-// Access Denied Component
 function AccessDenied() {
+  const isWeb = Platform.OS === 'web';
+  
   return (
     <View style={styles.accessDeniedContainer}>
-      <View style={styles.accessDeniedCard}>
-        <View style={styles.accessDeniedIconContainer}>
+      <View style={[
+        styles.accessDeniedCard,
+        isWeb && WEB_NEUMORPHISM.card,
+      ]}>
+        <View style={[styles.accessDeniedIconContainer, NEUMORPHISM.raisedSoft]}>
           <Ionicons name="lock-closed" size={48} color={COLORS.danger} />
         </View>
         <Text style={styles.accessDeniedTitle}>Acceso Restringido</Text>
@@ -291,7 +323,7 @@ function AccessDenied() {
           Esta seccion esta disponible solo para administradores en la version web.
         </Text>
         <Pressable
-          style={styles.accessDeniedButton}
+          style={[styles.accessDeniedButton, isWeb && WEB_NEUMORPHISM.raised]}
           onPress={() => router.push('/(app)/(tabs)/home')}
         >
           <Text style={styles.accessDeniedButtonText}>Volver al Inicio</Text>
@@ -348,7 +380,6 @@ export default function UsersListScreen() {
     fetchUsers();
   }, [fetchUsers]);
 
-  // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [roleFilter, statusFilter, includeDeleted, searchQuery]);
@@ -391,7 +422,6 @@ export default function UsersListScreen() {
     );
   }, [users, token, fetchUsers]);
 
-  // Show access denied for non-admin or non-web
   if (!isWebPlatform || !isAdmin) {
     return <AccessDenied />;
   }
@@ -404,7 +434,7 @@ export default function UsersListScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <View style={styles.headerIconContainer}>
+            <View style={[styles.headerIconContainer, NEUMORPHISM.raisedSoft]}>
               <Ionicons name="people" size={24} color={COLORS.primary} />
             </View>
             <View>
@@ -415,7 +445,11 @@ export default function UsersListScreen() {
             </View>
           </View>
           <Pressable
-            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+            style={({ pressed }) => [
+              styles.addButton, 
+              pressed && styles.addButtonPressed,
+              isWebPlatform && WEB_NEUMORPHISM.raised,
+            ]}
             onPress={() => router.push('/(app)/(tabs)/admin/new-user')}
           >
             <Ionicons name="add" size={20} color={COLORS.white} />
@@ -424,9 +458,17 @@ export default function UsersListScreen() {
         </View>
 
         {/* Search and Filters */}
-        <Animated.View style={styles.filtersContainer} entering={FadeInDown.delay(100).duration(300)}>
-          {/* Search Input */}
-          <View style={styles.searchContainer}>
+        <Animated.View 
+          style={[
+            styles.filtersContainer,
+            isWebPlatform && WEB_NEUMORPHISM.card,
+          ]} 
+          entering={FadeInDown.delay(100).duration(300)}
+        >
+          <View style={[
+            styles.searchContainer,
+            isWebPlatform && WEB_NEUMORPHISM.inset,
+          ]}>
             <Ionicons name="search" size={18} color={COLORS.gray} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
@@ -442,7 +484,6 @@ export default function UsersListScreen() {
             )}
           </View>
 
-          {/* Filter Chips */}
           <View style={styles.filtersRow}>
             <Text style={styles.filterLabel}>Rol:</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -502,7 +543,11 @@ export default function UsersListScreen() {
             </View>
 
             <Pressable
-              style={[styles.toggleButton, includeDeleted && styles.toggleButtonActive]}
+              style={[
+                styles.toggleButton, 
+                includeDeleted && styles.toggleButtonActive,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}
               onPress={() => setIncludeDeleted(!includeDeleted)}
             >
               <Ionicons
@@ -525,20 +570,29 @@ export default function UsersListScreen() {
           </View>
         ) : error ? (
           <View style={styles.errorContainer}>
-            <View style={styles.errorIconContainer}>
+            <View style={[styles.errorIconContainer, NEUMORPHISM.raisedSoft]}>
               <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
             </View>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryButton} onPress={fetchUsers}>
+            <Pressable 
+              style={[styles.retryButton, isWebPlatform && WEB_NEUMORPHISM.raisedSoft]} 
+              onPress={fetchUsers}
+            >
               <Text style={styles.retryButtonText}>Reintentar</Text>
             </Pressable>
           </View>
         ) : users.length === 0 ? (
           <EmptyState hasFilters={hasFilters} />
         ) : (
-          <Animated.View style={styles.tableContainer} entering={FadeInDown.delay(200).duration(300)}>
+          <Animated.View 
+            style={[
+              styles.tableContainer,
+              isWebPlatform && WEB_NEUMORPHISM.card,
+            ]} 
+            entering={FadeInDown.delay(200).duration(300)}
+          >
             {/* Table Header */}
-            <View style={styles.tableHeader}>
+            <View style={[styles.tableHeader, isWebPlatform && WEB_NEUMORPHISM.pressed]}>
               <Text style={[styles.tableHeaderCell, styles.userInfoCell]}>Usuario</Text>
               <Text style={[styles.tableHeaderCell, styles.roleCell]}>Rol</Text>
               <Text style={[styles.tableHeaderCell, styles.dateCell]}>Fecha Registro</Text>
@@ -577,10 +631,15 @@ export default function UsersListScreen() {
   );
 }
 
+const webStyles = Platform.OS === 'web' ? {
+  transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+  cursor: 'pointer' as const,
+} : {};
+
 const styles = StyleSheet.create({
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     padding: SPACING.xl,
   },
   webCard: {
@@ -593,7 +652,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: 'rgba(255,255,255,0.6)',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -604,9 +663,11 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   title: {
     fontSize: 28,
@@ -624,9 +685,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.button,
     gap: SPACING.xs,
-    ...SHADOWS.sm,
+    ...webStyles,
   },
   addButtonPressed: {
     backgroundColor: COLORS.primaryDark,
@@ -637,20 +698,23 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   filtersContainer: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     gap: SPACING.md,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.gray100,
-    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.input,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   searchIcon: {
     marginRight: 12,
@@ -681,12 +745,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    backgroundColor: COLORS.neumorphBg,
+    ...webStyles,
   },
   filterChipSelected: {
     backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   filterChipPressed: {
     opacity: 0.8,
@@ -694,7 +760,7 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontSize: 12,
     fontWeight: '500',
-    color: COLORS.primary,
+    color: COLORS.textSecondary,
   },
   filterChipTextSelected: {
     color: COLORS.white,
@@ -706,10 +772,15 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...webStyles,
   },
   toggleButtonActive: {
     backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
   },
   toggleText: {
     fontSize: 12,
@@ -721,18 +792,21 @@ const styles = StyleSheet.create({
   },
   tableContainer: {
     flex: 1,
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     paddingVertical: SPACING.sm,
     paddingHorizontal: SPACING.md,
     marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   tableHeaderCell: {
     fontSize: 12,
@@ -749,7 +823,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: 'rgba(255,255,255,0.4)',
+    borderRadius: RADIUS.md,
+    marginBottom: 4,
+  },
+  tableRowWeb: {
+    ...webStyles,
   },
   tableRowDeleted: {
     backgroundColor: COLORS.grayLight,
@@ -768,6 +847,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   avatarDeleted: {
     backgroundColor: COLORS.gray,
@@ -843,16 +924,19 @@ const styles = StyleSheet.create({
   actionButton: {
     width: 36,
     height: 36,
-    borderRadius: 8,
-    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...webStyles,
   },
   actionButtonPressed: {
     backgroundColor: COLORS.primary,
   },
   actionButtonDanger: {
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   actionButtonDangerPressed: {
     backgroundColor: COLORS.danger,
@@ -863,7 +947,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: 'rgba(255,255,255,0.4)',
     marginTop: 16,
   },
   paginationInfo: {
@@ -878,10 +962,13 @@ const styles = StyleSheet.create({
   paginationButton: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.grayLight,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...webStyles,
   },
   paginationButtonDisabled: {
     opacity: 0.5,
@@ -889,12 +976,17 @@ const styles = StyleSheet.create({
   paginationNumber: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...webStyles,
   },
   paginationNumberActive: {
     backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   paginationNumberText: {
     fontSize: 13,
@@ -931,9 +1023,11 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   errorText: {
     fontSize: 14,
@@ -943,9 +1037,11 @@ const styles = StyleSheet.create({
   retryButton: {
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderRadius: 24,
+    borderRadius: RADIUS.button,
     borderWidth: 2,
     borderColor: COLORS.primary,
+    backgroundColor: COLORS.neumorphBg,
+    ...webStyles,
   },
   retryButtonText: {
     fontSize: 14,
@@ -958,14 +1054,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 48,
     gap: 16,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   emptyIconContainer: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   emptyTitle: {
     fontSize: 18,
@@ -983,19 +1085,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   accessDeniedCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
     padding: 48,
     alignItems: 'center',
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   accessDeniedIconContainer: {
     width: 80,
@@ -1005,6 +1104,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   accessDeniedTitle: {
     fontSize: 20,
@@ -1023,7 +1124,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     paddingHorizontal: 24,
     paddingVertical: 14,
-    borderRadius: 28,
+    borderRadius: RADIUS.button,
+    ...webStyles,
   },
   accessDeniedButtonText: {
     fontSize: 14,

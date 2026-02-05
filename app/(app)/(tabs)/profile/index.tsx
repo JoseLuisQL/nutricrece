@@ -13,10 +13,9 @@ import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 import type { UserRole } from '@/types';
 
-// Role display labels in Spanish
 const ROLE_LABELS: Record<UserRole, string> = {
   parent: 'Padre/Madre',
   health_tech: 'Tecnico de Salud',
@@ -25,7 +24,6 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Administrador',
 };
 
-// Header Component - Curved green header with logo (matching other modules)
 const Header = memo(function Header() {
   return (
     <View style={styles.header}>
@@ -38,7 +36,6 @@ const Header = memo(function Header() {
   );
 });
 
-// Menu Item Component - Clean horizontal layout
 interface MenuItemProps {
   icon: keyof typeof Ionicons.glyphMap;
   iconColor: string;
@@ -66,12 +63,13 @@ const MenuItem = memo(function MenuItem({
         <Text style={styles.menuTitle}>{title}</Text>
         <Text style={styles.menuSubtitle}>{subtitle}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+      <View style={styles.menuArrow}>
+        <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+      </View>
     </Pressable>
   );
 });
 
-// Section Title Component
 const SectionTitle = memo(function SectionTitle({ title }: { title: string }) {
   return (
     <View style={styles.sectionTitleContainer}>
@@ -80,7 +78,6 @@ const SectionTitle = memo(function SectionTitle({ title }: { title: string }) {
   );
 });
 
-// User Profile Card Component
 interface ProfileCardProps {
   initials: string;
   firstName?: string;
@@ -117,6 +114,36 @@ const ProfileCard = memo(function ProfileCard({
   );
 });
 
+const webStyles = {
+  container: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  profileCard: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  section: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  menuItem: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  menuItemHovered: {
+    boxShadow: WEB_NEUMORPHISM.pressed,
+    transform: 'scale(0.99)',
+  },
+  statCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+  },
+  logoutBtn: {
+    boxShadow: WEB_NEUMORPHISM.raised,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  logoutBtnPressed: {
+    boxShadow: WEB_NEUMORPHISM.pressed,
+  },
+};
+
 export default function ProfileScreen() {
   const { user, logout } = useAuthStore();
   const media = useMedia();
@@ -142,20 +169,16 @@ export default function ProfileScreen() {
     router.push('/(app)/(tabs)/profile/ai-models/' as never);
   };
 
-  // Check if user is admin for showing admin-only options
   const isAdmin = user?.role === 'admin';
 
-  // Get user initials for avatar
   const getInitials = () => {
     const firstInitial = user?.first_name?.charAt(0) || '';
     const lastInitial = user?.last_name?.charAt(0) || '';
     return `${firstInitial}${lastInitial}`.toUpperCase();
   };
 
-  // Hover states for web
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
-  // Web Menu Item with hover
   const WebMenuItem = memo(function WebMenuItem({
     id,
     icon,
@@ -170,6 +193,7 @@ export default function ProfileScreen() {
         style={[
           styles.webMenuItem,
           isHovered && styles.webMenuItemHovered,
+          isWeb && (isHovered ? webStyles.menuItemHovered : webStyles.menuItem) as never,
         ]}
         onPress={onPress}
         onHoverIn={() => setHoveredItem(id)}
@@ -189,7 +213,6 @@ export default function ProfileScreen() {
     );
   });
 
-  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -197,14 +220,17 @@ export default function ProfileScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View>
               <Text style={styles.webTitle}>Configuracion</Text>
               <Text style={styles.webSubtitle}>Administra tu cuenta y preferencias</Text>
             </View>
             <Pressable
-              style={({ pressed }) => [styles.webLogoutBtn, pressed && styles.webLogoutBtnPressed]}
+              style={({ pressed }) => [
+                styles.webLogoutBtn,
+                pressed && styles.webLogoutBtnPressed,
+                isWeb && webStyles.logoutBtn as never,
+              ]}
               onPress={handleLogout}
             >
               <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
@@ -212,8 +238,10 @@ export default function ProfileScreen() {
             </Pressable>
           </Animated.View>
 
-          {/* Profile Card - Large */}
-          <Animated.View style={styles.webProfileCard} entering={FadeInDown.delay(100).duration(400)}>
+          <Animated.View
+            style={[styles.webProfileCard, isWeb && webStyles.profileCard as never]}
+            entering={FadeInDown.delay(100).duration(400)}
+          >
             <View style={styles.webProfileAvatar}>
               <Text style={styles.webProfileAvatarText}>{getInitials()}</Text>
             </View>
@@ -238,10 +266,11 @@ export default function ProfileScreen() {
             </Pressable>
           </Animated.View>
 
-          {/* Two Column Grid */}
           <View style={styles.webTwoColumnGrid}>
-            {/* Left Column - Account Settings */}
-            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(200).duration(400)}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.section as never]}
+              entering={FadeInDown.delay(200).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
                   <Ionicons name="person-circle-outline" size={20} color={COLORS.primary} />
@@ -268,8 +297,10 @@ export default function ProfileScreen() {
               </View>
             </Animated.View>
 
-            {/* Right Column - Resources */}
-            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(300).duration(400)}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.section as never]}
+              entering={FadeInDown.delay(300).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.maleLight }]}>
                   <Ionicons name="library-outline" size={20} color={COLORS.male} />
@@ -289,9 +320,11 @@ export default function ProfileScreen() {
             </Animated.View>
           </View>
 
-          {/* Admin Section - Full Width */}
           {isAdmin && (
-            <Animated.View style={styles.webAdminSection} entering={FadeInDown.delay(400).duration(400)}>
+            <Animated.View
+              style={[styles.webAdminSection, isWeb && webStyles.section as never]}
+              entering={FadeInDown.delay(400).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: '#EDE9FE' }]}>
                   <Ionicons name="settings-outline" size={20} color="#8B5CF6" />
@@ -318,24 +351,18 @@ export default function ProfileScreen() {
     );
   }
 
-  // Mobile Layout - Curved header with floating card
   return (
     <View style={styles.container}>
-      {/* Curved Header */}
       <Header />
-
-      {/* Floating Card */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <Animated.View style={styles.card} entering={FadeIn.duration(400)}>
-          {/* Card Header */}
           <Text style={styles.cardTitle}>Configuracion</Text>
           <Text style={styles.cardSubtitle}>Administra tu cuenta y preferencias</Text>
 
-          {/* Profile Card */}
           <ProfileCard
             initials={getInitials()}
             firstName={user?.first_name}
@@ -344,7 +371,6 @@ export default function ProfileScreen() {
             role={user?.role}
           />
 
-          {/* Account Section */}
           <SectionTitle title="CUENTA" />
           <View style={styles.menuList}>
             <MenuItem
@@ -363,7 +389,6 @@ export default function ProfileScreen() {
             />
           </View>
 
-          {/* Admin Section - Only visible for admin users */}
           {isAdmin && (
             <>
               <SectionTitle title="ADMINISTRACION" />
@@ -379,7 +404,6 @@ export default function ProfileScreen() {
             </>
           )}
 
-          {/* Resources Section */}
           <SectionTitle title="RECURSOS" />
           <View style={styles.menuList}>
             <MenuItem
@@ -391,7 +415,6 @@ export default function ProfileScreen() {
             />
           </View>
 
-          {/* Logout Button */}
           <View style={styles.logoutContainer}>
             <Pressable
               style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutButtonPressed]}
@@ -408,13 +431,10 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
-
-  // Header - Curved green header with logo (matching other modules)
   header: {
     backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
@@ -428,8 +448,6 @@ const styles = StyleSheet.create({
     width: 180,
     height: 70,
   },
-
-  // ScrollView for floating card
   scrollView: {
     flex: 1,
     marginTop: -24,
@@ -437,18 +455,14 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 32,
   },
-
-  // Floating Card (matching other modules)
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...NEUMORPHISM.raised,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   cardTitle: {
     fontSize: 22,
@@ -461,27 +475,29 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 20,
   },
-
-  // Profile Card
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.gray100,
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 24,
     gap: 12,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   profileAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    ...NEUMORPHISM.raisedSoft,
   },
   profileAvatarText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: COLORS.white,
   },
@@ -514,8 +530,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: COLORS.male,
   },
-
-  // Section Title
   sectionTitleContainer: {
     marginTop: 8,
     marginBottom: 12,
@@ -526,32 +540,23 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     letterSpacing: 0.5,
   },
-
-  // Menu List
   menuList: {
     gap: 12,
     marginBottom: 8,
   },
-
-  // Menu Item - Clean horizontal layout with shadow
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: 16,
+    padding: 14,
     gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
+    ...NEUMORPHISM.raisedSoft,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   menuItemPressed: {
-    backgroundColor: COLORS.gray100,
-    transform: [{ scale: 0.99 }],
+    ...NEUMORPHISM.pressed,
   },
   menuIcon: {
     width: 40,
@@ -573,8 +578,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
   },
-
-  // Logout Button
+  menuArrow: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   logoutContainer: {
     marginTop: 24,
   },
@@ -582,24 +593,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: COLORS.neumorphBg,
     paddingVertical: 14,
     borderRadius: 28,
     gap: 8,
+    ...NEUMORPHISM.raised,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   logoutButtonPressed: {
-    backgroundColor: '#FECACA',
+    ...NEUMORPHISM.pressed,
   },
   logoutButtonText: {
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.danger,
   },
-
-  // Web Layout - Full-width dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     padding: SPACING.xl,
@@ -625,13 +637,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webLogoutBtnPressed: {
-    backgroundColor: '#FECACA',
+    backgroundColor: COLORS.dangerLight,
   },
   webLogoutBtnText: {
     fontSize: 14,
@@ -641,11 +655,12 @@ const styles = StyleSheet.create({
   webProfileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     marginBottom: SPACING.xl,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webProfileAvatar: {
     width: 72,
@@ -714,10 +729,11 @@ const styles = StyleSheet.create({
   },
   webColumn: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webSectionHeader: {
     flexDirection: 'row',
@@ -744,17 +760,16 @@ const styles = StyleSheet.create({
   webMenuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     gap: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webMenuItemHovered: {
     backgroundColor: COLORS.primaryLight,
     borderColor: COLORS.primary,
-    transform: [{ scale: 1.01 }],
   },
   webMenuIcon: {
     width: 44,
@@ -788,10 +803,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   webAdminSection: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webAdminBadge: {
     backgroundColor: '#EDE9FE',

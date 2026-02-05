@@ -18,9 +18,10 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import {
   COLORS,
-  SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   BackButton,
   PageTitle,
   ActionButton,
@@ -71,7 +72,7 @@ function parseDateString(dateStr: string): Date {
   return new Date(year, month - 1, day, 12, 0, 0);
 }
 
-// Gender Option Component
+// Gender Option Component with neumorphic pressed effect
 interface GenderOptionProps {
   type: 'male' | 'female';
   selected: boolean;
@@ -86,21 +87,36 @@ const GenderOption = memo(function GenderOption({
   disabled 
 }: GenderOptionProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
   const isMale = type === 'male';
   const color = isMale ? COLORS.male : COLORS.female;
   const bgColor = isMale ? COLORS.maleLight : COLORS.femaleLight;
+  
+  const isWebPlatform = Platform.OS === 'web';
+
+  const getWebShadow = () => {
+    if (selected) return WEB_NEUMORPHISM.inset;
+    if (isPressed) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.raisedSoft;
+    return WEB_NEUMORPHISM.raisedSoft;
+  };
 
   return (
     <Pressable
       style={[
         styles.genderOption,
-        { backgroundColor: selected ? bgColor : COLORS.white },
+        { backgroundColor: selected ? bgColor : COLORS.neumorphBg },
         selected && { borderColor: color },
+        !selected && !isPressed && NEUMORPHISM.raisedSoft,
+        isPressed && !selected && NEUMORPHISM.pressed,
         isHovered && !selected && styles.genderOptionHover,
+        isWebPlatform && getWebShadow(),
       ]}
       onPress={onPress}
       onHoverIn={() => setIsHovered(true)}
       onHoverOut={() => setIsHovered(false)}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
       disabled={disabled}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
@@ -265,17 +281,19 @@ export default function EditChildScreen() {
     }
   }, [isSaving, birthDate, defaultDate]);
 
+  const isWebPlatform = Platform.OS === 'web';
+
   // Loading state
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando datos…</Text>
+        <Text style={styles.loadingText}>Cargando datos...</Text>
       </View>
     );
   }
 
-  // iOS Date Picker Modal
+  // iOS Date Picker Modal with neumorphic styling
   const renderIOSDatePicker = () => (
     <Modal visible={showDatePicker} transparent animationType="slide">
       <View style={styles.modalOverlay}>
@@ -322,10 +340,11 @@ export default function EditChildScreen() {
         <View style={[
           styles.inputContainer,
           error?.field === 'name' && styles.inputContainerError,
+          isWebPlatform && { boxShadow: 'inset 2px 2px 4px rgba(0,0,0,0.06), inset -2px -2px 4px rgba(255,255,255,0.8)' },
         ]}>
           <Ionicons name="person-outline" size={20} color={COLORS.gray400} style={styles.inputIcon} />
           <TextInput
-            placeholder="Ingresa el nombre completo…"
+            placeholder="Ingresa el nombre completo..."
             placeholderTextColor={COLORS.textMuted}
             value={name}
             onChangeText={(text) => {
@@ -449,13 +468,21 @@ export default function EditChildScreen() {
           {/* Content Grid */}
           <View style={styles.webFormContainer}>
             {/* Main Form */}
-            <View style={styles.webFormCard}>
+            <View style={[
+              styles.webFormCard,
+              NEUMORPHISM.raised,
+              isWebPlatform && WEB_NEUMORPHISM.card,
+            ]}>
               {renderFormContent()}
             </View>
 
             {/* Side Panel */}
             <View style={styles.webSidePanel}>
-              <View style={styles.webInfoCard}>
+              <View style={[
+                styles.webInfoCard,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}>
                 <View style={styles.webInfoIconWrap}>
                   <Ionicons name="information-circle" size={24} color={COLORS.primary} />
                 </View>
@@ -465,7 +492,11 @@ export default function EditChildScreen() {
                 </Text>
               </View>
 
-              <View style={styles.webInfoCard}>
+              <View style={[
+                styles.webInfoCard,
+                NEUMORPHISM.raisedSoft,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}>
                 <View style={[styles.webInfoIconWrap, { backgroundColor: COLORS.warningLight }]}>
                   <Ionicons name="calendar" size={24} color={COLORS.warning} />
                 </View>
@@ -517,7 +548,14 @@ export default function EditChildScreen() {
         </View>
 
         {/* Form Card */}
-        <Animated.View style={styles.mobileCard} entering={FadeInDown.duration(400)}>
+        <Animated.View 
+          style={[
+            styles.mobileCard,
+            NEUMORPHISM.raised,
+            isWebPlatform && WEB_NEUMORPHISM.card,
+          ]} 
+          entering={FadeInDown.duration(400)}
+        >
           <PageTitle 
             title="Editar niño" 
             subtitle="Modifica la información de tu hijo/a"
@@ -533,11 +571,11 @@ const styles = StyleSheet.create({
   // Container
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.lg,
@@ -568,19 +606,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mobileCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: SPACING.lg,
     marginTop: -32,
     borderRadius: RADIUS.card,
     padding: SPACING.xxl,
     marginBottom: SPACING.xxxl,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 
   // Web Layout
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -596,7 +635,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   webTitleSection: {
     flex: 1,
@@ -620,12 +659,11 @@ const styles = StyleSheet.create({
   },
   webFormCard: {
     flex: 2,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.card,
     padding: 40,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webSidePanel: {
     flex: 1,
@@ -633,18 +671,17 @@ const styles = StyleSheet.create({
     gap: SPACING.xl,
   },
   webInfoCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.card,
     padding: SPACING.xxl,
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webInfoIconWrap: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.lg,
@@ -677,7 +714,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
-  // Input Group
+  // Input Group with neumorphic inset style
   inputGroup: {
     marginBottom: SPACING.xl,
   },
@@ -690,14 +727,14 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray300,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
     borderRadius: RADIUS.input,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
     ...(Platform.OS === 'web' ? {
-      transition: 'border-color 200ms ease-out, box-shadow 200ms ease-out',
+      transition: 'all 200ms ease-out',
     } : {}),
   },
   inputContainerError: {
@@ -737,7 +774,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
 
-  // Gender Selection
+  // Gender Selection with neumorphism
   genderContainer: {
     flexDirection: 'row',
     gap: SPACING.lg,
@@ -750,17 +787,16 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.xl,
     borderRadius: RADIUS.lg,
-    borderWidth: 2,
-    borderColor: COLORS.gray300,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
     gap: SPACING.md,
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
   genderOptionHover: {
     borderColor: COLORS.gray400,
-    backgroundColor: COLORS.gray50,
   },
   genderIcon: {
     width: 36,
@@ -782,51 +818,50 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
 
-  // Modal (iOS Date Picker)
+  // Modal (iOS Date Picker) with neumorphic styling
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',
     justifyContent: 'flex-end',
+    ...(Platform.OS === 'web' ? { backdropFilter: 'blur(8px)' } : {}),
   },
   modalBackdrop: {
     flex: 1,
   },
   modalContent: {
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
+    backgroundColor: COLORS.neumorphBg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingBottom: 34,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: COLORS.gray50,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: COLORS.gray300,
-    height: 44,
-    paddingHorizontal: SPACING.sm,
+    height: 52,
+    paddingHorizontal: SPACING.lg,
   },
   modalButton: {
     paddingVertical: 10,
     paddingHorizontal: SPACING.sm,
   },
   modalTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
-    color: COLORS.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: COLORS.textPrimary,
   },
   modalCancelText: {
     fontSize: 17,
-    color: '#007AFF',
+    color: COLORS.textSecondary,
   },
   modalConfirmText: {
     fontSize: 17,
     fontWeight: '600',
-    color: '#007AFF',
+    color: COLORS.primary,
   },
 });

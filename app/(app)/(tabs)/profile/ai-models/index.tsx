@@ -24,7 +24,7 @@ import {
   formatFileSize,
   MODEL_FORMAT_LABELS,
 } from '@services/mlModelService';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 import type { MLModel } from '@/types';
 
 const Header = memo(function Header() {
@@ -190,6 +190,26 @@ const EmptyState = memo(function EmptyState() {
   );
 });
 
+const webStyles = {
+  card: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  statCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+  },
+  section: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  modelCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  button: {
+    boxShadow: WEB_NEUMORPHISM.raised,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+};
+
 export default function AIModelsListScreen() {
   const { user } = useAuthStore();
   const media = useMedia();
@@ -315,7 +335,6 @@ export default function AIModelsListScreen() {
     router.push('/(app)/(tabs)/profile/ai-models/new' as never);
   }, []);
 
-  // Check admin access
   if (user?.role !== 'admin') {
     return (
       <View style={styles.container}>
@@ -375,7 +394,6 @@ export default function AIModelsListScreen() {
     );
   };
 
-  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     const activeModels = models.filter((m) => m.is_active).length;
     const offlineModels = models.filter((m) => m.offline_enabled).length;
@@ -389,7 +407,6 @@ export default function AIModelsListScreen() {
             <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
           }
         >
-          {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View>
               <Text style={styles.webTitle}>Gestion de Modelos IA</Text>
@@ -397,7 +414,11 @@ export default function AIModelsListScreen() {
             </View>
             <View style={styles.webHeaderActions}>
               <Pressable
-                style={({ pressed }) => [styles.webAddBtn, pressed && styles.webAddBtnPressed]}
+                style={({ pressed }) => [
+                  styles.webAddBtn,
+                  pressed && styles.webAddBtnPressed,
+                  isWeb && webStyles.button as never,
+                ]}
                 onPress={handleAddModel}
               >
                 <Ionicons name="add-circle" size={20} color={COLORS.white} />
@@ -413,9 +434,8 @@ export default function AIModelsListScreen() {
             </View>
           </Animated.View>
 
-          {/* Stats Row */}
           <Animated.View style={styles.webStatsRow} entering={FadeInDown.delay(100).duration(400)}>
-            <View style={styles.webStatCard}>
+            <View style={[styles.webStatCard, isWeb && webStyles.statCard as never]}>
               <View style={[styles.webStatIcon, { backgroundColor: COLORS.blueLight }]}>
                 <Ionicons name="cube-outline" size={24} color={COLORS.blue} />
               </View>
@@ -424,7 +444,7 @@ export default function AIModelsListScreen() {
                 <Text style={styles.webStatLabel}>Total Modelos</Text>
               </View>
             </View>
-            <View style={styles.webStatCard}>
+            <View style={[styles.webStatCard, isWeb && webStyles.statCard as never]}>
               <View style={[styles.webStatIcon, { backgroundColor: COLORS.successLight }]}>
                 <Ionicons name="checkmark-circle-outline" size={24} color={COLORS.success} />
               </View>
@@ -433,7 +453,7 @@ export default function AIModelsListScreen() {
                 <Text style={styles.webStatLabel}>Activos</Text>
               </View>
             </View>
-            <View style={styles.webStatCard}>
+            <View style={[styles.webStatCard, isWeb && webStyles.statCard as never]}>
               <View style={[styles.webStatIcon, { backgroundColor: COLORS.purpleLight }]}>
                 <Ionicons name="cloud-download-outline" size={24} color={COLORS.purple} />
               </View>
@@ -444,8 +464,10 @@ export default function AIModelsListScreen() {
             </View>
           </Animated.View>
 
-          {/* Models Grid */}
-          <Animated.View style={styles.webModelsSection} entering={FadeInDown.delay(200).duration(400)}>
+          <Animated.View
+            style={[styles.webModelsSection, isWeb && webStyles.section as never]}
+            entering={FadeInDown.delay(200).duration(400)}
+          >
             <View style={styles.webSectionHeader}>
               <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
                 <Ionicons name="hardware-chip-outline" size={22} color={COLORS.primary} />
@@ -459,7 +481,6 @@ export default function AIModelsListScreen() {
     );
   }
 
-  // Mobile Layout
   return (
     <View style={styles.container}>
       <Header />
@@ -492,7 +513,7 @@ export default function AIModelsListScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   header: {
     backgroundColor: COLORS.primary,
@@ -541,15 +562,13 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...NEUMORPHISM.raised,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   cardTitle: {
     fontSize: 22,
@@ -568,9 +587,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 16,
     gap: 8,
     marginBottom: 20,
+    ...NEUMORPHISM.raised,
   },
   addButtonText: {
     color: COLORS.white,
@@ -581,9 +601,12 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   modelCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 16,
     padding: 16,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   modelHeader: {
     marginBottom: 8,
@@ -679,8 +702,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 12,
     gap: 4,
+    ...NEUMORPHISM.raisedSoft,
   },
   activateButton: {
     backgroundColor: COLORS.successLight,
@@ -740,7 +764,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     backgroundColor: COLORS.primary,
-    borderRadius: 8,
+    borderRadius: 12,
+    ...NEUMORPHISM.raised,
   },
   retryButtonText: {
     color: COLORS.white,
@@ -783,7 +808,7 @@ const styles = StyleSheet.create({
   },
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     padding: SPACING.xl,
@@ -830,10 +855,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webCancelBtnPressed: {
     backgroundColor: COLORS.border,
@@ -852,11 +879,12 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     gap: SPACING.md,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webStatIcon: {
     width: 48,
@@ -875,10 +903,11 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   webModelsSection: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webSectionHeader: {
     flexDirection: 'row',
@@ -898,28 +927,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textPrimary,
     flex: 1,
-  },
-  webCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    padding: 40,
-    width: '100%',
-    maxWidth: 800,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 12,
-  },
-  webHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 16,
-    marginBottom: 24,
-  },
-  webBackButton: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: COLORS.primaryLight,
   },
 });

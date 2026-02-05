@@ -16,11 +16,10 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { Input } from '@components/ui/Input';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-// Header Component - Curved green header with logo (matching other modules)
 const Header = memo(function Header() {
   return (
     <View style={styles.header}>
@@ -43,7 +42,6 @@ const Header = memo(function Header() {
   );
 });
 
-// Profile Icon Component
 const ProfileIcon = memo(function ProfileIcon() {
   return (
     <Animated.View
@@ -57,29 +55,32 @@ const ProfileIcon = memo(function ProfileIcon() {
   );
 });
 
-// Web Header Component
-const WebHeader = memo(function WebHeader() {
-  return (
-    <View style={styles.webHeaderRow}>
-      <Pressable
-        style={({ pressed }) => [styles.webBackButton, pressed && styles.webBackButtonPressed]}
-        onPress={() => router.back()}
-      >
-        <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
-      </Pressable>
-      <View style={styles.webHeaderText}>
-        <Text style={styles.webTitle}>Editar Nombre</Text>
-        <Text style={styles.webSubtitle}>Actualiza tu nombre y apellido</Text>
-      </View>
-    </View>
-  );
-});
+const webStyles = {
+  card: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  previewCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+  },
+  formSection: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  infoCard: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+  },
+  button: {
+    boxShadow: WEB_NEUMORPHISM.raised,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  buttonPressed: {
+    boxShadow: WEB_NEUMORPHISM.pressed,
+  },
+};
 
 export default function EditNameScreen() {
   const { user, token, setUser } = useAuthStore();
   const media = useMedia();
 
-  // Form states
   const [firstName, setFirstName] = useState(user?.first_name || '');
   const [lastName, setLastName] = useState(user?.last_name || '');
   const [loading, setLoading] = useState(false);
@@ -135,14 +136,12 @@ export default function EditNameScreen() {
     router.back();
   };
 
-  // Get user initials for preview
   const getInitials = () => {
     const firstInitial = firstName?.charAt(0) || '';
     const lastInitial = lastName?.charAt(0) || '';
     return `${firstInitial}${lastInitial}`.toUpperCase();
   };
 
-  // Preview Card Component
   const PreviewCard = memo(function PreviewCard() {
     return (
       <Animated.View
@@ -168,7 +167,6 @@ export default function EditNameScreen() {
     );
   });
 
-  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -176,7 +174,6 @@ export default function EditNameScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View>
               <Text style={styles.webTitle}>Editar Nombre</Text>
@@ -191,8 +188,10 @@ export default function EditNameScreen() {
             </Pressable>
           </Animated.View>
 
-          {/* Preview Card - Full Width */}
-          <Animated.View style={styles.webPreviewCard} entering={FadeInDown.delay(100).duration(400)}>
+          <Animated.View
+            style={[styles.webPreviewCard, isWeb && webStyles.previewCard as never]}
+            entering={FadeInDown.delay(100).duration(400)}
+          >
             <View style={styles.webPreviewAvatar}>
               <Text style={styles.webPreviewAvatarText}>{getInitials() || '??'}</Text>
             </View>
@@ -204,10 +203,11 @@ export default function EditNameScreen() {
             </View>
           </Animated.View>
 
-          {/* Two Column Grid */}
           <View style={styles.webTwoColumnGrid}>
-            {/* Left Column - Form */}
-            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(200).duration(400)}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.formSection as never]}
+              entering={FadeInDown.delay(200).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
                   <Ionicons name="person-outline" size={20} color={COLORS.primary} />
@@ -248,39 +248,44 @@ export default function EditNameScreen() {
               </View>
             </Animated.View>
 
-            {/* Right Column - Info */}
-            <Animated.View style={styles.webColumn} entering={FadeInDown.delay(300).duration(400)}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.formSection as never]}
+              entering={FadeInDown.delay(300).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.maleLight }]}>
                   <Ionicons name="information-circle-outline" size={20} color={COLORS.male} />
                 </View>
                 <Text style={styles.webSectionTitle}>Informacion</Text>
               </View>
-              <View style={styles.webInfoCard}>
+              <View style={[styles.webInfoCard, isWeb && webStyles.infoCard as never]}>
                 <Text style={styles.webInfoTitle}>Acerca de tu nombre</Text>
                 <Text style={styles.webInfoText}>
                   Tu nombre será visible para otros usuarios en evaluaciones compartidas y en el historial de evaluaciones.
                 </Text>
               </View>
-              <View style={[styles.webInfoCard, { backgroundColor: COLORS.warningLight }]}>
+              <View style={[styles.webInfoCardWarning, isWeb && webStyles.infoCard as never]}>
                 <View style={styles.webInfoRow}>
                   <Ionicons name="shield-checkmark" size={20} color={COLORS.warning} />
-                  <Text style={[styles.webInfoTitle, { color: '#92400E' }]}>Privacidad</Text>
+                  <Text style={styles.webInfoTitleWarning}>Privacidad</Text>
                 </View>
-                <Text style={[styles.webInfoText, { color: '#78350F' }]}>
+                <Text style={styles.webInfoTextWarning}>
                   Solo los usuarios autorizados podran ver tu informacion de perfil.
                 </Text>
               </View>
             </Animated.View>
           </View>
 
-          {/* Action Button - Full Width */}
-          <Animated.View style={styles.webActionBar} entering={FadeInDown.delay(400).duration(400)}>
+          <Animated.View
+            style={[styles.webActionBar, isWeb && webStyles.card as never]}
+            entering={FadeInDown.delay(400).duration(400)}
+          >
             <Pressable
               style={({ pressed }) => [
                 styles.webPrimaryButton,
                 pressed && styles.webPrimaryButtonPressed,
                 loading && styles.buttonDisabled,
+                isWeb && webStyles.button as never,
               ]}
               onPress={handleSave}
               disabled={loading}
@@ -300,13 +305,9 @@ export default function EditNameScreen() {
     );
   }
 
-  // Mobile Layout - Curved header with floating card
   return (
     <View style={styles.container}>
-      {/* Curved Header */}
       <Header />
-
-      {/* Floating Card */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -314,10 +315,8 @@ export default function EditNameScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Animated.View style={styles.card} entering={FadeIn.duration(400)}>
-          {/* Profile Icon */}
           <ProfileIcon />
 
-          {/* Description */}
           <Animated.View
             entering={FadeIn.delay(150).duration(400)}
             style={styles.descriptionContainer}
@@ -327,10 +326,8 @@ export default function EditNameScreen() {
             </Text>
           </Animated.View>
 
-          {/* Preview */}
           <PreviewCard />
 
-          {/* Form */}
           <Animated.View
             entering={FadeInDown.delay(300).duration(400).springify()}
             style={styles.formContainer}
@@ -364,7 +361,6 @@ export default function EditNameScreen() {
             />
           </Animated.View>
 
-          {/* Info Note */}
           <Animated.View
             entering={FadeIn.delay(400).duration(400)}
             style={styles.infoContainer}
@@ -375,7 +371,6 @@ export default function EditNameScreen() {
             </Text>
           </Animated.View>
 
-          {/* Buttons */}
           <Animated.View
             entering={FadeInDown.delay(500).duration(400).springify()}
             style={styles.buttonContainer}
@@ -416,13 +411,10 @@ export default function EditNameScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
-
-  // Header - Curved green header with logo (matching other modules)
   header: {
     backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
@@ -462,8 +454,6 @@ const styles = StyleSheet.create({
     width: 140,
     height: 50,
   },
-
-  // ScrollView for floating card
   scrollView: {
     flex: 1,
     marginTop: -24,
@@ -471,21 +461,15 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 32,
   },
-
-  // Floating Card (matching other modules)
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...NEUMORPHISM.raised,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
-
-  // Icon Container
   iconContainer: {
     alignItems: 'center',
     marginBottom: 16,
@@ -496,12 +480,11 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     borderWidth: 3,
     borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    ...NEUMORPHISM.raisedSoft,
   },
-
-  // Description
   descriptionContainer: {
     marginBottom: 20,
   },
@@ -511,13 +494,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-
-  // Preview Card
   previewCard: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   previewLabel: {
     fontSize: 12,
@@ -565,24 +549,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
   },
-
-  // Form
   formContainer: {
     marginBottom: 20,
   },
   inputSpacer: {
     height: 16,
   },
-
-  // Info Container
   infoContainer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 12,
     padding: 12,
     gap: 8,
     marginBottom: 24,
+    ...NEUMORPHISM.pressed,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   infoText: {
     flex: 1,
@@ -590,8 +573,6 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     lineHeight: 18,
   },
-
-  // Buttons
   buttonContainer: {
     gap: 12,
   },
@@ -603,6 +584,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 28,
     gap: 8,
+    ...NEUMORPHISM.raised,
   },
   primaryButtonPressed: {
     backgroundColor: COLORS.primaryDark,
@@ -616,12 +598,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     paddingVertical: 14,
     borderRadius: 28,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   secondaryButtonPressed: {
-    backgroundColor: COLORS.border,
+    ...NEUMORPHISM.pressed,
   },
   secondaryButtonText: {
     fontSize: 15,
@@ -631,11 +616,9 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.7,
   },
-
-  // Web Layout - Full-width dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     padding: SPACING.xl,
@@ -661,10 +644,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webCancelBtnPressed: {
     backgroundColor: COLORS.border,
@@ -677,11 +662,12 @@ const styles = StyleSheet.create({
   webPreviewCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     marginBottom: SPACING.xl,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webPreviewAvatar: {
     width: 72,
@@ -717,10 +703,11 @@ const styles = StyleSheet.create({
   },
   webColumn: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webSectionHeader: {
     flexDirection: 'row',
@@ -748,10 +735,19 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   webInfoCard: {
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+  },
+  webInfoCardWarning: {
+    backgroundColor: COLORS.warningLight,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(245,158,11,0.3)',
   },
   webInfoRow: {
     flexDirection: 'row',
@@ -765,16 +761,27 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     marginBottom: 4,
   },
+  webInfoTitleWarning: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#92400E',
+  },
   webInfoText: {
     fontSize: 13,
     color: COLORS.textSecondary,
     lineHeight: 20,
   },
+  webInfoTextWarning: {
+    fontSize: 13,
+    color: '#78350F',
+    lineHeight: 20,
+  },
   webActionBar: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webPrimaryButton: {
     flexDirection: 'row',
@@ -792,25 +799,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: COLORS.white,
-  },
-  webHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 32,
-  },
-  webBackButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.gray100,
-    marginRight: 16,
-  },
-  webBackButtonPressed: {
-    backgroundColor: COLORS.border,
-  },
-  webHeaderText: {
-    flex: 1,
   },
 });

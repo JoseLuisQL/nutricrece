@@ -57,21 +57,17 @@ export const COLORS = {
   maleLight: '#DBEAFE',
   maleDark: '#2563EB',
   
-  // Alias for blue (same as male)
   blue: '#3B82F6',
   blueLight: '#DBEAFE',
   blueDark: '#2563EB',
   
-  // Info alias (same as blue)
   info: '#3B82F6',
   infoLight: '#DBEAFE',
   infoDark: '#2563EB',
   
-  // Gray aliases for legacy compatibility
   gray: '#6B7280',
   grayLight: '#F3F4F6',
   
-  // Purple for admin/special features
   purple: '#8B5CF6',
   purpleLight: '#EDE9FE',
   purpleDark: '#7C3AED',
@@ -80,10 +76,14 @@ export const COLORS = {
   femaleLight: '#FCE7F3',
   femaleDark: '#DB2777',
   
-  // Alias for pink (same as female)
   pink: '#EC4899',
   pinkLight: '#FCE7F3',
   pinkDark: '#DB2777',
+  
+  // Neumorphism specific
+  neumorphBg: '#E8F5F0',
+  neumorphLight: 'rgba(255, 255, 255, 0.9)',
+  neumorphDark: 'rgba(0, 0, 0, 0.08)',
 } as const;
 
 export const SHADOWS = {
@@ -117,6 +117,50 @@ export const SHADOWS = {
   },
 } as const;
 
+// Neumorphism shadow patterns
+export const NEUMORPHISM = {
+  raised: {
+    shadowColor: '#000',
+    shadowOffset: { width: 6, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  raisedSoft: {
+    shadowColor: '#000',
+    shadowOffset: { width: 4, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  pressed: {
+    shadowColor: '#000',
+    shadowOffset: { width: 2, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+} as const;
+
+// Web-specific neumorphism styles
+export const WEB_NEUMORPHISM = Platform.OS === 'web' ? {
+  raised: {
+    boxShadow: '6px 6px 12px rgba(0,0,0,0.08), -6px -6px 12px rgba(255,255,255,0.9)',
+  },
+  raisedSoft: {
+    boxShadow: '4px 4px 8px rgba(0,0,0,0.06), -4px -4px 8px rgba(255,255,255,0.8)',
+  },
+  pressed: {
+    boxShadow: '2px 2px 4px rgba(0,0,0,0.05), -2px -2px 4px rgba(255,255,255,0.7)',
+  },
+  inset: {
+    boxShadow: 'inset 2px 2px 4px rgba(0,0,0,0.06), inset -2px -2px 4px rgba(255,255,255,0.8)',
+  },
+  card: {
+    boxShadow: '8px 8px 16px rgba(0,0,0,0.08), -8px -8px 16px rgba(255,255,255,0.95)',
+  },
+} : {};
+
 export const RADIUS = {
   sm: 8,
   md: 12,
@@ -145,7 +189,7 @@ export const SPACING = {
 // ============================================
 
 export const WEB_TRANSITIONS = Platform.OS === 'web' ? {
-  transition: 'all 200ms ease-out',
+  transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
   cursor: 'pointer',
 } : {};
 
@@ -193,7 +237,7 @@ export function getGenderColors(gender: Gender) {
 // SHARED COMPONENTS
 // ============================================
 
-// Child Avatar
+// Child Avatar with neumorphic shadow
 interface ChildAvatarProps {
   gender: Gender;
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -215,6 +259,11 @@ export const ChildAvatar = memo(function ChildAvatar({
   const { main, light, icon } = getGenderColors(gender);
   const dimensions = AVATAR_SIZES[size];
   
+  const isWeb = Platform.OS === 'web';
+  const webStyles = isWeb ? {
+    boxShadow: '4px 4px 8px rgba(0,0,0,0.1), -4px -4px 8px rgba(255,255,255,0.9)',
+  } : {};
+  
   return (
     <View style={[
       styles.avatarOuter,
@@ -224,6 +273,7 @@ export const ChildAvatar = memo(function ChildAvatar({
         borderRadius: dimensions.outer / 2,
         backgroundColor: light,
       },
+      NEUMORPHISM.raisedSoft,
       style,
     ]}>
       <View style={[
@@ -234,6 +284,7 @@ export const ChildAvatar = memo(function ChildAvatar({
           borderRadius: dimensions.inner / 2,
           backgroundColor: main,
         },
+        isWeb && webStyles,
       ]}>
         <Ionicons name={icon} size={dimensions.icon} color={COLORS.white} />
       </View>
@@ -258,7 +309,7 @@ export const BackButton = memo(function BackButton({
   const [isHovered, setIsHovered] = useState(false);
   
   const textColor = variant === 'light' ? COLORS.white : COLORS.textSecondary;
-  const hoverColor = variant === 'light' ? 'rgba(255,255,255,0.8)' : COLORS.textPrimary;
+  const hoverColor = variant === 'light' ? 'rgba(255,255,255,0.8)' : COLORS.primary;
   
   return (
     <Pressable 
@@ -309,7 +360,7 @@ export const PageTitle = memo(function PageTitle({
   );
 });
 
-// Primary Button
+// Action Button with neumorphic effect
 interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
@@ -332,8 +383,11 @@ export const ActionButton = memo(function ActionButton({
   style,
 }: PrimaryButtonProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
   
-  const getButtonStyles = () => {
+  const isWeb = Platform.OS === 'web';
+  
+  const getButtonStyles = (): ViewStyle => {
     const base: ViewStyle = {
       ...styles.actionButton,
       ...(size === 'sm' && styles.actionButtonSm),
@@ -356,9 +410,8 @@ export const ActionButton = memo(function ActionButton({
       case 'outline':
         return {
           ...base,
-          backgroundColor: 'transparent',
-          borderWidth: 2,
-          borderColor: COLORS.gray300,
+          backgroundColor: COLORS.neumorphBg,
+          borderWidth: 0,
         };
       default:
         return {
@@ -380,24 +433,35 @@ export const ActionButton = memo(function ActionButton({
         return COLORS.white;
     }
   };
+
+  const getWebShadow = () => {
+    if (isPressed) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.raisedSoft;
+    return WEB_NEUMORPHISM.raised;
+  };
   
   return (
     <Pressable
       style={[
         getButtonStyles(),
+        !isPressed && NEUMORPHISM.raisedSoft,
+        isPressed && NEUMORPHISM.pressed,
         disabled && styles.actionButtonDisabled,
+        isWeb && getWebShadow(),
         style,
       ]}
       onPress={onPress}
       onHoverIn={() => setIsHovered(true)}
       onHoverOut={() => setIsHovered(false)}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
       {loading ? (
         <Text style={[styles.actionButtonText, { color: getTextColor() }]}>
-          Cargando…
+          Cargando...
         </Text>
       ) : (
         <>
@@ -417,7 +481,7 @@ export const ActionButton = memo(function ActionButton({
   );
 });
 
-// Info Card
+// Info Card with neumorphic style
 interface InfoCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -431,9 +495,15 @@ export const InfoCard = memo(function InfoCard({
   value,
   delay = 0,
 }: InfoCardProps) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
     <Animated.View 
-      style={styles.infoCard}
+      style={[
+        styles.infoCard,
+        NEUMORPHISM.raisedSoft,
+        isWeb && WEB_NEUMORPHISM.raisedSoft,
+      ]}
       entering={FadeInDown.delay(delay).duration(400)}
     >
       <View style={styles.infoCardIcon}>
@@ -450,7 +520,7 @@ export const SectionDivider = memo(function SectionDivider() {
   return <View style={styles.divider} />;
 });
 
-// Empty State
+// Empty State with neumorphic container
 interface EmptyStateProps {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -466,9 +536,17 @@ export const EmptyState = memo(function EmptyState({
   actionLabel,
   onAction,
 }: EmptyStateProps) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
-    <Animated.View style={styles.emptyState} entering={FadeIn.duration(400)}>
-      <View style={styles.emptyStateIconContainer}>
+    <Animated.View 
+      style={[
+        styles.emptyState,
+        isWeb && WEB_NEUMORPHISM.raisedSoft,
+      ]} 
+      entering={FadeIn.duration(400)}
+    >
+      <View style={[styles.emptyStateIconContainer, NEUMORPHISM.raisedSoft]}>
         <View style={styles.emptyStateIconCircle}>
           <Ionicons name={icon} size={40} color={COLORS.primary} />
         </View>
@@ -487,22 +565,28 @@ export const EmptyState = memo(function EmptyState({
   );
 });
 
-// Info Tip
+// Info Tip with soft neumorphic background
 interface InfoTipProps {
   text: string;
   style?: ViewStyle;
 }
 
 export const InfoTip = memo(function InfoTip({ text, style }: InfoTipProps) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
-    <View style={[styles.infoTip, style]}>
+    <View style={[
+      styles.infoTip, 
+      isWeb && { boxShadow: 'inset 2px 2px 4px rgba(0,0,0,0.04), inset -2px -2px 4px rgba(255,255,255,0.6)' },
+      style
+    ]}>
       <Ionicons name="information-circle" size={18} color={COLORS.primary} />
       <Text style={styles.infoTipText}>{text}</Text>
     </View>
   );
 });
 
-// Web Date Picker (Elegant text input with DD/MM/YYYY format)
+// Web Date Picker with neumorphic inset style
 interface WebDatePickerProps {
   value: Date | null;
   onChange: (date: Date) => void;
@@ -541,7 +625,6 @@ export const WebDatePicker = memo(function WebDatePicker({
   const monthRef = useRef<TextInput>(null);
   const yearRef = useRef<TextInput>(null);
 
-  // Sync state with external value changes
   useEffect(() => {
     if (value) {
       setDay(String(value.getDate()).padStart(2, '0'));
@@ -550,7 +633,6 @@ export const WebDatePicker = memo(function WebDatePicker({
     }
   }, [value]);
 
-  // Validate and call onChange when all fields are complete
   useEffect(() => {
     if (day.length === 2 && month.length === 2 && year.length === 4) {
       const d = parseInt(day, 10);
@@ -560,11 +642,9 @@ export const WebDatePicker = memo(function WebDatePicker({
       if (isValidDate(d, m, y)) {
         const newDate = new Date(y, m - 1, d, 12, 0, 0);
         
-        // Check min/max constraints
         if (minDate && newDate < minDate) return;
         if (maxDate && newDate > maxDate) return;
         
-        // Only call onChange if value is different
         if (!value || 
             value.getDate() !== d || 
             value.getMonth() !== m - 1 || 
@@ -596,7 +676,6 @@ export const WebDatePicker = memo(function WebDatePicker({
     setYear(cleaned);
   };
 
-  // Check if current input is valid for visual feedback
   const hasValidationError = () => {
     if (day.length === 2 && month.length === 2 && year.length === 4) {
       const d = parseInt(day, 10);
@@ -613,6 +692,13 @@ export const WebDatePicker = memo(function WebDatePicker({
     return null;
   }
 
+  const getWebShadow = () => {
+    if (isFocused) {
+      return { boxShadow: `inset 3px 3px 6px rgba(0,0,0,0.08), inset -3px -3px 6px rgba(255,255,255,0.9), 0 0 0 3px ${COLORS.primaryLight}` };
+    }
+    return { boxShadow: 'inset 2px 2px 4px rgba(0,0,0,0.06), inset -2px -2px 4px rgba(255,255,255,0.8)' };
+  };
+
   return (
     <View
       style={[
@@ -621,6 +707,7 @@ export const WebDatePicker = memo(function WebDatePicker({
         isHovered && !isFocused && styles.dateInputHover,
         showError && styles.dateInputError,
         disabled && styles.dateInputDisabled,
+        getWebShadow(),
       ]}
       onPointerEnter={() => setIsHovered(true)}
       onPointerLeave={() => setIsHovered(false)}
@@ -735,8 +822,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xxl,
     borderRadius: RADIUS.button,
     gap: SPACING.sm,
+    backgroundColor: COLORS.primary,
     ...(Platform.OS === 'web' ? { 
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
@@ -762,18 +850,18 @@ const styles = StyleSheet.create({
   // Info Card
   infoCard: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoCardIcon: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
@@ -802,12 +890,15 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: 'center',
     paddingVertical: SPACING.xxxl,
+    paddingHorizontal: SPACING.xxl,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
   },
   emptyStateIconContainer: {
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.xl,
@@ -841,10 +932,12 @@ const styles = StyleSheet.create({
   infoTip: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
   },
   infoTipText: {
     flex: 1,
@@ -857,9 +950,9 @@ const styles = StyleSheet.create({
   dateInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray300,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
     borderRadius: RADIUS.input,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
@@ -870,9 +963,6 @@ const styles = StyleSheet.create({
   },
   dateInputFocused: {
     borderColor: COLORS.primary,
-    ...(Platform.OS === 'web' ? {
-      boxShadow: `0 0 0 3px ${COLORS.primaryLight}`,
-    } : {}),
   },
   dateInputHover: {
     borderColor: COLORS.gray400,
@@ -882,7 +972,6 @@ const styles = StyleSheet.create({
   },
   dateInputDisabled: {
     opacity: 0.6,
-    backgroundColor: COLORS.gray50,
   },
   dateFieldsContainer: {
     flexDirection: 'row',

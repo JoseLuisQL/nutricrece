@@ -19,6 +19,8 @@ import {
   SHADOWS,
   RADIUS,
   SPACING,
+  NEUMORPHISM,
+  WEB_NEUMORPHISM,
   calculateAge,
   getGenderColors,
   ChildAvatar,
@@ -43,7 +45,7 @@ const Header = memo(function Header() {
   );
 });
 
-// Child Card for Grid (Web)
+// Child Card for Grid (Web) with neumorphic effect
 interface WebChildCardProps {
   child: Child;
   onPress: () => void;
@@ -52,19 +54,31 @@ interface WebChildCardProps {
 
 const WebChildCard = memo(function WebChildCard({ child, onPress, delay = 0 }: WebChildCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
   const age = calculateAge(child.birth_date);
   const { main, light, label, icon } = getGenderColors(child.gender);
+
+  const getWebShadow = () => {
+    if (isPressed) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.card;
+    return WEB_NEUMORPHISM.raisedSoft;
+  };
 
   return (
     <Animated.View style={styles.webCardWrapper} entering={FadeInDown.delay(delay).duration(400)}>
       <Pressable
         style={[
           styles.webChildCard,
+          !isPressed && NEUMORPHISM.raisedSoft,
+          isPressed && NEUMORPHISM.pressed,
           isHovered && styles.webChildCardHover,
+          Platform.OS === 'web' && getWebShadow(),
         ]}
         onPress={onPress}
         onHoverIn={() => setIsHovered(true)}
         onHoverOut={() => setIsHovered(false)}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
         accessibilityRole="button"
         accessibilityLabel={`Ver detalles de ${child.name}`}
       >
@@ -99,20 +113,28 @@ const WebChildCard = memo(function WebChildCard({ child, onPress, delay = 0 }: W
   );
 });
 
-// Child Card for List (Mobile)
+// Child Card for List (Mobile) with neumorphic pressed effect
 interface ChildCardProps {
   child: Child;
   onPress: () => void;
 }
 
 const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
+  const [isPressed, setIsPressed] = useState(false);
   const age = calculateAge(child.birth_date);
   const { main, label } = getGenderColors(child.gender);
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.childCard, pressed && styles.childCardPressed]}
+      style={[
+        styles.childCard,
+        !isPressed && NEUMORPHISM.raisedSoft,
+        isPressed && NEUMORPHISM.pressed,
+        Platform.OS === 'web' && (isPressed ? WEB_NEUMORPHISM.pressed : WEB_NEUMORPHISM.raisedSoft),
+      ]}
       onPress={onPress}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
       accessibilityRole="button"
       accessibilityLabel={`Ver detalles de ${child.name}`}
     >
@@ -132,7 +154,7 @@ const ChildCard = memo(function ChildCard({ child, onPress }: ChildCardProps) {
   );
 });
 
-// Stats Card Component
+// Stats Card Component with neumorphic style
 interface StatsCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   value: string | number;
@@ -141,8 +163,14 @@ interface StatsCardProps {
 }
 
 const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.primary }: StatsCardProps) {
+  const isWebPlatform = Platform.OS === 'web';
+  
   return (
-    <View style={styles.statsCard}>
+    <View style={[
+      styles.statsCard,
+      NEUMORPHISM.raisedSoft,
+      isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+    ]}>
       <View style={[styles.statsIconContainer, { backgroundColor: `${color}15` }]}>
         <Ionicons name={icon} size={24} color={color} />
       </View>
@@ -219,7 +247,7 @@ export default function ChildrenScreen() {
     return (
       <View style={styles.centerContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando…</Text>
+        <Text style={styles.loadingText}>Cargando...</Text>
       </View>
     );
   }
@@ -352,7 +380,14 @@ export default function ChildrenScreen() {
           />
         }
       >
-        <Animated.View style={styles.card} entering={FadeIn.duration(400)}>
+        <Animated.View 
+          style={[
+            styles.card,
+            NEUMORPHISM.raised,
+            Platform.OS === 'web' && WEB_NEUMORPHISM.card,
+          ]} 
+          entering={FadeIn.duration(400)}
+        >
           {/* Card Header */}
           <View style={styles.cardHeader}>
             <View>
@@ -362,7 +397,11 @@ export default function ChildrenScreen() {
               </Text>
             </View>
             <Pressable
-              style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+              style={({ pressed }) => [
+                styles.addButton, 
+                pressed && styles.addButtonPressed,
+                NEUMORPHISM.raisedSoft,
+              ]}
               onPress={handleAddChild}
               accessibilityRole="button"
               accessibilityLabel="Agregar niño"
@@ -407,11 +446,11 @@ const styles = StyleSheet.create({
   // Container styles
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: SPACING.xxl,
@@ -460,13 +499,14 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  // Card - Mobile
+  // Card - Mobile with neumorphism
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: RADIUS.card,
     padding: SPACING.xxl,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -485,7 +525,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Add button - Mobile
+  // Add button - Mobile with neumorphism
   addButton: {
     width: 44,
     height: 44,
@@ -493,7 +533,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    ...SHADOWS.md,
   },
   addButtonPressed: {
     backgroundColor: COLORS.primaryDark,
@@ -504,19 +543,20 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
 
-  // Child Card - Mobile
+  // Child Card - Mobile with neumorphism
   childCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
-  },
-  childCardPressed: {
-    backgroundColor: COLORS.gray100,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      cursor: 'pointer',
+    } : {}),
   },
   avatar: {
     width: 44,
@@ -542,7 +582,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -550,7 +590,7 @@ const styles = StyleSheet.create({
   // Web Layout - Full Width Dashboard
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -566,7 +606,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
   },
   webTitleSection: {
     flex: 1,
@@ -583,7 +623,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
 
-  // Stats Row
+  // Stats Row with neumorphism
   statsRow: {
     flexDirection: 'row',
     gap: SPACING.xl,
@@ -591,13 +631,12 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xxl,
     alignItems: 'center',
-    ...SHADOWS.sm,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   statsIconContainer: {
     width: 56,
@@ -650,25 +689,23 @@ const styles = StyleSheet.create({
     flexBasis: '23%',
   },
 
-  // Web Child Card
+  // Web Child Card with neumorphism
   webChildCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.xl,
     padding: SPACING.xxl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: 'rgba(255,255,255,0.6)',
     height: '100%',
-    ...SHADOWS.sm,
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms ease-out',
+      transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
   webChildCardHover: {
     borderColor: COLORS.primary,
     transform: [{ translateY: -4 }],
-    ...SHADOWS.lg,
   },
 
   // Web Avatar
@@ -713,7 +750,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.md,
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.white,
     gap: 6,
     ...(Platform.OS === 'web' ? {
       transition: 'all 200ms ease-out',
@@ -734,14 +771,6 @@ const styles = StyleSheet.create({
   // Empty State Container
   emptyStateContainer: {
     flex: 1,
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.xl,
-    padding: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
     minHeight: 400,
-    ...SHADOWS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
   },
 });

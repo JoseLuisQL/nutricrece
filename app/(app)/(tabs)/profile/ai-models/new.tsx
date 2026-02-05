@@ -14,14 +14,14 @@ import {
 import { router } from 'expo-router';
 import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuthStore } from '@stores/authStore';
 import {
   createMLModel,
   MODEL_FORMAT_EXTENSIONS,
 } from '@services/mlModelService';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 import type { ModelType, ModelFormat, CreateMLModelRequest } from '@/types';
 
 const MODEL_TYPES: { value: ModelType; label: string }[] = [
@@ -98,11 +98,33 @@ const SelectButton = memo(function SelectButton({
   );
 });
 
+const webStyles = {
+  card: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  section: {
+    boxShadow: WEB_NEUMORPHISM.card,
+  },
+  fileZone: {
+    boxShadow: WEB_NEUMORPHISM.pressed,
+  },
+  button: {
+    boxShadow: WEB_NEUMORPHISM.raised,
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  selectButton: {
+    boxShadow: WEB_NEUMORPHISM.raisedSoft,
+    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  selectButtonActive: {
+    boxShadow: WEB_NEUMORPHISM.pressed,
+  },
+};
+
 export default function NewModelScreen() {
   const { user } = useAuthStore();
   const media = useMedia();
 
-  // Form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [version, setVersion] = useState('1.0.0');
@@ -119,7 +141,6 @@ export default function NewModelScreen() {
   const [recall, setRecall] = useState('');
   const [f1Score, setF1Score] = useState('');
 
-  // File state
   const [selectedFile, setSelectedFile] = useState<{
     name: string;
     uri: string;
@@ -127,7 +148,6 @@ export default function NewModelScreen() {
     file?: File;
   } | null>(null);
 
-  // Loading state
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handlePickFile = useCallback(async () => {
@@ -135,7 +155,6 @@ export default function NewModelScreen() {
       const extensions = MODEL_FORMAT_EXTENSIONS[modelFormat] || ['*'];
 
       if (Platform.OS === 'web') {
-        // Web file picker
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = extensions.join(',');
@@ -187,7 +206,6 @@ export default function NewModelScreen() {
   );
 
   const handleSubmit = useCallback(async () => {
-    // Validation
     if (!name.trim()) {
       Alert.alert('Error', 'El nombre es requerido');
       return;
@@ -229,7 +247,6 @@ export default function NewModelScreen() {
       if (Platform.OS === 'web' && selectedFile.file) {
         file = selectedFile.file;
       } else {
-        // On native, we need to create a blob from the URI
         const response = await fetch(selectedFile.uri);
         const blob = await response.blob();
         file = new File([blob], selectedFile.name, { type: 'application/octet-stream' });
@@ -267,7 +284,6 @@ export default function NewModelScreen() {
     selectedFile,
   ]);
 
-  // Check admin access
   if (user?.role !== 'admin') {
     return (
       <View style={styles.container}>
@@ -282,7 +298,6 @@ export default function NewModelScreen() {
 
   const renderForm = () => (
     <>
-      {/* Basic Info */}
       <Section title="Informacion Basica">
         <Text style={styles.inputLabel}>Nombre del Modelo *</Text>
         <TextInput
@@ -314,7 +329,6 @@ export default function NewModelScreen() {
         />
       </Section>
 
-      {/* Technical Config */}
       <Section title="Configuracion Tecnica">
         <Text style={styles.inputLabel}>Tipo de Modelo</Text>
         <View style={styles.selectGrid}>
@@ -337,7 +351,7 @@ export default function NewModelScreen() {
               selected={modelFormat === format.value}
               onPress={() => {
                 setModelFormat(format.value);
-                setSelectedFile(null); // Clear file when format changes
+                setSelectedFile(null);
               }}
             />
           ))}
@@ -381,7 +395,6 @@ export default function NewModelScreen() {
         </View>
       </Section>
 
-      {/* Labels */}
       <Section title="Etiquetas (Labels)">
         <View style={styles.labelsContainer}>
           {labels.map((label, index) => (
@@ -411,7 +424,6 @@ export default function NewModelScreen() {
         </View>
       </Section>
 
-      {/* Model File */}
       <Section title="Archivo del Modelo">
         <Pressable style={styles.fileDropZone} onPress={handlePickFile}>
           {selectedFile ? (
@@ -436,7 +448,6 @@ export default function NewModelScreen() {
         </Pressable>
       </Section>
 
-      {/* Metrics */}
       <Section title="Metricas (Opcional)">
         <View style={styles.metricsGrid}>
           <View style={styles.metricInput}>
@@ -486,7 +497,6 @@ export default function NewModelScreen() {
         </View>
       </Section>
 
-      {/* Options */}
       <Section title="Opciones">
         <Pressable
           style={styles.toggleRow}
@@ -521,7 +531,6 @@ export default function NewModelScreen() {
         </Pressable>
       </Section>
 
-      {/* Submit Button */}
       <Pressable
         style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
         onPress={handleSubmit}
@@ -539,7 +548,6 @@ export default function NewModelScreen() {
     </>
   );
 
-  // Web Layout - Full-width dashboard
   if (isWeb && media.gtMd) {
     return (
       <View style={styles.webContainer}>
@@ -547,7 +555,6 @@ export default function NewModelScreen() {
           contentContainerStyle={styles.webScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View>
               <Text style={styles.webTitle}>Agregar Nuevo Modelo</Text>
@@ -555,7 +562,12 @@ export default function NewModelScreen() {
             </View>
             <View style={styles.webHeaderActions}>
               <Pressable
-                style={({ pressed }) => [styles.webSaveBtn, pressed && styles.webSaveBtnPressed, isSubmitting && styles.submitButtonDisabled]}
+                style={({ pressed }) => [
+                  styles.webSaveBtn,
+                  pressed && styles.webSaveBtnPressed,
+                  isSubmitting && styles.submitButtonDisabled,
+                  isWeb && webStyles.button as never,
+                ]}
                 onPress={handleSubmit}
                 disabled={isSubmitting}
               >
@@ -578,10 +590,11 @@ export default function NewModelScreen() {
             </View>
           </Animated.View>
 
-          {/* Two Column Grid */}
           <View style={styles.webTwoColumnGrid}>
-            {/* Left Column - Basic Info */}
-            <View style={styles.webColumn}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.section as never]}
+              entering={FadeInDown.delay(100).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.primaryLight }]}>
                   <Ionicons name="information-circle-outline" size={22} color={COLORS.primary} />
@@ -618,7 +631,6 @@ export default function NewModelScreen() {
                 placeholderTextColor={COLORS.textMuted}
               />
 
-              {/* Labels Section */}
               <View style={styles.webSubsection}>
                 <Text style={styles.webSubsectionTitle}>Etiquetas (Labels)</Text>
                 <View style={styles.labelsContainer}>
@@ -648,10 +660,12 @@ export default function NewModelScreen() {
                   </Pressable>
                 </View>
               </View>
-            </View>
+            </Animated.View>
 
-            {/* Right Column - Technical Config */}
-            <View style={styles.webColumn}>
+            <Animated.View
+              style={[styles.webColumn, isWeb && webStyles.section as never]}
+              entering={FadeInDown.delay(200).duration(400)}
+            >
               <View style={styles.webSectionHeader}>
                 <View style={[styles.webSectionIcon, { backgroundColor: COLORS.blueLight }]}>
                   <Ionicons name="settings-outline" size={22} color={COLORS.blue} />
@@ -723,7 +737,6 @@ export default function NewModelScreen() {
                 </View>
               </View>
 
-              {/* Toggle */}
               <View style={styles.webSubsection}>
                 <Pressable
                   style={styles.toggleRow}
@@ -743,18 +756,23 @@ export default function NewModelScreen() {
                   </View>
                 </Pressable>
               </View>
-            </View>
+            </Animated.View>
           </View>
 
-          {/* Full Width - File Upload */}
-          <View style={styles.webFullWidthCard}>
+          <Animated.View
+            style={[styles.webFullWidthCard, isWeb && webStyles.section as never]}
+            entering={FadeInDown.delay(300).duration(400)}
+          >
             <View style={styles.webSectionHeader}>
               <View style={[styles.webSectionIcon, { backgroundColor: COLORS.purpleLight }]}>
                 <Ionicons name="cloud-upload-outline" size={22} color={COLORS.purple} />
               </View>
               <Text style={styles.webSectionTitle}>Archivo del Modelo</Text>
             </View>
-            <Pressable style={styles.fileDropZone} onPress={handlePickFile}>
+            <Pressable
+              style={[styles.fileDropZone, isWeb && webStyles.fileZone as never]}
+              onPress={handlePickFile}
+            >
               {selectedFile ? (
                 <View style={styles.fileSelected}>
                   <Ionicons name="document" size={32} color={COLORS.primary} />
@@ -773,10 +791,12 @@ export default function NewModelScreen() {
                 </View>
               )}
             </Pressable>
-          </View>
+          </Animated.View>
 
-          {/* Full Width - Metrics */}
-          <View style={styles.webFullWidthCard}>
+          <Animated.View
+            style={[styles.webFullWidthCard, isWeb && webStyles.section as never]}
+            entering={FadeInDown.delay(400).duration(400)}
+          >
             <View style={styles.webSectionHeader}>
               <View style={[styles.webSectionIcon, { backgroundColor: COLORS.successLight }]}>
                 <Ionicons name="analytics-outline" size={22} color={COLORS.success} />
@@ -829,13 +849,12 @@ export default function NewModelScreen() {
                 />
               </View>
             </View>
-          </View>
+          </Animated.View>
         </ScrollView>
       </View>
     );
   }
 
-  // Mobile Layout
   return (
     <View style={styles.container}>
       <Header />
@@ -859,7 +878,7 @@ export default function NewModelScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   header: {
     backgroundColor: COLORS.primary,
@@ -908,15 +927,13 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     marginHorizontal: 16,
     borderRadius: 24,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    ...NEUMORPHISM.raised,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   cardTitle: {
     fontSize: 22,
@@ -947,12 +964,15 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   input: {
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 15,
     color: COLORS.textPrimary,
+    ...NEUMORPHISM.pressed,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   textArea: {
     minHeight: 80,
@@ -966,11 +986,15 @@ const styles = StyleSheet.create({
   selectButton: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: COLORS.gray100,
+    borderRadius: 12,
+    backgroundColor: COLORS.neumorphBg,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   selectButtonActive: {
     backgroundColor: COLORS.primary,
+    ...NEUMORPHISM.pressed,
   },
   selectButtonText: {
     fontSize: 13,
@@ -1034,6 +1058,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    ...NEUMORPHISM.raised,
   },
   fileDropZone: {
     borderWidth: 2,
@@ -1042,6 +1067,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
+    backgroundColor: COLORS.neumorphBg,
   },
   fileSelected: {
     alignItems: 'center',
@@ -1082,9 +1108,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.gray100,
+    backgroundColor: COLORS.neumorphBg,
     padding: 16,
     borderRadius: 12,
+    ...NEUMORPHISM.raisedSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   toggleInfo: {
     flexDirection: 'row',
@@ -1126,9 +1155,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     gap: 8,
     marginTop: 24,
+    ...NEUMORPHISM.raised,
   },
   submitButtonDisabled: {
     opacity: 0.6,
@@ -1152,7 +1182,7 @@ const styles = StyleSheet.create({
   },
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     flexGrow: 1,
@@ -1189,7 +1219,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
-    ...SHADOWS.sm,
   },
   webSaveBtnPressed: {
     backgroundColor: COLORS.primaryDark,
@@ -1203,12 +1232,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webCancelBtnPressed: {
     backgroundColor: COLORS.gray100,
@@ -1225,10 +1254,11 @@ const styles = StyleSheet.create({
   },
   webColumn: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webSectionHeader: {
     flexDirection: 'row',
@@ -1264,11 +1294,12 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   webFullWidthCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webMetricsGrid: {
     flexDirection: 'row',

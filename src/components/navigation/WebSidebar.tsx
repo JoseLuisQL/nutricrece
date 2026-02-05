@@ -4,19 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-
-const COLORS = {
-  primary: '#2B8B7B',
-  primaryLight: '#E8F5F0',
-  primaryHover: 'rgba(43, 139, 123, 0.08)',
-  background: '#FAFBFC',
-  white: '#FFFFFF',
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
-  border: '#E5E7EB',
-  borderLight: '#F3F4F6',
-};
+import { COLORS, NEUMORPHISM, WEB_NEUMORPHISM, RADIUS, SPACING } from '@components/children/shared';
 
 interface NavItem {
   name: string;
@@ -45,9 +33,17 @@ interface NavItemButtonProps {
 
 const NavItemButton = memo(function NavItemButton({ item, active, collapsed, onPress }: NavItemButtonProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const isWeb = Platform.OS === 'web';
   
   const handleHoverIn = useCallback(() => setIsHovered(true), []);
   const handleHoverOut = useCallback(() => setIsHovered(false), []);
+
+  const getNavItemWebStyle = () => {
+    if (!isWeb) return {};
+    if (active) return WEB_NEUMORPHISM.pressed;
+    if (isHovered) return WEB_NEUMORPHISM.raisedSoft;
+    return {};
+  };
 
   return (
     <Pressable
@@ -60,6 +56,7 @@ const NavItemButton = memo(function NavItemButton({ item, active, collapsed, onP
         active && styles.navItemActive,
         isHovered && !active && styles.navItemHover,
         pressed && styles.navItemPressed,
+        getNavItemWebStyle(),
       ]}
     >
       {/* Active indicator bar */}
@@ -71,6 +68,8 @@ const NavItemButton = memo(function NavItemButton({ item, active, collapsed, onP
         styles.navIconContainer,
         active && styles.navIconContainerActive,
         collapsed && styles.navIconContainerCollapsed,
+        NEUMORPHISM.raisedSoft,
+        isWeb && (active ? WEB_NEUMORPHISM.pressed : WEB_NEUMORPHISM.raisedSoft),
       ]}>
         <Ionicons
           name={active ? item.iconActive : item.icon}
@@ -110,6 +109,7 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
   const pathname = usePathname();
   const { user } = useAuthStore();
   const isAdmin = user?.role === 'admin';
+  const isWeb = Platform.OS === 'web';
 
   const isActive = useCallback((item: NavItem) => {
     if (item.name === 'home') {
@@ -126,23 +126,33 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
   const adminNavItems = navItems.filter(item => item.adminOnly && isAdmin);
 
   return (
-    <View style={[styles.sidebar, collapsed && styles.sidebarCollapsed]}>
+    <View style={[
+      styles.sidebar, 
+      collapsed && styles.sidebarCollapsed,
+      isWeb && webSidebarStyles,
+    ]}>
       {/* Logo Section */}
       <View style={styles.logoSection}>
         {collapsed ? (
-          <View style={styles.logoCollapsed}>
+          <View style={[
+            styles.logoCollapsed,
+            NEUMORPHISM.raisedSoft,
+            isWeb && WEB_NEUMORPHISM.raisedSoft,
+          ]}>
             <Ionicons name="leaf" size={26} color={COLORS.primary} />
           </View>
         ) : (
-          <Image
-            source={require('../../../assets/images/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+          <View style={[styles.logoContainer, isWeb && WEB_NEUMORPHISM.raisedSoft]}>
+            <Image
+              source={require('../../../assets/images/logo.png')}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
         )}
       </View>
 
-      {/* Navigation Items - Simple list without section titles */}
+      {/* Navigation Items */}
       <View style={styles.navContainer}>
         <View style={styles.navItems}>
           {mainNavItems.map((item) => (
@@ -156,7 +166,7 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
           ))}
         </View>
 
-        {/* Admin Items - Same style, just separated */}
+        {/* Admin Items */}
         {adminNavItems.length > 0 && (
           <View style={styles.navItems}>
             {!collapsed && <View style={styles.dividerSmall} />}
@@ -176,26 +186,32 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
       {/* Bottom Section - Version */}
       <View style={styles.bottomSection}>
         {!collapsed && (
-          <Text style={styles.versionText}>NutriCrece v1.0</Text>
+          <View style={[
+            styles.versionContainer,
+            isWeb && WEB_NEUMORPHISM.pressed,
+          ]}>
+            <Text style={styles.versionText}>NutriCrece v1.0</Text>
+          </View>
         )}
       </View>
     </View>
   );
 });
 
+const webSidebarStyles = Platform.OS === 'web' ? {
+  boxShadow: '8px 0 16px rgba(0,0,0,0.06), -4px 0 8px rgba(255,255,255,0.9)',
+} : {};
+
 const styles = StyleSheet.create({
   sidebar: {
     width: 260,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.neumorphBg,
     borderRightWidth: 1,
-    borderRightColor: COLORS.border,
+    borderRightColor: 'rgba(255,255,255,0.6)',
     paddingVertical: 20,
     paddingHorizontal: 16,
     display: 'flex',
     flexDirection: 'column',
-    ...(Platform.OS === 'web' ? {
-      boxShadow: '2px 0 8px rgba(0, 0, 0, 0.04)',
-    } : {}),
   },
   sidebarCollapsed: {
     width: 72,
@@ -206,33 +222,45 @@ const styles = StyleSheet.create({
   // Logo Section
   logoSection: {
     paddingBottom: 16,
+    alignItems: 'center',
+  },
+  logoContainer: {
+    padding: SPACING.sm,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   logo: {
-    width: 150,
-    height: 55,
-    alignSelf: 'center',
+    width: 140,
+    height: 50,
   },
   logoCollapsed: {
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
 
   // Divider
   divider: {
     height: 1,
-    backgroundColor: COLORS.borderLight,
+    backgroundColor: 'rgba(255,255,255,0.4)',
     marginVertical: 16,
     marginHorizontal: -4,
   },
   dividerSmall: {
     height: 1,
-    backgroundColor: COLORS.borderLight,
-    marginVertical: 8,
+    backgroundColor: 'rgba(255,255,255,0.4)',
+    marginVertical: 12,
     marginHorizontal: 12,
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 1px 0 rgba(0,0,0,0.05)',
+    } : {}),
   },
 
   // Navigation Container
@@ -241,20 +269,23 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   navItems: {
-    gap: 2,
+    gap: 4,
   },
   
   // Nav Item
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     gap: 12,
     position: 'relative',
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'transparent',
     ...(Platform.OS === 'web' ? {
-      transition: 'all 0.2s ease-out',
+      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'pointer',
     } : {}),
   },
@@ -265,13 +296,16 @@ const styles = StyleSheet.create({
     height: 48,
   },
   navItemActive: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
+    borderColor: 'rgba(43, 139, 123, 0.3)',
   },
   navItemHover: {
-    backgroundColor: COLORS.primaryHover,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...(Platform.OS === 'web' ? {
+      transform: 'translateX(2px)',
+    } : {}),
   },
   navItemPressed: {
-    backgroundColor: COLORS.primaryLight,
     opacity: 0.9,
   },
 
@@ -284,18 +318,25 @@ const styles = StyleSheet.create({
     width: 3,
     backgroundColor: COLORS.primary,
     borderRadius: 2,
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '2px 0 4px rgba(43, 139, 123, 0.3)',
+    } : {}),
   },
 
   // Nav Icon
   navIconContainer: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   navIconContainerActive: {
-    backgroundColor: 'rgba(43, 139, 123, 0.12)',
+    backgroundColor: COLORS.primaryLight,
+    borderColor: 'rgba(43, 139, 123, 0.2)',
   },
   navIconContainerCollapsed: {
     width: 40,
@@ -330,6 +371,14 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     paddingTop: 16,
     alignItems: 'center',
+  },
+  versionContainer: {
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   versionText: {
     fontSize: 11,

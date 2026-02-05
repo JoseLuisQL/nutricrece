@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, memo } from 'react';
+import { useState, useCallback, useRef, memo, useMemo } from 'react';
 import { 
   KeyboardAvoidingView, 
   Platform, 
@@ -9,12 +9,13 @@ import {
   View,
 } from 'react-native';
 import { Link, router } from 'expo-router';
-import { YStack, Text, XStack, Spinner, Image, isWeb, useMedia } from 'tamagui';
+import { YStack, Text, XStack, Image, isWeb, useMedia } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
+import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import { AuthCard, AuthInput, AuthButton } from '@components/auth';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-// Validation utilities
 const validators = {
   fullName: (value: string): string | null => {
     if (!value.trim()) {
@@ -28,24 +29,40 @@ const validators = {
   },
   email: (value: string): string | null => {
     if (!value.trim()) {
-      return 'El correo electrónico es requerido';
+      return 'El correo electronico es requerido';
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(value.trim())) {
-      return 'Ingresa un correo electrónico válido';
+      return 'Ingresa un correo electronico valido';
     }
     return null;
   },
   password: (value: string): string | null => {
     if (!value) {
-      return 'La contraseña es requerida';
+      return 'La contrasena es requerida';
     }
     if (value.length < 8) {
-      return 'Mínimo 8 caracteres';
+      return 'Minimo 8 caracteres';
     }
     return null;
   },
 };
+
+function getPasswordStrength(password: string): { level: number; label: string; color: string } {
+  if (!password) return { level: 0, label: '', color: '#E5E7EB' };
+  
+  let score = 0;
+  if (password.length >= 8) score++;
+  if (password.length >= 12) score++;
+  if (/[A-Z]/.test(password)) score++;
+  if (/[0-9]/.test(password)) score++;
+  if (/[^A-Za-z0-9]/.test(password)) score++;
+
+  if (score <= 1) return { level: 1, label: 'Debil', color: '#EF4444' };
+  if (score <= 2) return { level: 2, label: 'Regular', color: '#F59E0B' };
+  if (score <= 3) return { level: 3, label: 'Buena', color: '#10B981' };
+  return { level: 4, label: 'Excelente', color: '#059669' };
+}
 
 interface FormErrors {
   fullName?: string;
@@ -55,97 +72,95 @@ interface FormErrors {
   general?: string;
 }
 
-// Memoized Input Component
-interface RegisterInputProps {
-  placeholder: string;
-  iconName: 'user' | 'mail' | 'lock';
-  secureTextEntry?: boolean;
-  keyboardType?: 'default' | 'email-address';
-  autoCapitalize?: 'none' | 'words' | 'sentences';
-  autoComplete?: 'name' | 'email' | 'password' | 'new-password';
-  error?: string;
-  onChangeText: (text: string) => void;
-  defaultValue?: string;
-  editable?: boolean;
-  inputRef?: React.RefObject<RNTextInput | null>;
-  onSubmitEditing?: () => void;
-  returnKeyType?: 'next' | 'done' | 'go';
-}
+const webStyles = {
+  container: {
+    background: 'linear-gradient(135deg, #E8F5F0 0%, #d4ede5 50%, #E8F5F0 100%)',
+    minHeight: '100vh',
+  },
+  leftPanel: {
+    background: 'linear-gradient(180deg, #E8F5F0 0%, #c9e8de 100%)',
+  },
+  rightPanel: {
+    background: 'linear-gradient(145deg, #dff0eb 0%, #e8f5f0 100%)',
+  },
+  badge: {
+    boxShadow: '4px 4px 10px rgba(43, 139, 123, 0.15), -4px -4px 10px rgba(255, 255, 255, 0.9)',
+  },
+  disclaimerBox: {
+    boxShadow: 'inset 3px 3px 6px rgba(43, 139, 123, 0.06), inset -3px -3px 6px rgba(255, 255, 255, 0.9)',
+    backdropFilter: 'blur(8px)',
+  },
+  checkbox: {
+    boxShadow: 'inset 3px 3px 6px rgba(43, 139, 123, 0.1), inset -3px -3px 6px rgba(255, 255, 255, 0.95)',
+    cursor: 'pointer',
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  },
+  checkboxChecked: {
+    boxShadow: '3px 3px 8px rgba(43, 139, 123, 0.3), -2px -2px 6px rgba(255, 255, 255, 0.2)',
+  },
+  strengthBar: {
+    transition: 'all 0.3s ease',
+  },
+  errorAlert: {
+    boxShadow: 'inset 3px 3px 6px rgba(239, 68, 68, 0.1), inset -3px -3px 6px rgba(255, 255, 255, 0.9)',
+  },
+};
 
-const RegisterInput = memo(function RegisterInput({
-  placeholder,
-  iconName,
-  secureTextEntry: initialSecure = false,
-  keyboardType = 'default',
-  autoCapitalize = 'none',
-  autoComplete,
-  error,
-  onChangeText,
-  defaultValue = '',
-  editable = true,
-  inputRef,
-  onSubmitEditing,
-  returnKeyType,
-}: RegisterInputProps) {
-  const [isSecure, setIsSecure] = useState(initialSecure);
-  const [isFocused, setIsFocused] = useState(false);
-
-  const toggleSecure = useCallback(() => {
-    setIsSecure(prev => !prev);
-  }, []);
-
-  const handleFocus = useCallback(() => setIsFocused(true), []);
-  const handleBlur = useCallback(() => setIsFocused(false), []);
-
+const LogoSection = memo(function LogoSection({ size = 'normal' }: { size?: 'normal' | 'large' }) {
+  const isLarge = size === 'large';
   return (
-    <View style={styles.inputWrapper}>
-      <View 
-        style={[
-          styles.inputContainer,
-          isFocused && styles.inputContainerFocused,
-          error && styles.inputContainerError,
-        ]}
-      >
-        <View style={styles.iconContainer}>
-          <Feather name={iconName} size={20} color="#9CA3AF" />
-        </View>
-        <RNTextInput
-          ref={inputRef}
-          style={styles.textInput}
-          placeholder={placeholder}
-          placeholderTextColor="#9CA3AF"
-          defaultValue={defaultValue}
-          onChangeText={onChangeText}
-          secureTextEntry={isSecure}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize}
-          autoComplete={autoComplete}
-          autoCorrect={false}
-          editable={editable}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onSubmitEditing={onSubmitEditing}
-          returnKeyType={returnKeyType}
-          blurOnSubmit={returnKeyType === 'done' || returnKeyType === 'go'}
-        />
-        {initialSecure && (
-          <Pressable onPress={toggleSecure} style={styles.eyeButton} hitSlop={8}>
-            <Feather 
-              name={isSecure ? 'eye' : 'eye-off'} 
-              size={20} 
-              color="#9CA3AF" 
-            />
-          </Pressable>
-        )}
-      </View>
-      {error && (
-        <Text style={styles.errorText}>{error}</Text>
-      )}
+    <YStack alignItems="center" marginBottom={isLarge ? '$5' : '$3'}>
+      <Image
+        source={require('../../assets/images/logo-nutricrece.png')}
+        width={isLarge ? 200 : 120}
+        height={isLarge ? 130 : 80}
+        resizeMode="contain"
+      />
+    </YStack>
+  );
+});
+
+const PageBadge = memo(function PageBadge({ icon, text }: { icon: string; text: string }) {
+  return (
+    <View style={[styles.badge, isWeb && webStyles.badge as object]}>
+      <Feather name={icon as any} size={14} color="#2B8B7B" />
+      <Text fontSize={13} fontWeight="600" color="#2B8B7B">
+        {text}
+      </Text>
     </View>
   );
 });
 
-// Memoized Checkbox Component
+interface PasswordStrengthProps {
+  password: string;
+}
+
+const PasswordStrength = memo(function PasswordStrength({ password }: PasswordStrengthProps) {
+  const strength = useMemo(() => getPasswordStrength(password), [password]);
+  
+  if (!password) return null;
+  
+  return (
+    <Animated.View entering={FadeIn.duration(300)} style={styles.strengthContainer}>
+      <View style={styles.strengthBarContainer}>
+        {[1, 2, 3, 4].map((level) => (
+          <View
+            key={level}
+            style={[
+              styles.strengthBarSegment,
+              isWeb && webStyles.strengthBar as object,
+              { backgroundColor: level <= strength.level ? strength.color : '#E5E7EB' },
+            ]}
+          />
+        ))}
+      </View>
+      <Text fontSize={12} fontWeight="600" color={strength.color}>
+        {strength.label}
+      </Text>
+    </Animated.View>
+  );
+});
+
 interface TermsCheckboxProps {
   checked: boolean;
   onToggle: () => void;
@@ -168,55 +183,73 @@ const TermsCheckbox = memo(function TermsCheckbox({
       >
         <View style={[
           styles.checkbox,
+          isWeb && webStyles.checkbox as object,
           checked && styles.checkboxChecked,
+          checked && isWeb && webStyles.checkboxChecked as object,
           error && styles.checkboxError,
         ]}>
-          {checked && <Feather name="check" size={14} color="white" />}
+          {checked && <Feather name="check" size={16} color="white" />}
         </View>
         <Text style={styles.checkboxLabel}>
-          Acepto los <Text style={styles.linkText}>Términos y Condiciones</Text> y{' '}
-          <Text style={styles.linkText}>Política de Privacidad</Text>
+          Acepto los <Text style={styles.linkText}>Terminos y Condiciones</Text> y{' '}
+          <Text style={styles.linkText}>Politica de Privacidad</Text>
         </Text>
       </Pressable>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && (
+        <Animated.View entering={FadeIn.duration(200)} style={styles.checkboxErrorContainer}>
+          <Feather name="alert-circle" size={12} color="#EF4444" />
+          <Text style={styles.errorTextSmall}>{error}</Text>
+        </Animated.View>
+      )}
     </View>
   );
 });
 
-// Memoized Info Notes Component
-const InfoNotes = memo(function InfoNotes() {
+const DisclaimerBox = memo(function DisclaimerBox() {
   return (
-    <YStack gap="$2" marginTop="$3">
-      <XStack gap="$2" alignItems="center">
-        <Feather name="info" size={16} color="#6B7280" />
-        <Text fontSize={12} color="#6B7280" flex={1}>
-          <Text fontWeight="600">Aviso:</Text> Esta app es una herramienta preventiva y educativa, no reemplaza un diagnóstico médico.
+    <View style={[styles.disclaimerBox, isWeb && webStyles.disclaimerBox as object]}>
+      <XStack gap="$2" alignItems="flex-start" marginBottom="$3">
+        <View style={styles.disclaimerIcon}>
+          <Feather name="info" size={14} color="#2B8B7B" />
+        </View>
+        <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+          <Text fontWeight="600" color="#1F2937">Importante:</Text> Esta app es una herramienta preventiva y educativa, no reemplaza un diagnostico medico.
         </Text>
       </XStack>
-      <XStack gap="$2" alignItems="center">
-        <Feather name="shield" size={16} color="#6B7280" />
-        <Text fontSize={12} color="#6B7280" flex={1}>
-          <Text fontWeight="600">Tus datos están seguros.</Text> Nos tomamos muy en serio tu privacidad.
+      <XStack gap="$2" alignItems="flex-start">
+        <View style={styles.disclaimerIcon}>
+          <Feather name="shield" size={14} color="#2B8B7B" />
+        </View>
+        <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+          <Text fontWeight="600" color="#1F2937">Tus datos estan seguros.</Text> Nos tomamos muy en serio tu privacidad.
         </Text>
       </XStack>
-    </YStack>
+    </View>
   );
 });
 
-// Memoized Logo Component
-const LogoSection = memo(function LogoSection() {
+const ErrorAlert = memo(function ErrorAlert({ message }: { message: string }) {
   return (
-    <YStack alignItems="center" marginBottom="$4">
-      <Image
-        source={require('../../assets/images/logo-nutricrece.png')}
-        width={160}
-        height={100}
-        resizeMode="contain"
-      />
-      <Text fontSize={18} fontWeight="600" color="#1F2937" marginTop="$2">
-        Registro para Padres y Madres
+    <Animated.View entering={FadeInDown.duration(300)} style={[styles.errorAlert, isWeb && webStyles.errorAlert as object]}>
+      <XStack gap="$2" alignItems="center">
+        <View style={styles.errorIcon}>
+          <Feather name="alert-circle" size={16} color="#EF4444" />
+        </View>
+        <Text color="#DC2626" fontSize={14} flex={1} fontWeight="500">
+          {message}
+        </Text>
+      </XStack>
+    </Animated.View>
+  );
+});
+
+const Footer = memo(function Footer() {
+  return (
+    <View style={styles.footer}>
+      <Text fontSize={12} color="#9CA3AF">
+        NutriCrece v1.0.0
       </Text>
-    </YStack>
+    </View>
   );
 });
 
@@ -227,6 +260,7 @@ export default function RegisterScreen() {
   const emailInputRef = useRef<RNTextInput>(null);
   const passwordInputRef = useRef<RNTextInput>(null);
   
+  const [password, setPassword] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -248,6 +282,7 @@ export default function RegisterScreen() {
 
   const handlePasswordChange = useCallback((text: string) => {
     passwordRef.current = text;
+    setPassword(text);
     if (errors.password) {
       setErrors(prev => ({ ...prev, password: undefined }));
     }
@@ -272,7 +307,7 @@ export default function RegisterScreen() {
     const fullNameError = validators.fullName(fullNameRef.current);
     const emailError = validators.email(emailRef.current);
     const passwordError = validators.password(passwordRef.current);
-    const termsError = !termsAccepted ? 'Debes aceptar los términos' : undefined;
+    const termsError = !termsAccepted ? 'Debes aceptar los terminos' : undefined;
 
     if (fullNameError || emailError || passwordError || termsError) {
       setErrors({
@@ -296,7 +331,6 @@ export default function RegisterScreen() {
 
     setIsLoading(true);
 
-    // Parse full name into first and last name
     const nameParts = fullNameRef.current.trim().split(/\s+/);
     const firstName = nameParts[0];
     const lastName = nameParts.slice(1).join(' ');
@@ -319,11 +353,11 @@ export default function RegisterScreen() {
 
       if (!response.ok) {
         if (response.status === 409) {
-          setErrors({ email: 'Este correo ya está registrado' });
+          setErrors({ email: 'Este correo ya esta registrado' });
         } else if (response.status === 422) {
           setErrors({ general: 'Verifica los datos ingresados' });
         } else if (response.status >= 500) {
-          setErrors({ general: 'Error del servidor. Intenta más tarde.' });
+          setErrors({ general: 'Error del servidor. Intenta mas tarde.' });
         } else {
           setErrors({ general: data.detail || 'Error al crear la cuenta' });
         }
@@ -331,9 +365,9 @@ export default function RegisterScreen() {
       }
 
       router.replace('/(auth)/login');
-    } catch (_err) {
+    } catch {
       setErrors({
-        general: 'No se pudo conectar. Verifica tu conexión a internet.',
+        general: 'No se pudo conectar. Verifica tu conexion a internet.',
       });
     } finally {
       setIsLoading(false);
@@ -341,146 +375,153 @@ export default function RegisterScreen() {
   }, [validateForm]);
 
   const renderForm = () => (
-    <YStack gap="$3" width="100%" maxWidth={400} alignSelf="center" padding="$5">
-      <LogoSection />
-
-      {errors.general && (
-        <YStack
-          backgroundColor="#FEF2F2"
-          padding="$3"
-          borderRadius={12}
-          borderWidth={1}
-          borderColor="#EF4444"
-        >
-          <XStack gap="$2" alignItems="center">
-            <Feather name="alert-circle" size={18} color="#EF4444" />
-            <Text color="#DC2626" fontSize={14} flex={1}>
-              {errors.general}
-            </Text>
-          </XStack>
-        </YStack>
-      )}
+    <YStack gap="$3" width="100%">
+      {errors.general && <ErrorAlert message={errors.general} />}
 
       <YStack gap="$3">
-        <RegisterInput
-          placeholder="Nombre Completo"
-          iconName="user"
-          autoCapitalize="words"
-          autoComplete="name"
-          error={errors.fullName}
-          onChangeText={handleFullNameChange}
-          editable={!isLoading}
-          onSubmitEditing={focusEmail}
-          returnKeyType="next"
-        />
+        <Animated.View entering={FadeInDown.delay(100).duration(400)}>
+          <AuthInput
+            placeholder="Nombre Completo"
+            icon="user"
+            autoCapitalize="words"
+            autoComplete="name"
+            error={errors.fullName}
+            onChangeText={handleFullNameChange}
+            editable={!isLoading}
+            onSubmitEditing={focusEmail}
+            returnKeyType="next"
+          />
+        </Animated.View>
 
-        <RegisterInput
-          placeholder="Correo Electrónico o Teléfono"
-          iconName="mail"
-          keyboardType="email-address"
-          autoComplete="email"
-          error={errors.email}
-          onChangeText={handleEmailChange}
-          editable={!isLoading}
-          inputRef={emailInputRef}
-          onSubmitEditing={focusPassword}
-          returnKeyType="next"
-        />
+        <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+          <AuthInput
+            ref={emailInputRef}
+            placeholder="Correo Electronico"
+            icon="mail"
+            keyboardType="email-address"
+            autoComplete="email"
+            error={errors.email}
+            onChangeText={handleEmailChange}
+            editable={!isLoading}
+            onSubmitEditing={focusPassword}
+            returnKeyType="next"
+          />
+        </Animated.View>
 
-        <RegisterInput
-          placeholder="Crear Contraseña"
-          iconName="lock"
-          secureTextEntry
-          autoComplete="new-password"
-          error={errors.password}
-          onChangeText={handlePasswordChange}
-          editable={!isLoading}
-          inputRef={passwordInputRef}
-          onSubmitEditing={handleRegister}
-          returnKeyType="go"
-        />
+        <Animated.View entering={FadeInDown.delay(300).duration(400)}>
+          <AuthInput
+            ref={passwordInputRef}
+            placeholder="Crear Contrasena"
+            icon="lock"
+            secureTextEntry
+            autoComplete="new-password"
+            error={errors.password}
+            onChangeText={handlePasswordChange}
+            editable={!isLoading}
+            onSubmitEditing={handleRegister}
+            returnKeyType="go"
+          />
+          <PasswordStrength password={password} />
+        </Animated.View>
       </YStack>
 
-      <Pressable 
-        onPress={handleRegister} 
-        disabled={isLoading} 
-        style={({ pressed }) => [
-          styles.primaryButton,
-          pressed && styles.primaryButtonPressed,
-          isLoading && styles.buttonDisabled,
-        ]}
-      >
-        {isLoading ? (
-          <XStack gap="$2" alignItems="center">
-            <Spinner size="small" color="white" />
-            <Text color="white" fontWeight="600" fontSize={15}>
-              Creando cuenta...
-            </Text>
-          </XStack>
-        ) : (
-          <Text color="white" fontWeight="700" fontSize={16} textTransform="uppercase">
-            Registrarme
+      <Animated.View entering={FadeInDown.delay(400).duration(400)}>
+        <TermsCheckbox
+          checked={termsAccepted}
+          onToggle={handleTermsToggle}
+          error={errors.terms}
+          disabled={isLoading}
+        />
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(500).duration(400)}>
+        <AuthButton
+          onPress={handleRegister}
+          loading={isLoading}
+          loadingText="Creando cuenta..."
+          disabled={isLoading}
+          icon="user-check"
+          style={{ marginTop: 8 }}
+        >
+          Registrarme
+        </AuthButton>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(600).duration(400)}>
+        <XStack justifyContent="center" marginTop="$3" gap="$1" alignItems="center">
+          <Text color="#6B7280" fontSize={14}>
+            Ya tienes cuenta?
           </Text>
-        )}
-      </Pressable>
-
-      <InfoNotes />
-
-      <TermsCheckbox
-        checked={termsAccepted}
-        onToggle={handleTermsToggle}
-        error={errors.terms}
-        disabled={isLoading}
-      />
-
-      <XStack justifyContent="center" marginTop="$3" gap="$1">
-        <Text color="#6B7280" fontSize={14}>
-          ¿Ya tienes una cuenta?
-        </Text>
-        <Link href="/(auth)/login" asChild>
-          <Pressable>
-            <Text color="#2B8B7B" fontSize={14} fontWeight="600">
-              Inicia Sesión
-            </Text>
-          </Pressable>
-        </Link>
-      </XStack>
+          <Link href="/(auth)/login" asChild>
+            <Pressable style={styles.navLink}>
+              <Text color="#2B8B7B" fontSize={14} fontWeight="700">
+                Inicia Sesion
+              </Text>
+              <Feather name="arrow-right" size={16} color="#2B8B7B" />
+            </Pressable>
+          </Link>
+        </XStack>
+      </Animated.View>
     </YStack>
   );
 
   // Web layout with split view
   if (isWeb && media.gtMd) {
     return (
-      <XStack flex={1} backgroundColor="#E8F5F0">
+      <XStack flex={1} style={webStyles.container as object}>
+        {/* Left side - Illustration */}
         <YStack
           flex={1}
-          backgroundColor="#E8F5F0"
           alignItems="center"
           justifyContent="center"
           padding="$6"
+          style={webStyles.leftPanel as object}
         >
-          <Image
-            source={require('../../assets/images/login-illustration.png')}
-            width="100%"
-            height="80%"
-            maxWidth={600}
-            resizeMode="contain"
-          />
+          <Animated.View entering={FadeInUp.delay(200).duration(600)}>
+            <Image
+              source={require('../../assets/images/login-illustration.png')}
+              width={550}
+              height={440}
+              resizeMode="contain"
+            />
+          </Animated.View>
         </YStack>
 
+        {/* Right side - Form */}
         <YStack
-          width="45%"
-          minWidth={400}
-          maxWidth={500}
-          backgroundColor="#D4EDE5"
+          width={480}
           justifyContent="center"
-          paddingHorizontal="$6"
+          alignItems="center"
+          paddingHorizontal="$5"
+          paddingVertical="$6"
+          style={webStyles.rightPanel as object}
         >
           <ScrollView 
             contentContainerStyle={styles.webScrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {renderForm()}
+            <Animated.View entering={FadeInDown.duration(500)} style={{ width: '100%', alignItems: 'center' }}>
+              <AuthCard>
+                <YStack gap="$4">
+                  <LogoSection />
+                  
+                  <YStack alignItems="center" marginBottom="$2">
+                    <PageBadge icon="user-plus" text="Crear cuenta" />
+                    <Text fontSize={24} fontWeight="700" color="#1F2937" textAlign="center" marginTop="$3">
+                      Registro
+                    </Text>
+                    <Text fontSize={14} color="#6B7280" textAlign="center" marginTop="$1">
+                      Completa tus datos para comenzar
+                    </Text>
+                  </YStack>
+                  
+                  {renderForm()}
+                  
+                  <DisclaimerBox />
+                </YStack>
+              </AuthCard>
+              <Footer />
+            </Animated.View>
           </ScrollView>
         </YStack>
       </XStack>
@@ -502,11 +543,25 @@ export default function RegisterScreen() {
       >
         <YStack
           flex={1}
-          backgroundColor="#E8F5F0"
           justifyContent="center"
           minHeight="100%"
+          padding="$5"
         >
-          {renderForm()}
+          <LogoSection />
+          <AuthCard style={{ alignSelf: 'center' }}>
+            <YStack alignItems="center" marginBottom="$3">
+              <PageBadge icon="user-plus" text="Crear cuenta" />
+              <Text fontSize={22} fontWeight="700" color="#1F2937" textAlign="center" marginTop="$2">
+                Registro
+              </Text>
+              <Text fontSize={14} color="#6B7280" textAlign="center" marginTop="$1">
+                Completa tus datos para comenzar
+              </Text>
+            </YStack>
+            {renderForm()}
+            <DisclaimerBox />
+          </AuthCard>
+          <Footer />
         </YStack>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -524,66 +579,67 @@ const styles = StyleSheet.create({
   webScrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
+    paddingVertical: 24,
   },
-  inputWrapper: {
-    width: '100%',
-  },
-  inputContainer: {
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    gap: 8,
+    backgroundColor: '#e8f5f0',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    height: 52,
-    paddingHorizontal: 12,
+    borderColor: 'rgba(43, 139, 123, 0.2)',
   },
-  inputContainerFocused: {
-    borderColor: '#2B8B7B',
-    borderWidth: 2,
-  },
-  inputContainerError: {
-    borderColor: '#EF4444',
-    borderWidth: 1,
-  },
-  iconContainer: {
-    width: 32,
+  strengthContainer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 12,
+    marginTop: 10,
+    paddingHorizontal: 4,
   },
-  textInput: {
+  strengthBarContainer: {
     flex: 1,
-    fontSize: 16,
-    color: '#1F2937',
-    paddingVertical: 12,
-    ...(Platform.OS === 'web' ? {
-      outline: 'none',
-      border: 'none',
-      background: 'transparent',
-    } : {}),
+    flexDirection: 'row',
+    gap: 4,
+    height: 6,
   },
-  eyeButton: {
-    padding: 8,
+  strengthBarSegment: {
+    flex: 1,
+    borderRadius: 3,
+    backgroundColor: '#E5E7EB',
   },
-  errorText: {
-    color: '#EF4444',
-    fontSize: 12,
-    marginTop: 4,
-    marginLeft: 4,
+  errorAlert: {
+    backgroundColor: '#FEF2F2',
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#FECACA',
   },
-  primaryButton: {
-    backgroundColor: '#2B8B7B',
-    borderRadius: 25,
-    height: 52,
+  errorIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
   },
-  primaryButtonPressed: {
-    backgroundColor: '#247A6B',
+  disclaimerBox: {
+    backgroundColor: 'rgba(232, 245, 240, 0.6)',
+    padding: 14,
+    borderRadius: 14,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(43, 139, 123, 0.1)',
   },
-  buttonDisabled: {
-    opacity: 0.6,
+  disclaimerIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#e8f5f0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkboxWrapper: {
     marginTop: 8,
@@ -591,17 +647,17 @@ const styles = StyleSheet.create({
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 14,
   },
   checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: '#D1D5DB',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#f0f5f3',
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
   },
   checkboxChecked: {
     backgroundColor: '#2B8B7B',
@@ -609,15 +665,39 @@ const styles = StyleSheet.create({
   },
   checkboxError: {
     borderColor: '#EF4444',
+    backgroundColor: '#FEF8F8',
   },
   checkboxLabel: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     color: '#6B7280',
-    lineHeight: 20,
+    lineHeight: 22,
   },
   linkText: {
     color: '#2B8B7B',
     fontWeight: '600',
+  },
+  checkboxErrorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    marginLeft: 42,
+  },
+  errorTextSmall: {
+    color: '#EF4444',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  navLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  footer: {
+    alignItems: 'center',
+    marginTop: 24,
+    paddingBottom: 16,
   },
 });

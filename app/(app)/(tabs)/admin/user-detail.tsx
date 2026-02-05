@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { getUser, deleteUser } from '@services/userService';
-import { COLORS, SHADOWS, RADIUS, SPACING } from '@components/children/shared';
+import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 import type { AdminUser, UserRole } from '@/types';
 
 const ROLE_CONFIG: Record<UserRole, { label: string; color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap }> = {
@@ -45,7 +45,6 @@ function formatDateTime(dateString: string): string {
   });
 }
 
-// Status Badge Component
 interface StatusBadgeProps {
   isActive: boolean;
   isDeleted: boolean;
@@ -76,7 +75,6 @@ const StatusBadge = memo(function StatusBadge({ isActive, isDeleted }: StatusBad
   );
 });
 
-// Info Row Component
 interface InfoRowProps {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -92,9 +90,15 @@ const InfoRow = memo(function InfoRow({
   iconColor = COLORS.primary,
   iconBgColor = COLORS.primaryLight
 }: InfoRowProps) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
     <View style={styles.infoRow}>
-      <View style={[styles.infoIconContainer, { backgroundColor: iconBgColor }]}>
+      <View style={[
+        styles.infoIconContainer, 
+        { backgroundColor: iconBgColor },
+        isWeb && WEB_NEUMORPHISM.raisedSoft,
+      ]}>
         <Ionicons name={icon} size={18} color={iconColor} />
       </View>
       <View style={styles.infoContent}>
@@ -105,12 +109,16 @@ const InfoRow = memo(function InfoRow({
   );
 });
 
-// Access Denied Component
 function AccessDenied() {
+  const isWeb = Platform.OS === 'web';
+  
   return (
     <View style={styles.accessDeniedContainer}>
-      <View style={styles.accessDeniedCard}>
-        <View style={styles.accessDeniedIconContainer}>
+      <View style={[
+        styles.accessDeniedCard,
+        isWeb && WEB_NEUMORPHISM.card,
+      ]}>
+        <View style={[styles.accessDeniedIconContainer, NEUMORPHISM.raisedSoft]}>
           <Ionicons name="lock-closed" size={48} color={COLORS.danger} />
         </View>
         <Text style={styles.accessDeniedTitle}>Acceso Restringido</Text>
@@ -118,7 +126,7 @@ function AccessDenied() {
           Esta seccion esta disponible solo para administradores en la version web.
         </Text>
         <Pressable
-          style={styles.accessDeniedButton}
+          style={[styles.accessDeniedButton, isWeb && WEB_NEUMORPHISM.raised]}
           onPress={() => router.push('/(app)/(tabs)/home')}
         >
           <Text style={styles.accessDeniedButtonText}>Volver al Inicio</Text>
@@ -128,7 +136,6 @@ function AccessDenied() {
   );
 }
 
-// Loading Component
 function LoadingState() {
   return (
     <View style={styles.loadingContainer}>
@@ -138,20 +145,24 @@ function LoadingState() {
   );
 }
 
-// Error Component
 interface ErrorStateProps {
   error: string;
   onRetry: () => void;
 }
 
 function ErrorState({ error, onRetry }: ErrorStateProps) {
+  const isWeb = Platform.OS === 'web';
+  
   return (
     <View style={styles.errorContainer}>
-      <View style={styles.errorIconContainer}>
+      <View style={[styles.errorIconContainer, NEUMORPHISM.raisedSoft]}>
         <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
       </View>
       <Text style={styles.errorText}>{error}</Text>
-      <Pressable style={styles.retryButton} onPress={onRetry}>
+      <Pressable 
+        style={[styles.retryButton, isWeb && WEB_NEUMORPHISM.raisedSoft]} 
+        onPress={onRetry}
+      >
         <Text style={styles.retryButtonText}>Reintentar</Text>
       </Pressable>
     </View>
@@ -221,7 +232,6 @@ export default function UserDetailScreen() {
     );
   };
 
-  // Show access denied for non-admin or non-web
   if (!isWebPlatform || !isAdmin) {
     return <AccessDenied />;
   }
@@ -260,12 +270,16 @@ export default function UserDetailScreen() {
         <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
           <View style={styles.headerLeft}>
             <Pressable
-              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+              style={({ pressed }) => [
+                styles.backButton, 
+                pressed && styles.backButtonPressed,
+                isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+              ]}
               onPress={() => router.back()}
             >
               <Ionicons name="arrow-back" size={20} color={COLORS.textSecondary} />
             </Pressable>
-            <View style={styles.headerIconContainer}>
+            <View style={[styles.headerIconContainer, NEUMORPHISM.raisedSoft]}>
               <Ionicons name="person" size={24} color={COLORS.primary} />
             </View>
             <View>
@@ -277,7 +291,11 @@ export default function UserDetailScreen() {
             {!isDeleted && (
               <>
                 <Pressable
-                  style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}
+                  style={({ pressed }) => [
+                    styles.editButton, 
+                    pressed && styles.editButtonPressed,
+                    isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+                  ]}
                   onPress={() => router.push(`/admin/edit-user?id=${user.id}`)}
                 >
                   <Ionicons name="create-outline" size={18} color={COLORS.info} />
@@ -288,6 +306,7 @@ export default function UserDetailScreen() {
                     styles.deleteButtonHeader,
                     pressed && styles.deleteButtonHeaderPressed,
                     isDeleting && styles.buttonDisabled,
+                    isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
                   ]}
                   onPress={handleDelete}
                   disabled={isDeleting}
@@ -310,12 +329,12 @@ export default function UserDetailScreen() {
         <View style={styles.webTwoColumnGrid}>
           {/* Left Column - Perfil */}
           <Animated.View 
-            style={styles.webCard} 
+            style={[styles.webCard, isWebPlatform && WEB_NEUMORPHISM.card]} 
             entering={FadeInDown.delay(100).duration(400)}
             layout={Layout.springify()}
           >
             <View style={styles.cardHeader}>
-              <View style={styles.cardIconContainer}>
+              <View style={[styles.cardIconContainer, NEUMORPHISM.raisedSoft]}>
                 <Ionicons name="person-circle-outline" size={20} color={COLORS.primary} />
               </View>
               <Text style={styles.cardTitle}>Perfil</Text>
@@ -323,7 +342,11 @@ export default function UserDetailScreen() {
 
             {/* Profile Avatar */}
             <View style={styles.profileSection}>
-              <View style={[styles.avatarContainer, isDeleted && styles.avatarContainerDeleted]}>
+              <View style={[
+                styles.avatarContainer, 
+                isDeleted && styles.avatarContainerDeleted,
+                NEUMORPHISM.raisedSoft,
+              ]}>
                 <View style={[styles.avatarInner, isDeleted && styles.avatarInnerDeleted]}>
                   <Text style={styles.avatarText}>{initials}</Text>
                 </View>
@@ -338,7 +361,11 @@ export default function UserDetailScreen() {
             </View>
 
             {/* Role Badge */}
-            <View style={[styles.roleBadgeLarge, { backgroundColor: roleConfig.bgColor }]}>
+            <View style={[
+              styles.roleBadgeLarge, 
+              { backgroundColor: roleConfig.bgColor },
+              isWebPlatform && WEB_NEUMORPHISM.raisedSoft,
+            ]}>
               <View style={[styles.roleIconLarge, { backgroundColor: roleConfig.color }]}>
                 <Ionicons name={roleConfig.icon} size={24} color={COLORS.white} />
               </View>
@@ -351,17 +378,17 @@ export default function UserDetailScreen() {
 
           {/* Right Column - Info de Cuenta */}
           <Animated.View 
-            style={styles.webCard} 
+            style={[styles.webCard, isWebPlatform && WEB_NEUMORPHISM.card]} 
             entering={FadeInDown.delay(200).duration(400)}
           >
             <View style={styles.cardHeader}>
-              <View style={styles.cardIconContainer}>
+              <View style={[styles.cardIconContainer, NEUMORPHISM.raisedSoft]}>
                 <Ionicons name="information-circle-outline" size={20} color={COLORS.primary} />
               </View>
               <Text style={styles.cardTitle}>Informacion de la Cuenta</Text>
             </View>
 
-            <View style={styles.infoCard}>
+            <View style={[styles.infoCard, isWebPlatform && WEB_NEUMORPHISM.pressed]}>
               <InfoRow
                 icon="calendar-outline"
                 label="Fecha de Registro"
@@ -389,8 +416,8 @@ export default function UserDetailScreen() {
 
             {/* Deleted Info if applicable */}
             {isDeleted && user.deleted_at && (
-              <View style={styles.deletedCard}>
-                <View style={styles.deletedIconContainer}>
+              <View style={[styles.deletedCard, isWebPlatform && WEB_NEUMORPHISM.pressed]}>
+                <View style={[styles.deletedIconContainer, NEUMORPHISM.raisedSoft]}>
                   <Ionicons name="trash" size={24} color={COLORS.danger} />
                 </View>
                 <View style={styles.deletedInfo}>
@@ -406,18 +433,18 @@ export default function UserDetailScreen() {
 
         {/* Consent Card - Full Width */}
         <Animated.View 
-          style={styles.webFullWidthCard} 
+          style={[styles.webFullWidthCard, isWebPlatform && WEB_NEUMORPHISM.card]} 
           entering={FadeInDown.delay(300).duration(400)}
         >
           <View style={styles.cardHeader}>
-            <View style={styles.cardIconContainer}>
+            <View style={[styles.cardIconContainer, NEUMORPHISM.raisedSoft]}>
               <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primary} />
             </View>
             <Text style={styles.cardTitle}>Consentimiento y Privacidad</Text>
           </View>
 
           <View style={styles.consentGrid}>
-            <View style={styles.consentItem}>
+            <View style={[styles.consentItem, isWebPlatform && WEB_NEUMORPHISM.raisedSoft]}>
               <View style={[
                 styles.consentIconContainer,
                 { backgroundColor: user.consent_given ? COLORS.successLight : COLORS.dangerLight }
@@ -440,7 +467,7 @@ export default function UserDetailScreen() {
             </View>
 
             {user.consent_date && (
-              <View style={styles.consentItem}>
+              <View style={[styles.consentItem, isWebPlatform && WEB_NEUMORPHISM.raisedSoft]}>
                 <View style={[styles.consentIconContainer, { backgroundColor: COLORS.successLight }]}>
                   <Ionicons name="document-text-outline" size={24} color={COLORS.success} />
                 </View>
@@ -453,7 +480,7 @@ export default function UserDetailScreen() {
           </View>
 
           {/* Info Note */}
-          <View style={styles.infoNote}>
+          <View style={[styles.infoNote, isWebPlatform && WEB_NEUMORPHISM.pressed]}>
             <Ionicons name="information-circle" size={18} color={COLORS.primary} />
             <Text style={styles.infoNoteText}>
               Los usuarios eliminados se mantienen en el sistema por razones de auditoria y pueden ser vistos activando el filtro "Incluir eliminados" en la lista de usuarios.
@@ -465,10 +492,15 @@ export default function UserDetailScreen() {
   );
 }
 
+const webStyles = Platform.OS === 'web' ? {
+  transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+  cursor: 'pointer' as const,
+} : {};
+
 const styles = StyleSheet.create({
   webContainer: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
   },
   webScrollContent: {
     padding: SPACING.xl,
@@ -480,7 +512,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xl,
     paddingBottom: SPACING.lg,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: 'rgba(255,255,255,0.6)',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -493,8 +525,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    ...SHADOWS.sm,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    ...webStyles,
   },
   backButtonPressed: {
     backgroundColor: COLORS.gray100,
@@ -503,9 +537,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   pageTitle: {
     fontSize: 24,
@@ -529,9 +565,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.infoLight,
+    backgroundColor: COLORS.neumorphBg,
     borderWidth: 1,
     borderColor: COLORS.info,
+    ...webStyles,
   },
   editButtonPressed: {
     backgroundColor: COLORS.info,
@@ -548,9 +585,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: COLORS.neumorphBg,
     borderWidth: 1,
     borderColor: COLORS.danger,
+    ...webStyles,
   },
   deleteButtonHeaderPressed: {
     backgroundColor: COLORS.danger,
@@ -570,16 +608,18 @@ const styles = StyleSheet.create({
   },
   webCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
     padding: SPACING.xl,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   webFullWidthCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
     padding: SPACING.xl,
-    ...SHADOWS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -588,15 +628,17 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: 'rgba(255,255,255,0.4)',
   },
   cardIconContainer: {
     width: 40,
     height: 40,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   cardTitle: {
     fontSize: 18,
@@ -611,10 +653,12 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   avatarContainerDeleted: {
     backgroundColor: COLORS.grayLight,
@@ -677,6 +721,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     gap: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   roleIconLarge: {
     width: 48,
@@ -698,9 +744,11 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   infoCard: {
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.lg,
     padding: SPACING.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoRow: {
     flexDirection: 'row',
@@ -714,6 +762,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoContent: {
     flex: 1,
@@ -730,7 +780,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: COLORS.border,
+    backgroundColor: 'rgba(255,255,255,0.4)',
     marginHorizontal: SPACING.md,
   },
   deletedCard: {
@@ -751,6 +801,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   deletedInfo: {
     flex: 1,
@@ -774,6 +826,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.neumorphBg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   consentIconContainer: {
     width: 48,
@@ -795,10 +852,12 @@ const styles = StyleSheet.create({
   infoNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: SPACING.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   infoNoteText: {
     flex: 1,
@@ -836,9 +895,11 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: COLORS.neumorphBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   errorText: {
     fontSize: 14,
@@ -851,6 +912,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.button,
     borderWidth: 2,
     borderColor: COLORS.primary,
+    backgroundColor: COLORS.neumorphBg,
+    ...webStyles,
   },
   retryButtonText: {
     fontSize: 14,
@@ -862,15 +925,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.xxxl,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.neumorphBg,
   },
   accessDeniedCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.xl,
+    backgroundColor: COLORS.neumorphBg,
+    borderRadius: RADIUS.card,
     padding: 48,
     alignItems: 'center',
     maxWidth: 400,
-    ...SHADOWS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   accessDeniedIconContainer: {
     width: 80,
@@ -880,6 +944,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
   },
   accessDeniedTitle: {
     fontSize: 20,
@@ -899,6 +965,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     paddingVertical: 14,
     borderRadius: RADIUS.button,
+    ...webStyles,
   },
   accessDeniedButtonText: {
     fontSize: 14,

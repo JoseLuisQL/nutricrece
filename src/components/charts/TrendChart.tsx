@@ -1,15 +1,16 @@
 import { memo, useMemo } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import Svg, { Path, Circle, Line, Text as SvgText } from 'react-native-svg';
+import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg';
 
 const COLORS = {
   primary: '#2B8B7B',
   primaryLight: '#E8F5F0',
+  neumorphBg: '#E8F5F0',
   white: '#FFFFFF',
   textPrimary: '#1F2937',
   textSecondary: '#6B7280',
   textMuted: '#9CA3AF',
-  border: '#E5E7EB',
+  border: 'rgba(0,0,0,0.06)',
   success: '#10B981',
   warning: '#F59E0B',
   danger: '#EF4444',
@@ -26,6 +27,7 @@ interface TrendChartProps {
   data: DataPoint[];
   height?: number;
   showLabels?: boolean;
+  containerWidth?: number;
 }
 
 function formatDateLabel(dateStr: string): string {
@@ -47,26 +49,29 @@ function getRiskColor(riskLevel: string): string {
   }
 }
 
-function TrendChartComponent({ data, height = 180, showLabels = true }: TrendChartProps) {
+function TrendChartComponent({ data, height = 220, showLabels = true, containerWidth }: TrendChartProps) {
   const { width: screenWidth } = useWindowDimensions();
+  const isWebPlatform = Platform.OS === 'web';
 
   const chartData = useMemo(() => {
     if (data.length === 0) return null;
 
-    // Sort by date ascending
     const sorted = [...data].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 
-    // Responsive chart width
-    const chartWidth = Math.min(screenWidth - 80, 360);
+    // Responsive chart width - use full container width
+    const availableWidth = containerWidth || screenWidth;
+    const chartWidth = isWebPlatform 
+      ? Math.max(availableWidth - 64, 400) // Web: full width minus padding
+      : Math.min(availableWidth - 32, 600); // Mobile: with some padding
     const chartHeight = height;
     
     // Chart dimensions with proper padding
-    const paddingLeft = 36;
-    const paddingRight = 16;
-    const paddingTop = 16;
-    const paddingBottom = showLabels ? 32 : 16;
+    const paddingLeft = 48;
+    const paddingRight = 24;
+    const paddingTop = 24;
+    const paddingBottom = showLabels ? 48 : 24;
     const plotWidth = chartWidth - paddingLeft - paddingRight;
     const plotHeight = chartHeight - paddingTop - paddingBottom;
 
@@ -82,43 +87,65 @@ function TrendChartComponent({ data, height = 180, showLabels = true }: TrendCha
       return { x, y, ...point };
     });
 
-    // Create smooth path using simple lines (more reliable than bezier)
+    // Create smooth curved path using quadratic bezier
     let pathD = '';
     points.forEach((point, index) => {
       if (index === 0) {
         pathD += `M ${point.x} ${point.y}`;
       } else {
-        pathD += ` L ${point.x} ${point.y}`;
+        const prev = points[index - 1];
+        const midX = (prev.x + point.x) / 2;
+        pathD += ` Q ${prev.x + (midX - prev.x) * 0.5} ${prev.y}, ${midX} ${(prev.y + point.y) / 2}`;
+        pathD += ` Q ${midX + (point.x - midX) * 0.5} ${point.y}, ${point.x} ${point.y}`;
+      }
+    });
+
+    // Simple line path for fallback
+    let linePathD = '';
+    points.forEach((point, index) => {
+      if (index === 0) {
+        linePathD += `M ${point.x} ${point.y}`;
+      } else {
+        linePathD += ` L ${point.x} ${point.y}`;
       }
     });
 
     // Create area path for fill
-    let areaD = pathD;
+    let areaD = linePathD;
     if (points.length > 0) {
       areaD += ` L ${points[points.length - 1].x} ${paddingTop + plotHeight}`;
       areaD += ` L ${points[0].x} ${paddingTop + plotHeight} Z`;
     }
 
-    // Grid lines (horizontal) - only 0%, 50%, 100%
-    const gridLines = [0, 50, 100].map(value => ({
+    // Grid lines (horizontal) - 0%, 25%, 50%, 75%, 100%
+    const gridLines = [0, 25, 50, 75, 100].map(value => ({
       y: paddingTop + plotHeight - (value / 100) * plotHeight,
       label: `${value}%`,
     }));
 
+    // Calculate date labels to show (max 5-6 labels)
+    const maxLabels = Math.min(6, points.length);
+    const labelStep = Math.max(1, Math.floor(points.length / maxLabels));
+    const dateLabels = points.filter((_, i) => 
+      i === 0 || i === points.length - 1 || i % labelStep === 0
+    );
+
     return {
       points,
-      pathD,
+      pathD: linePathD, // Use simple line path for reliability
       areaD,
       gridLines,
+      dateLabels,
       chartWidth,
       chartHeight,
       paddingLeft,
       paddingRight,
       paddingTop,
+      paddingBottom,
       plotWidth,
       plotHeight,
     };
-  }, [data, height, showLabels, screenWidth]);
+  }, [data, height, showLabels, screenWidth, containerWidth, isWebPlatform]);
 
   if (!chartData || data.length === 0) {
     return (
@@ -130,13 +157,24 @@ function TrendChartComponent({ data, height = 180, showLabels = true }: TrendCha
     );
   }
 
-  const { points, pathD, areaD, gridLines, chartWidth, chartHeight, paddingLeft, plotWidth } = chartData;
+  const { points, pathD, areaD, gridLines, dateLabels, chartWidth, chartHeight, paddingLeft, plotWidth, paddingTop, plotHeight } = chartData;
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Tendencia de Probabilidad</Text>
       <View style={styles.chartWrapper}>
-        <Svg width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
+        <Svg 
+          width="100%" 
+          height={chartHeight} 
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <Defs>
+            <LinearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={COLORS.primary} stopOpacity={0.3} />
+              <Stop offset="100%" stopColor={COLORS.primary} stopOpacity={0.05} />
+            </LinearGradient>
+          </Defs>
+
           {/* Grid lines */}
           {gridLines.map((line, index) => (
             <Line
@@ -147,6 +185,7 @@ function TrendChartComponent({ data, height = 180, showLabels = true }: TrendCha
               y2={line.y}
               stroke={COLORS.border}
               strokeWidth={1}
+              strokeDasharray={index === 2 ? "0" : "4,4"}
             />
           ))}
 
@@ -154,74 +193,62 @@ function TrendChartComponent({ data, height = 180, showLabels = true }: TrendCha
           {gridLines.map((line, index) => (
             <SvgText
               key={`label-${index}`}
-              x={paddingLeft - 8}
+              x={paddingLeft - 12}
               y={line.y + 4}
-              fontSize={10}
+              fontSize={11}
               fill={COLORS.textMuted}
               textAnchor="end"
               fontFamily="System"
+              fontWeight="500"
             >
               {line.label}
             </SvgText>
           ))}
 
-          {/* Area under curve */}
+          {/* Area under curve with gradient */}
           <Path
             d={areaD}
-            fill={COLORS.primaryLight}
-            opacity={0.6}
+            fill="url(#areaGradient)"
           />
 
-          {/* Line */}
+          {/* Main line */}
           <Path
             d={pathD}
             stroke={COLORS.primary}
-            strokeWidth={2.5}
+            strokeWidth={3}
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Data points */}
+          {/* Data points with larger radius */}
           {points.map((point, index) => (
             <Circle
               key={index}
               cx={point.x}
               cy={point.y}
-              r={5}
+              r={7}
               fill={getRiskColor(point.riskLevel)}
               stroke={COLORS.white}
-              strokeWidth={2}
+              strokeWidth={3}
             />
           ))}
 
-          {/* X-axis labels */}
-          {showLabels && points.length > 0 && (
-            <>
-              <SvgText
-                x={points[0].x}
-                y={chartHeight - 8}
-                fontSize={9}
-                fill={COLORS.textMuted}
-                textAnchor="start"
-                fontFamily="System"
-              >
-                {formatDateLabel(points[0].date)}
-              </SvgText>
-              {points.length > 1 && (
-                <SvgText
-                  x={points[points.length - 1].x}
-                  y={chartHeight - 8}
-                  fontSize={9}
-                  fill={COLORS.textMuted}
-                  textAnchor="end"
-                  fontFamily="System"
-                >
-                  {formatDateLabel(points[points.length - 1].date)}
-                </SvgText>
-              )}
-            </>
-          )}
+          {/* X-axis date labels */}
+          {showLabels && dateLabels.map((point, index) => (
+            <SvgText
+              key={`date-${index}`}
+              x={point.x}
+              y={chartHeight - 12}
+              fontSize={11}
+              fill={COLORS.textSecondary}
+              textAnchor="middle"
+              fontFamily="System"
+              fontWeight="500"
+            >
+              {formatDateLabel(point.date)}
+            </SvgText>
+          ))}
         </Svg>
       </View>
 
@@ -246,50 +273,46 @@ function TrendChartComponent({ data, height = 180, showLabels = true }: TrendCha
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.grayLight,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 12,
+    width: '100%',
   },
   chartWrapper: {
+    width: '100%',
     alignItems: 'center',
   },
   emptyState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 32,
+    paddingVertical: 48,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
   },
   legend: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 20,
-    marginTop: 12,
+    gap: 28,
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.06)',
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   legendText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
 });
 
