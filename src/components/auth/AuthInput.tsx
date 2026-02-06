@@ -17,7 +17,7 @@ interface AuthInputProps {
   placeholder: string;
   icon?: FeatherIconName;
   secureTextEntry?: boolean;
-  keyboardType?: 'default' | 'email-address';
+  keyboardType?: 'default' | 'email-address' | 'number-pad' | 'numeric';
   autoCapitalize?: 'none' | 'words' | 'sentences';
   autoComplete?: 'email' | 'password' | 'new-password' | 'name';
   error?: string;
@@ -26,6 +26,7 @@ interface AuthInputProps {
   editable?: boolean;
   onSubmitEditing?: () => void;
   returnKeyType?: 'next' | 'done' | 'go';
+  maxLength?: number;
   style?: ViewStyle;
 }
 
@@ -65,6 +66,7 @@ export const AuthInput = memo(forwardRef<RNTextInput, AuthInputProps>(function A
     editable = true,
     onSubmitEditing,
     returnKeyType,
+    maxLength,
     style,
   },
   ref
@@ -125,6 +127,7 @@ export const AuthInput = memo(forwardRef<RNTextInput, AuthInputProps>(function A
           onBlur={handleBlur}
           onSubmitEditing={onSubmitEditing}
           returnKeyType={returnKeyType}
+          maxLength={maxLength}
           blurOnSubmit={returnKeyType === 'done' || returnKeyType === 'go'}
         />
         {initialSecure && (

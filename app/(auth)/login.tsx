@@ -290,11 +290,13 @@ export default function LoginScreen() {
       </YStack>
 
       <Animated.View entering={FadeInDown.delay(300).duration(400)}>
-        <Pressable style={styles.forgotPassword} disabled={isLoading}>
-          <Text color="#2B8B7B" fontSize={14} fontWeight="600" textAlign="right">
-            Olvidaste tu contrasena?
-          </Text>
-        </Pressable>
+        <Link href="/(auth)/forgot-password" asChild>
+          <Pressable style={styles.forgotPassword} disabled={isLoading}>
+            <Text color="#2B8B7B" fontSize={14} fontWeight="600" textAlign="right">
+              Olvidaste tu contrasena?
+            </Text>
+          </Pressable>
+        </Link>
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(400).duration(400)}>

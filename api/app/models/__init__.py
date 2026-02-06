@@ -11,6 +11,7 @@ from .ml_model import (
     ModelType,
     MODEL_FORMAT_EXTENSIONS,
 )
+from .password_reset import PasswordResetToken
 from .refresh_token import RefreshToken
 from .system_config import SystemConfig
 from .user import User, UserRole
@@ -27,6 +28,7 @@ __all__ = [
     "ModelFormat",
     "ModelType",
     "MODEL_FORMAT_EXTENSIONS",
+    "PasswordResetToken",
     "RefreshToken",
     "RiskLevel",
     "SystemConfig",

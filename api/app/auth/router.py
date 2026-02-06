@@ -1,6 +1,6 @@
 """Authentication router for user registration and login."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..database import get_db
+from ..models.password_reset import PasswordResetToken
 from ..models.refresh_token import RefreshToken
 from ..models.user import User
 from ..shared.security import (
@@ -20,14 +21,19 @@ from ..shared.security import (
     verify_token,
 )
 from .schemas import (
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserResponse,
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+PASSWORD_RESET_EXPIRY_MINUTES = 15
 
 
 @router.post(
@@ -67,6 +73,8 @@ async def register(
         password_hash=hash_password(request.password),
         first_name=request.first_name,
         last_name=request.last_name,
+        consent_given=request.consent_given,
+        consent_date=datetime.now(UTC) if request.consent_given else None,
     )
 
     db.add(user)
@@ -279,3 +287,112 @@ async def refresh(
         access_token=new_access_token,
         refresh_token=new_refresh_token,
     )
+
+
+@router.post(
+    "/forgot-password",
+    response_model=ForgotPasswordResponse,
+)
+async def forgot_password(
+    request: ForgotPasswordRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ForgotPasswordResponse:
+    """Request a password reset code.
+
+    Sends a 6-digit code to the user's email for password reset.
+    The code expires in 15 minutes.
+
+    Args:
+        request: Email address for password reset.
+        db: Database session.
+
+    Returns:
+        Confirmation message (always success to prevent email enumeration).
+    """
+    result = await db.execute(select(User).where(User.email == request.email))
+    user = result.scalar_one_or_none()
+
+    if user is not None and user.is_active and user.deleted_at is None:
+        # Invalidate any existing reset tokens for this user
+        existing_tokens = await db.execute(
+            select(PasswordResetToken).where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+        )
+        for token in existing_tokens.scalars():
+            token.used_at = datetime.now(UTC)
+
+        # Create new reset token
+        reset_token = PasswordResetToken(
+            user_id=user.id,
+            expires_at=datetime.now(UTC) + timedelta(minutes=PASSWORD_RESET_EXPIRY_MINUTES),
+        )
+        db.add(reset_token)
+        await db.commit()
+
+        # TODO: Send email with reset code
+        # For now, log the code (in production, send via email service)
+        print(f"[PASSWORD RESET] Code for {request.email}: {reset_token.code}")
+
+    # Always return success to prevent email enumeration
+    return ForgotPasswordResponse(
+        message="Si el correo existe, recibirás un código de recuperación",
+        expires_in_minutes=PASSWORD_RESET_EXPIRY_MINUTES,
+    )
+
+
+@router.post(
+    "/reset-password",
+    response_model=UserResponse,
+)
+async def reset_password(
+    request: ResetPasswordRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> User:
+    """Reset password using the verification code.
+
+    Args:
+        request: Email, verification code, and new password.
+        db: Database session.
+
+    Returns:
+        Updated user data.
+
+    Raises:
+        HTTPException: If code is invalid or expired.
+    """
+    # Find user
+    result = await db.execute(select(User).where(User.email == request.email))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Código inválido o expirado",
+        )
+
+    # Find valid reset token
+    token_result = await db.execute(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.code == request.code,
+            PasswordResetToken.used_at.is_(None),
+        )
+    )
+    reset_token = token_result.scalar_one_or_none()
+
+    if reset_token is None or not reset_token.is_valid():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Código inválido o expirado",
+        )
+
+    # Update password
+    user.password_hash = hash_password(request.new_password)
+    reset_token.used_at = datetime.now(UTC)
+
+    await db.commit()
+    await db.refresh(user)
+
+    return user

@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { secureStorage } from '@services/secureStorage';
 import type { User, AuthTokens } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
-// Web storage using localStorage
+// Web storage using localStorage (non-sensitive data only for hydration state)
 const webStorage: StateStorage = {
   getItem: (name: string): string | null => {
     if (typeof window === 'undefined') return null;
@@ -22,16 +22,48 @@ const webStorage: StateStorage = {
   },
 };
 
-// Native storage using AsyncStorage
-const nativeStorage: StateStorage = {
-  getItem: async (name: string): Promise<string | null> => {
-    return await AsyncStorage.getItem(name);
+// Secure storage adapter for native platforms
+const secureStorageAdapter: StateStorage = {
+  getItem: async (_name: string): Promise<string | null> => {
+    try {
+      const [accessToken, refreshToken, userData] = await Promise.all([
+        secureStorage.getAccessToken(),
+        secureStorage.getRefreshToken(),
+        secureStorage.getUserData<User>(),
+      ]);
+      
+      const state = {
+        state: {
+          user: userData,
+          token: accessToken,
+          refreshToken: refreshToken,
+          isAuthenticated: !!accessToken,
+          isLoading: false,
+        },
+        version: 0,
+      };
+      
+      return JSON.stringify(state);
+    } catch {
+      return null;
+    }
   },
-  setItem: async (name: string, value: string): Promise<void> => {
-    await AsyncStorage.setItem(name, value);
+  setItem: async (_name: string, value: string): Promise<void> => {
+    try {
+      const parsed = JSON.parse(value);
+      const { token, refreshToken, user } = parsed.state || {};
+      
+      await Promise.all([
+        token ? secureStorage.setAccessToken(token) : secureStorage.removeAccessToken(),
+        refreshToken ? secureStorage.setRefreshToken(refreshToken) : secureStorage.removeRefreshToken(),
+        user ? secureStorage.setUserData(user) : secureStorage.removeUserData(),
+      ]);
+    } catch {
+      // Ignore errors
+    }
   },
-  removeItem: async (name: string): Promise<void> => {
-    await AsyncStorage.removeItem(name);
+  removeItem: async (_name: string): Promise<void> => {
+    await secureStorage.clearAll();
   },
 };
 
@@ -39,7 +71,7 @@ const getStorage = (): StateStorage => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     return webStorage;
   }
-  return nativeStorage;
+  return secureStorageAdapter;
 };
 
 interface AuthState {

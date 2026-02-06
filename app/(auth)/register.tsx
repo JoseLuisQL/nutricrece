@@ -7,12 +7,15 @@ import {
   TextInput as RNTextInput,
   StyleSheet,
   View,
+  Alert,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import { YStack, Text, XStack, Image, isWeb, useMedia } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { AuthCard, AuthInput, AuthButton } from '@components/auth';
+import { useNetworkState } from '@hooks/useNetworkState';
+import { useRegistrationStore } from '@stores/registrationStore';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -265,6 +268,8 @@ export default function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const media = useMedia();
+  const { isConnected, isInternetReachable } = useNetworkState();
+  const { addPendingRegistration, getPendingByEmail } = useRegistrationStore();
 
   const handleFullNameChange = useCallback((text: string) => {
     fullNameRef.current = text;
@@ -334,6 +339,42 @@ export default function RegisterScreen() {
     const nameParts = fullNameRef.current.trim().split(/\s+/);
     const firstName = nameParts[0];
     const lastName = nameParts.slice(1).join(' ');
+    const email = emailRef.current.trim().toLowerCase();
+
+    // Check if offline
+    const isOnline = isConnected && (isInternetReachable !== false);
+
+    if (!isOnline) {
+      // Check if already pending
+      const existingPending = getPendingByEmail(email);
+      if (existingPending) {
+        setErrors({ email: 'Este registro esta pendiente de sincronizacion' });
+        setIsLoading(false);
+        return;
+      }
+
+      // Save for later sync
+      addPendingRegistration({
+        email,
+        password: passwordRef.current,
+        firstName,
+        lastName,
+        consentGiven: termsAccepted,
+      });
+
+      // Show offline message
+      if (!isWeb) {
+        Alert.alert(
+          'Registro guardado',
+          'Tu registro se guardó y se completará automáticamente cuando tengas conexión a internet.',
+          [{ text: 'Entendido', onPress: () => router.replace('/(auth)/login') }]
+        );
+      } else {
+        router.replace('/(auth)/login');
+      }
+      setIsLoading(false);
+      return;
+    }
 
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
@@ -342,17 +383,20 @@ export default function RegisterScreen() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          email: emailRef.current.trim().toLowerCase(),
+          email,
           password: passwordRef.current,
           first_name: firstName,
           last_name: lastName,
+          consent_given: termsAccepted,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        if (response.status === 409) {
+        if (response.status === 400 && data.detail === 'Email already registered') {
+          setErrors({ email: 'Este correo ya esta registrado' });
+        } else if (response.status === 409) {
           setErrors({ email: 'Este correo ya esta registrado' });
         } else if (response.status === 422) {
           setErrors({ general: 'Verifica los datos ingresados' });
@@ -366,13 +410,33 @@ export default function RegisterScreen() {
 
       router.replace('/(auth)/login');
     } catch {
-      setErrors({
-        general: 'No se pudo conectar. Verifica tu conexion a internet.',
-      });
+      // Network error - save for offline sync
+      const existingPending = getPendingByEmail(email);
+      if (!existingPending) {
+        addPendingRegistration({
+          email,
+          password: passwordRef.current,
+          firstName,
+          lastName,
+          consentGiven: termsAccepted,
+        });
+      }
+
+      if (!isWeb) {
+        Alert.alert(
+          'Sin conexion',
+          'Tu registro se guardó y se completará automáticamente cuando tengas conexión a internet.',
+          [{ text: 'Entendido', onPress: () => router.replace('/(auth)/login') }]
+        );
+      } else {
+        setErrors({
+          general: 'Registro guardado. Se sincronizará cuando tengas conexión.',
+        });
+      }
     } finally {
       setIsLoading(false);
     }
-  }, [validateForm]);
+  }, [validateForm, termsAccepted, isConnected, isInternetReachable, addPendingRegistration, getPendingByEmail]);
 
   const renderForm = () => (
     <YStack gap="$3" width="100%">

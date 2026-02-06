@@ -15,6 +15,7 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
+    consent_given: bool = Field(default=False)
 
 
 class LoginRequest(BaseModel):
@@ -28,6 +29,27 @@ class RefreshRequest(BaseModel):
     """Request schema for token refresh."""
 
     refresh_token: str = Field(min_length=1)
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Request schema for password reset request."""
+
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    """Request schema for password reset confirmation."""
+
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Response schema for password reset request."""
+
+    message: str
+    expires_in_minutes: int = 15
 
 
 class TokenResponse(BaseModel):

@@ -10,3 +10,6 @@ export type {
 
 export { useMLModelStore } from './mlModelStore';
 export type { MLModelStore, LocalModelInfo } from './mlModelStore';
+
+export { useRegistrationStore } from './registrationStore';
+export type { RegistrationStore, PendingRegistration } from './registrationStore';

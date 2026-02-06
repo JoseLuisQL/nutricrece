@@ -1,5 +1,9 @@
 export { api, apiRequest, API_BASE_URL } from './apiClient';
 
+export { secureStorage } from './secureStorage';
+
+export { registrationSyncService } from './registrationSyncService';
+
 export { syncService, getAuthToken } from './syncService';
 export type {
   SyncRequestItem,
