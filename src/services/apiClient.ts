@@ -5,6 +5,28 @@ import { useAuthStore } from '@stores/authStore';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
+function getBaseUrlCandidates(): string[] {
+  const configured = API_BASE_URL;
+  const isWebRuntime = typeof window !== 'undefined';
+
+  if (!isWebRuntime) {
+    return [configured];
+  }
+
+  const runtimeHost = window.location.hostname;
+  const runtimeProtocol = window.location.protocol;
+
+  const candidates = [
+    configured,
+    `${runtimeProtocol}//${runtimeHost}:8000`,
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+    `https://${runtimeHost}:8000`,
+  ];
+
+  return Array.from(new Set(candidates));
+}
+
 type RequestMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 
 interface RequestOptions {
@@ -41,6 +63,15 @@ async function refreshTokenIfNeeded(): Promise<boolean> {
   }
 }
 
+function isNetworkError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  return (
+    message.includes('failed to fetch')
+    || message.includes('network request failed')
+    || message.includes('error de conexión')
+  );
+}
+
 export async function apiRequest<T>(
   endpoint: string,
   options: RequestOptions = {}
@@ -67,7 +98,9 @@ export async function apiRequest<T>(
     requestHeaders['Authorization'] = `Bearer ${token}`;
   }
 
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const candidateUrls = endpoint.startsWith('http')
+    ? [endpoint]
+    : getBaseUrlCandidates().map((baseUrl) => `${baseUrl}${endpoint}`);
 
   const fetchOptions: RequestInit = {
     method,
@@ -78,46 +111,65 @@ export async function apiRequest<T>(
     fetchOptions.body = isFormData ? (body as BodyInit) : JSON.stringify(body);
   }
 
-  try {
-    let response = await fetch(url, fetchOptions);
+  let lastNetworkError = 'Error de conexión';
 
-    if (response.status === 401 && !skipAuth) {
-      const refreshed = await refreshTokenIfNeeded();
+  for (let i = 0; i < candidateUrls.length; i += 1) {
+    const url = candidateUrls[i];
 
-      if (refreshed) {
-        const newToken = useAuthStore.getState().token;
-        if (newToken) {
-          requestHeaders['Authorization'] = `Bearer ${newToken}`;
-          fetchOptions.headers = requestHeaders;
-          response = await fetch(url, fetchOptions);
+    try {
+      let response = await fetch(url, fetchOptions);
+
+      if (response.status === 401 && !skipAuth) {
+        const refreshed = await refreshTokenIfNeeded();
+
+        if (refreshed) {
+          const newToken = useAuthStore.getState().token;
+          if (newToken) {
+            requestHeaders['Authorization'] = `Bearer ${newToken}`;
+            fetchOptions.headers = requestHeaders;
+            response = await fetch(url, fetchOptions);
+          }
+        } else {
+          useAuthStore.getState().logout();
+          return {
+            data: null,
+            error: 'Sesión expirada. Por favor, inicia sesión nuevamente.',
+            status: 401,
+          };
         }
+      }
+
+      if (!response.ok) {
+        let errorMessage = `Error ${response.status}`;
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.detail || errorMessage;
+        } catch {
+          // Keep default error message
+        }
+        return { data: null, error: errorMessage, status: response.status };
+      }
+
+      const data = await response.json() as T;
+      return { data, error: null, status: response.status };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Error de conexión';
+      const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:';
+      const isHttpTarget = url.startsWith('http://');
+
+      if (isHttpsPage && isHttpTarget && isNetworkError(error)) {
+        lastNetworkError = 'Bloqueo del navegador por seguridad (mixed content). Abre la app web en HTTP local o usa una API HTTPS.';
       } else {
-        useAuthStore.getState().logout();
-        return {
-          data: null,
-          error: 'Sesión expirada. Por favor, inicia sesión nuevamente.',
-          status: 401,
-        };
+        lastNetworkError = message;
+      }
+
+      if (!isNetworkError(error) || i === candidateUrls.length - 1) {
+        return { data: null, error: lastNetworkError, status: 0 };
       }
     }
-
-    if (!response.ok) {
-      let errorMessage = `Error ${response.status}`;
-      try {
-        const errorData = await response.json();
-        errorMessage = errorData.detail || errorMessage;
-      } catch {
-        // Keep default error message
-      }
-      return { data: null, error: errorMessage, status: response.status };
-    }
-
-    const data = await response.json() as T;
-    return { data, error: null, status: response.status };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Error de conexión';
-    return { data: null, error: message, status: 0 };
   }
+
+  return { data: null, error: lastNetworkError, status: 0 };
 }
 
 export const api = {

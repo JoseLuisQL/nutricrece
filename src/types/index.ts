@@ -132,6 +132,92 @@ export interface AdminUsersListResponse {
   limit: number;
 }
 
+export interface EducationMethodSection {
+  key: 'what_is_study' | 'how_analysis_works' | 'advantages' | 'limitations';
+  title: string;
+  content: string;
+}
+
+export interface EducationVideoItem {
+  id: string;
+  title: string;
+  description: string | null;
+  external_url: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EducationFaqItem {
+  id: string;
+  question: string;
+  answer: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EducationGlossaryItem {
+  id: string;
+  term: string;
+  definition: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EducationSourceItem {
+  id: string;
+  title: string;
+  citation: string | null;
+  external_url: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EducationPublicContentResponse {
+  title: string;
+  intro_text: string;
+  method_sections: EducationMethodSection[];
+  videos_enabled: boolean;
+  faq_enabled: boolean;
+  glossary_enabled: boolean;
+  sources_enabled: boolean;
+  videos: EducationVideoItem[];
+  faqs: EducationFaqItem[];
+  glossary_terms: EducationGlossaryItem[];
+  sources: EducationSourceItem[];
+  version: number;
+  updated_at: string;
+}
+
+export interface EducationAdminContentResponse {
+  id: string;
+  title: string;
+  intro_text: string;
+  what_is_study: string;
+  how_analysis_works: string;
+  advantages_text: string;
+  limitations_text: string;
+  is_active: boolean;
+  videos_enabled: boolean;
+  faq_enabled: boolean;
+  glossary_enabled: boolean;
+  sources_enabled: boolean;
+  version: number;
+  published_at: string;
+  updated_at: string;
+  videos: EducationVideoItem[];
+  faqs: EducationFaqItem[];
+  glossary_terms: EducationGlossaryItem[];
+  sources: EducationSourceItem[];
+}
+
 // ============================================
 // ML Model Types
 // ============================================

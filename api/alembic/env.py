@@ -13,6 +13,11 @@ from app.models import (
     AuditLog,  # noqa: F401
     Base,  # noqa: F401
     Child,  # noqa: F401
+    EducationContent,  # noqa: F401
+    EducationFaq,  # noqa: F401
+    EducationGlossaryTerm,  # noqa: F401
+    EducationSource,  # noqa: F401
+    EducationVideo,  # noqa: F401
     Evaluation,  # noqa: F401
     RefreshToken,  # noqa: F401
     SystemConfig,  # noqa: F401
