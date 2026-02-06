@@ -112,7 +112,7 @@ const webStyles = {
 const LogoSection = memo(function LogoSection({ size = 'normal' }: { size?: 'normal' | 'large' }) {
   const isLarge = size === 'large';
   return (
-    <YStack alignItems="center" marginBottom={isLarge ? '$5' : '$3'}>
+    <YStack alignItems="center" marginBottom={isLarge ? '$5' : '$2'}>
       <Image
         source={require('../../assets/images/logo-nutricrece.png')}
         width={isLarge ? 200 : 120}
@@ -215,7 +215,7 @@ const DisclaimerBox = memo(function DisclaimerBox() {
         <View style={styles.disclaimerIcon}>
           <Feather name="info" size={14} color="#2B8B7B" />
         </View>
-        <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+        <Text fontSize={12} color="#5F6B76" flex={1} lineHeight={18}>
           <Text fontWeight="600" color="#1F2937">Importante:</Text> Esta app es una herramienta preventiva y educativa, no reemplaza un diagnostico medico.
         </Text>
       </XStack>
@@ -223,7 +223,7 @@ const DisclaimerBox = memo(function DisclaimerBox() {
         <View style={styles.disclaimerIcon}>
           <Feather name="shield" size={14} color="#2B8B7B" />
         </View>
-        <Text fontSize={12} color="#6B7280" flex={1} lineHeight={18}>
+        <Text fontSize={12} color="#5F6B76" flex={1} lineHeight={18}>
           <Text fontWeight="600" color="#1F2937">Tus datos estan seguros.</Text> Nos tomamos muy en serio tu privacidad.
         </Text>
       </XStack>
@@ -512,8 +512,8 @@ export default function RegisterScreen() {
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(600).duration(400)}>
-        <XStack justifyContent="center" marginTop="$3" gap="$1" alignItems="center">
-          <Text color="#6B7280" fontSize={14}>
+        <XStack justifyContent="center" marginTop="$2" gap="$1" alignItems="center">
+          <Text color="#5F6B76" fontSize={14}>
             Ya tienes cuenta?
           </Text>
           <Link href="/(auth)/login" asChild>
@@ -609,16 +609,16 @@ export default function RegisterScreen() {
           flex={1}
           justifyContent="center"
           minHeight="100%"
-          padding="$5"
+          padding="$4"
         >
           <LogoSection />
-          <AuthCard style={{ alignSelf: 'center' }}>
-            <YStack alignItems="center" marginBottom="$3">
+          <AuthCard style={styles.mobileCard}>
+            <YStack alignItems="center" marginBottom="$2">
               <PageBadge icon="user-plus" text="Crear cuenta" />
-              <Text fontSize={22} fontWeight="700" color="#1F2937" textAlign="center" marginTop="$2">
+              <Text fontSize={21} fontWeight="700" color="#1F2937" textAlign="center" marginTop={6}>
                 Registro
               </Text>
-              <Text fontSize={14} color="#6B7280" textAlign="center" marginTop="$1">
+              <Text fontSize={14} color="#5F6B76" textAlign="center" marginTop="$1" lineHeight={20}>
                 Completa tus datos para comenzar
               </Text>
             </YStack>
@@ -639,6 +639,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    paddingVertical: 10,
+  },
+  mobileCard: {
+    alignSelf: 'center',
+    padding: 24,
+    borderRadius: 24,
   },
   webScrollContent: {
     flexGrow: 1,

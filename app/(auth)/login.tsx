@@ -71,7 +71,7 @@ const webStyles = {
 const LogoSection = memo(function LogoSection({ size = 'normal' }: { size?: 'normal' | 'large' }) {
   const isLarge = size === 'large';
   return (
-    <YStack alignItems="center" marginBottom={isLarge ? '$5' : '$3'}>
+    <YStack alignItems="center" marginBottom={isLarge ? '$5' : '$2'}>
       <Image
         source={require('../../assets/images/logo-nutricrece.png')}
         width={isLarge ? 200 : 120}
@@ -312,8 +312,8 @@ export default function LoginScreen() {
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(500).duration(400)}>
-        <XStack justifyContent="center" marginTop="$3" gap="$1" alignItems="center">
-          <Text color="#6B7280" fontSize={14}>
+        <XStack justifyContent="center" marginTop="$2" gap="$1" alignItems="center">
+          <Text color="#5F6B76" fontSize={14}>
             No tienes cuenta?
           </Text>
           <Link href="/(auth)/register" asChild>
@@ -407,16 +407,16 @@ export default function LoginScreen() {
           flex={1}
           justifyContent="center"
           minHeight="100%"
-          padding="$5"
+          padding="$4"
         >
           <LogoSection />
-          <AuthCard style={{ alignSelf: 'center' }}>
-            <YStack alignItems="center" marginBottom="$3">
+          <AuthCard style={styles.mobileCard}>
+            <YStack alignItems="center" marginBottom="$2">
               <PageBadge icon="heart" text="Bienvenido de vuelta" />
-              <Text fontSize={22} fontWeight="700" color="#1F2937" textAlign="center" marginTop="$2">
+              <Text fontSize={21} fontWeight="700" color="#1F2937" textAlign="center" marginTop={6}>
                 Iniciar Sesion
               </Text>
-              <Text fontSize={14} color="#6B7280" textAlign="center" marginTop="$1">
+              <Text fontSize={14} color="#5F6B76" textAlign="center" marginTop="$1" lineHeight={20}>
                 Ingresa tus credenciales para continuar
               </Text>
             </YStack>
@@ -437,6 +437,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    paddingVertical: 10,
+  },
+  mobileCard: {
+    alignSelf: 'center',
+    padding: 24,
+    borderRadius: 24,
   },
   badge: {
     flexDirection: 'row',
