@@ -169,10 +169,6 @@ export default function ProfileScreen() {
     router.push('/(app)/(tabs)/profile/ai-models/' as never);
   };
 
-  const openEducationAdmin = () => {
-    router.push('/(app)/(tabs)/profile/education-admin' as never);
-  };
-
   const isAdmin = user?.role === 'admin';
 
   const getInitials = () => {
@@ -346,14 +342,6 @@ export default function ProfileScreen() {
                   title="Gestion de Modelos IA"
                   subtitle="Configurar y administrar modelos de ML"
                   onPress={openAIModels}
-                />
-                <WebMenuItem
-                  id="education-admin"
-                  icon="library-outline"
-                  iconColor="#8B5CF6"
-                  title="Gestion de Contenido Educativo"
-                  subtitle="Editar y publicar informacion de anemia"
-                  onPress={openEducationAdmin}
                 />
               </View>
             </Animated.View>

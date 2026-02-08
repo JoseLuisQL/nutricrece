@@ -22,6 +22,7 @@ const navItems: NavItem[] = [
   { name: 'history', title: 'Resultados', icon: 'document-text-outline', iconActive: 'document-text', href: '/(app)/(tabs)/history' },
   { name: 'profile', title: 'Configuracion', icon: 'settings-outline', iconActive: 'settings', href: '/(app)/(tabs)/profile' },
   { name: 'admin', title: 'Usuarios', icon: 'shield-outline', iconActive: 'shield', href: '/(app)/(tabs)/admin', adminOnly: true },
+  { name: 'education-admin', title: 'Contenido Educativo', icon: 'library-outline', iconActive: 'library', href: '/(app)/(tabs)/profile/education-admin', adminOnly: true },
 ];
 
 interface NavItemButtonProps {
