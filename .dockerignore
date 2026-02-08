@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.expo/
+
+# Build outputs
+dist/
+.next/
+out/
+
+# Python
+api/.venv/
+api/venv/
+api/__pycache__/
+api/.pytest_cache/
+api/.ruff_cache/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+api/.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Test
+coverage/
+.nyc_output/
+
+# Misc
+ui-prototipo/
+imagenes/

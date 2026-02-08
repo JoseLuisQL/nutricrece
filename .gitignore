@@ -15,6 +15,12 @@ web-build/
 *.key
 *.mobileprovision
 
+# EAS Build
+google-services-key.json
+*.keystore
+android/
+ios/
+
 # Metro
 .metro-health-check*
 
