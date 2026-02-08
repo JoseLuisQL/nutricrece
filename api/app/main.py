@@ -12,6 +12,7 @@ from .children.router import router as children_router
 from .education.router import router as education_router
 from .evaluations.router import router as evaluations_router
 from .ml_models.router import router as ml_models_router
+from .reports.router import router as reports_router
 from .shared.middleware import AuditMiddleware
 from .users.router import router as users_router
 
@@ -53,5 +54,6 @@ app.include_router(children_router)
 app.include_router(education_router)
 app.include_router(evaluations_router)
 app.include_router(ml_models_router)
+app.include_router(reports_router)
 app.include_router(users_router)
 

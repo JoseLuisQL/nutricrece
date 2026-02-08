@@ -169,6 +169,10 @@ export default function ProfileScreen() {
     router.push('/(app)/(tabs)/profile/ai-models/' as never);
   };
 
+  const openReports = () => {
+    router.push('/(app)/(tabs)/profile/reports');
+  };
+
   const isAdmin = user?.role === 'admin';
 
   const getInitials = () => {
@@ -343,6 +347,14 @@ export default function ProfileScreen() {
                   subtitle="Configurar y administrar modelos de ML"
                   onPress={openAIModels}
                 />
+                <WebMenuItem
+                  id="reports"
+                  icon="bar-chart-outline"
+                  iconColor="#10B981"
+                  title="Centro de Reportes"
+                  subtitle="Estadisticas y metricas del sistema"
+                  onPress={openReports}
+                />
               </View>
             </Animated.View>
           )}
@@ -399,6 +411,13 @@ export default function ProfileScreen() {
                   title="Gestion de Modelos IA"
                   subtitle="Configurar y administrar modelos de ML"
                   onPress={openAIModels}
+                />
+                <MenuItem
+                  icon="bar-chart-outline"
+                  iconColor="#10B981"
+                  title="Centro de Reportes"
+                  subtitle="Estadisticas y metricas del sistema"
+                  onPress={openReports}
                 />
               </View>
             </>

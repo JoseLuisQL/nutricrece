@@ -8,6 +8,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="change-password" />
       <Stack.Screen name="education" />
       <Stack.Screen name="education-admin" />
+      <Stack.Screen name="reports" />
     </Stack>
   );
 }
