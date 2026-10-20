@@ -16,6 +16,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated'
 import { AuthCard, AuthInput, AuthButton } from '@components/auth';
 import { useNetworkState } from '@hooks/useNetworkState';
 import { useRegistrationStore } from '@stores/registrationStore';
+import { appFetch } from '@services/mockBackend';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -377,7 +378,7 @@ export default function RegisterScreen() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

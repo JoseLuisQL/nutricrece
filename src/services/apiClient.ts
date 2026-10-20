@@ -2,7 +2,7 @@
  * API Client with automatic token refresh on 401 errors.
  */
 import { useAuthStore } from '@stores/authStore';
-import { installMockBackendInterceptor } from './mockBackend';
+import { appFetch, installMockBackendInterceptor } from './mockBackend';
 
 installMockBackendInterceptor();
 
@@ -120,7 +120,7 @@ export async function apiRequest<T>(
     const url = candidateUrls[i];
 
     try {
-      let response = await fetch(url, fetchOptions);
+      let response = await appFetch(url, fetchOptions);
 
       if (response.status === 401 && !skipAuth) {
         const refreshed = await refreshTokenIfNeeded();
@@ -130,7 +130,7 @@ export async function apiRequest<T>(
           if (newToken) {
             requestHeaders['Authorization'] = `Bearer ${newToken}`;
             fetchOptions.headers = requestHeaders;
-            response = await fetch(url, fetchOptions);
+            response = await appFetch(url, fetchOptions);
           }
         } else {
           useAuthStore.getState().logout();

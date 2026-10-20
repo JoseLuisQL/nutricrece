@@ -14,6 +14,7 @@ import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import {
   COLORS,
   SHADOWS,
@@ -193,7 +194,7 @@ export default function ChildrenScreen() {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/children`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/children`, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,

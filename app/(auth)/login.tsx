@@ -13,6 +13,7 @@ import { YStack, Text, XStack, Image, isWeb, useMedia } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import { AuthCard, AuthInput, AuthButton } from '@components/auth';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
@@ -197,7 +198,7 @@ export default function LoginScreen() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -230,7 +231,7 @@ export default function LoginScreen() {
       });
 
       try {
-        const userResponse = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
+        const userResponse = await appFetch(`${API_BASE_URL}/api/v1/users/me`, {
           headers: {
             Authorization: `Bearer ${data.access_token}`,
             'Content-Type': 'application/json',

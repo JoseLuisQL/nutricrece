@@ -15,6 +15,7 @@ import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import { Input } from '@components/ui/Input';
 import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 
@@ -102,7 +103,7 @@ export default function EditNameScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/users/me`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

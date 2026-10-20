@@ -1187,46 +1187,65 @@ export async function handleMockApiRequest(urlStr: string, init?: RequestInit): 
 }
 
 let isInstalled = false;
+const nativeFetch: typeof fetch | undefined =
+  typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined;
 
-export function installMockBackendInterceptor(): void {
-  if (isInstalled || typeof globalThis.fetch !== 'function') return;
-  isInstalled = true;
+export async function appFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const urlStr =
+    typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.toString()
+        : input.url;
 
-  const originalFetch = globalThis.fetch.bind(globalThis);
+  const isApiCall = urlStr.includes('/api/v1/') || urlStr.endsWith('/health');
 
-  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const urlStr =
-      typeof input === 'string'
-        ? input
-        : input instanceof URL
-          ? input.toString()
-          : input.url;
+  if (isApiCall) {
+    const isRemoteWebPreview =
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1';
 
-    const isApiCall = urlStr.includes('/api/v1/') || urlStr.endsWith('/health');
+    const targetsLocalBackend =
+      urlStr.includes('localhost:8000') ||
+      urlStr.includes('127.0.0.1:8000') ||
+      urlStr.includes(':8000/api/v1/');
 
-    if (isApiCall) {
-      const isRemoteWebPreview =
-        typeof window !== 'undefined' &&
-        window.location.hostname !== 'localhost' &&
-        window.location.hostname !== '127.0.0.1';
+    if (isRemoteWebPreview && targetsLocalBackend) {
+      return handleMockApiRequest(urlStr, init);
+    }
 
-      const targetsLocalBackend =
-        urlStr.includes('localhost:8000') ||
-        urlStr.includes('127.0.0.1:8000') ||
-        urlStr.includes(':8000/api/v1/');
-
-      if (isRemoteWebPreview && targetsLocalBackend) {
-        return handleMockApiRequest(urlStr, init);
-      }
-
+    if (nativeFetch) {
       try {
-        const res = await originalFetch(input, init);
-        return res;
+        return await nativeFetch(input, init);
       } catch {
         return handleMockApiRequest(urlStr, init);
       }
     }
 
-    return originalFetch(input, init);
-  };
+    return handleMockApiRequest(urlStr, init);
+  }
+
+  if (nativeFetch) {
+    return nativeFetch(input, init);
+  }
+
+  return handleMockApiRequest(urlStr, init);
 }
+
+export function installMockBackendInterceptor(): void {
+  if (isInstalled) return;
+  isInstalled = true;
+
+  try {
+    Object.defineProperty(globalThis, 'fetch', {
+      value: appFetch,
+      writable: true,
+      configurable: true,
+    });
+  } catch {
+    // In environments where window.fetch is non-configurable or getter-only,
+    // modules use appFetch directly.
+  }
+}
+

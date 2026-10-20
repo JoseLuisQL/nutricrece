@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 import { Platform } from 'react-native';
 import { secureStorage } from '@services/secureStorage';
+import { appFetch } from '@services/mockBackend';
 import type { User, AuthTokens } from '@/types';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
@@ -137,7 +138,7 @@ export const useAuthStore = create<AuthStore>()(
         }
 
         try {
-          const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+          const response = await appFetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

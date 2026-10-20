@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import {
   COLORS,
   RADIUS,
@@ -162,7 +163,7 @@ export default function EditChildScreen() {
       if (!id || !token) return;
 
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/children/${id}`, {
+        const response = await appFetch(`${API_BASE_URL}/api/v1/children/${id}`, {
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -209,7 +210,7 @@ export default function EditChildScreen() {
 
     setIsSaving(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/children/${id}`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/children/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

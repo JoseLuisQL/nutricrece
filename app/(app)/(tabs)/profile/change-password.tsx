@@ -15,6 +15,7 @@ import { isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import { Input } from '@components/ui/Input';
 import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
 
@@ -141,7 +142,7 @@ export default function ChangePasswordScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/users/me/password`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/users/me/password`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

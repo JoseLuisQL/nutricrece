@@ -21,6 +21,7 @@ import Animated, {
   FadeInDown,
 } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import {
   COLORS,
   RADIUS,
@@ -191,7 +192,7 @@ export default function EvaluationDetailScreen() {
     setError(null);
 
     try {
-      const evalResponse = await fetch(`${API_BASE_URL}/api/v1/evaluations/${id}`, {
+      const evalResponse = await appFetch(`${API_BASE_URL}/api/v1/evaluations/${id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -216,7 +217,7 @@ export default function EvaluationDetailScreen() {
         easing: Easing.out(Easing.ease) 
       }));
 
-      const childResponse = await fetch(`${API_BASE_URL}/api/v1/children/${evalData.child_id}`, {
+      const childResponse = await appFetch(`${API_BASE_URL}/api/v1/children/${evalData.child_id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -228,7 +229,7 @@ export default function EvaluationDetailScreen() {
         setChild(childData);
       }
 
-      const historyResponse = await fetch(
+      const historyResponse = await appFetch(
         `${API_BASE_URL}/api/v1/evaluations?child_id=${evalData.child_id}&limit=10`,
         {
           headers: {

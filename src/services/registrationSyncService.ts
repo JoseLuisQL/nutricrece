@@ -2,6 +2,7 @@
  * Registration sync service for offline registration synchronization.
  */
 import { useRegistrationStore, PendingRegistration } from '@stores/registrationStore';
+import { appFetch } from './mockBackend';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 const MAX_RETRY_ATTEMPTS = 3;
@@ -72,7 +73,7 @@ class RegistrationSyncService {
     registration: PendingRegistration
   ): Promise<SyncResult> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

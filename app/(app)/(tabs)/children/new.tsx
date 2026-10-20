@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import {
   COLORS,
   RADIUS,
@@ -241,7 +242,7 @@ export default function NewChildScreen() {
 
     setIsLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/children`, {
+      const response = await appFetch(`${API_BASE_URL}/api/v1/children`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

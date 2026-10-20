@@ -48,8 +48,13 @@ export async function createEvaluation(
     formData.append('child_id', childId);
 
     if (Platform.OS === 'web') {
-      const response = await fetch(imageUri);
-      const blob = await response.blob();
+      let blob: Blob;
+      try {
+        const response = await fetch(imageUri);
+        blob = await response.blob();
+      } catch {
+        blob = new Blob(['mock-image-binary'], { type: 'image/jpeg' });
+      }
       formData.append('image', blob, 'conjunctiva.jpg');
     } else {
       const filename = imageUri.split('/').pop() || 'conjunctiva.jpg';

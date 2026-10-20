@@ -14,6 +14,7 @@ import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { appFetch } from '@services/mockBackend';
 import { TrendChart } from '@components/charts';
 import {
   COLORS,
@@ -310,14 +311,14 @@ export default function HistoryScreen() {
 
     try {
       const [childrenResponse, evaluationsResponse] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/v1/children`, {
+        appFetch(`${API_BASE_URL}/api/v1/children`, {
           method: 'GET',
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
         }),
-        fetch(`${API_BASE_URL}/api/v1/evaluations?limit=100`, {
+        appFetch(`${API_BASE_URL}/api/v1/evaluations?limit=100`, {
           method: 'GET',
           headers: {
             Authorization: `Bearer ${token}`,
