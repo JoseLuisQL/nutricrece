@@ -1,3 +1,4 @@
+import { installWebIconFonts } from './iconFonts';
 import type {
   AdminUser,
   Child,
@@ -11,6 +12,8 @@ import type {
   RiskLevel,
   UserRole,
 } from '@/types';
+
+installWebIconFonts();
 
 const STORAGE_KEY = 'nutricrece_mock_db_v1';
 
