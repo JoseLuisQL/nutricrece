@@ -1,0 +1,7 @@
+{
+  "name": "NutriCrece",
+  "description": "Aplicación de evaluación preventiva no invasiva de anemia en pediatría mediante análisis de imagen y seguimiento nutricional.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

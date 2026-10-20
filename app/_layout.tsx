@@ -1,6 +1,9 @@
 import { Slot } from 'expo-router';
 import { TamaguiProvider } from 'tamagui';
 import config from '../tamagui.config';
+import { installMockBackendInterceptor } from '@services/mockBackend';
+
+installMockBackendInterceptor();
 
 export default function RootLayout() {
   return (
@@ -9,3 +12,4 @@ export default function RootLayout() {
     </TamaguiProvider>
   );
 }
+

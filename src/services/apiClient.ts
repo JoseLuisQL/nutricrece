@@ -2,6 +2,9 @@
  * API Client with automatic token refresh on 401 errors.
  */
 import { useAuthStore } from '@stores/authStore';
+import { installMockBackendInterceptor } from './mockBackend';
+
+installMockBackendInterceptor();
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
 
