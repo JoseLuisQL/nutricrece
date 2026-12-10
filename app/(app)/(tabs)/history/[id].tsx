@@ -22,6 +22,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { appFetch } from '@services/mockBackend';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   RADIUS,
@@ -166,7 +167,8 @@ export default function EvaluationDetailScreen() {
   const [previousEvaluations, setPreviousEvaluations] = useState<EvaluationResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
+  const terminology = getChildTerminology(user?.role);
   const media = useMedia();
 
   // Animations
@@ -336,7 +338,7 @@ export default function EvaluationDetailScreen() {
             <View style={styles.webTitleSection}>
               <Text style={styles.webTitle}>Detalle de Evaluación</Text>
               <Text style={styles.webSubtitle}>
-                {child?.name || 'Niño'} · {formatDate(evaluation.evaluated_at)}
+                {child?.name || terminology.singular} · {formatDate(evaluation.evaluated_at)}
               </Text>
             </View>
             <ActionButton 
@@ -468,7 +470,7 @@ export default function EvaluationDetailScreen() {
                 ]}>
                   <View style={styles.webHistoryHeader}>
                     <Ionicons name="time" size={20} color={COLORS.textPrimary} />
-                    <Text style={styles.webHistoryTitle}>Historial de {child?.name || 'este niño'}</Text>
+                    <Text style={styles.webHistoryTitle}>Historial de {child?.name || `este ${terminology.singular}`}</Text>
                   </View>
                   <View style={styles.webHistoryList}>
                     {previousEvaluations.slice(0, 5).map((prevEval) => (
@@ -537,7 +539,7 @@ export default function EvaluationDetailScreen() {
                 <Ionicons name="person" size={24} color={COLORS.primary} />
               </View>
               <View style={styles.childInfoText}>
-                <Text style={styles.childName}>{child?.name || 'Niño'}</Text>
+                <Text style={styles.childName}>{child?.name || terminology.singular}</Text>
                 <Text style={styles.evaluationDate}>{formatDate(evaluation.evaluated_at)}</Text>
               </View>
             </View>
@@ -619,7 +621,7 @@ export default function EvaluationDetailScreen() {
               <View style={styles.previousSection}>
                 <View style={styles.previousHeader}>
                   <Ionicons name="time" size={20} color={COLORS.textPrimary} />
-                  <Text style={styles.previousTitle}>Historial de {child?.name || 'este niño'}</Text>
+                  <Text style={styles.previousTitle}>Historial de {child?.name || `este ${terminology.singular}`}</Text>
                 </View>
                 <View style={styles.previousList}>
                   {previousEvaluations.slice(0, 5).map((prevEval) => (

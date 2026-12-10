@@ -15,14 +15,17 @@ export interface DeleteUserResult {
   error?: string;
 }
 
-export type TechnicalUserRole = 'health_tech' | 'nutritionist' | 'researcher';
+export type CreatableUserRole = 'parent' | 'health_tech' | 'nutritionist' | 'researcher';
+
+/** @deprecated Use CreatableUserRole. */
+export type TechnicalUserRole = CreatableUserRole;
 
 export interface CreateUserRequest {
   email: string;
   password: string;
   first_name: string;
   last_name: string;
-  role: TechnicalUserRole;
+  role: CreatableUserRole;
 }
 
 export interface CreateUserResult {

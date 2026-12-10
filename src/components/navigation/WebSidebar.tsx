@@ -4,6 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
+import { getChildTerminology } from '@utils/childTerminology';
 import { COLORS, NEUMORPHISM, WEB_NEUMORPHISM, RADIUS, SPACING } from '@components/children/shared';
 
 interface NavItem {
@@ -108,9 +109,10 @@ interface WebSidebarProps {
 
 export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSidebarProps) {
   const pathname = usePathname();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const isAdmin = user?.role === 'admin';
   const isWeb = Platform.OS === 'web';
+  const terminology = getChildTerminology(user?.role);
 
   const isActive = useCallback((item: NavItem) => {
     if (item.name === 'home') {
@@ -123,8 +125,18 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
     router.push(href as never);
   }, []);
 
-  const mainNavItems = navItems.filter(item => !item.adminOnly);
-  const adminNavItems = navItems.filter(item => item.adminOnly && isAdmin);
+  const handleLogout = useCallback(() => {
+    logout();
+    router.replace('/(auth)/login');
+  }, [logout]);
+
+  const localizedNavItems = navItems.map((item) => (
+    item.name === 'children'
+      ? { ...item, title: terminology.listTitle }
+      : item
+  ));
+  const mainNavItems = localizedNavItems.filter(item => !item.adminOnly);
+  const adminNavItems = localizedNavItems.filter(item => item.adminOnly && isAdmin);
 
   return (
     <View style={[
@@ -184,8 +196,22 @@ export const WebSidebar = memo(function WebSidebar({ collapsed = false }: WebSid
         )}
       </View>
 
-      {/* Bottom Section - Version */}
+      {/* Bottom Section - Session and Version */}
       <View style={styles.bottomSection}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.logoutButton,
+            collapsed && styles.logoutButtonCollapsed,
+            pressed && styles.logoutButtonPressed,
+            isWeb && WEB_NEUMORPHISM.raisedSoft,
+          ]}
+          onPress={handleLogout}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar sesión"
+        >
+          <Ionicons name="log-out-outline" size={20} color={COLORS.danger} />
+          {!collapsed && <Text style={styles.logoutButtonText}>Cerrar sesión</Text>}
+        </Pressable>
         {!collapsed && (
           <View style={[
             styles.versionContainer,
@@ -372,6 +398,35 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     paddingTop: 16,
     alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  logoutButton: {
+    width: '100%',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(220,38,38,0.18)',
+    ...(Platform.OS === 'web' ? {
+      cursor: 'pointer',
+      transition: 'all 0.2s ease-out',
+    } : {}),
+  },
+  logoutButtonCollapsed: {
+    width: 48,
+    paddingHorizontal: 0,
+  },
+  logoutButtonPressed: {
+    opacity: 0.85,
+  },
+  logoutButtonText: {
+    color: COLORS.danger,
+    fontSize: 14,
+    fontWeight: '600',
   },
   versionContainer: {
     paddingVertical: SPACING.sm,

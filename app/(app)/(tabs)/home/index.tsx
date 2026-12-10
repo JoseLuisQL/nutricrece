@@ -5,7 +5,8 @@ import { Text, Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-import { appFetch } from '@services/mockBackend';
+import { fetchAllChildren } from '@services/childrenService';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   SPACING,
@@ -13,12 +14,16 @@ import {
   NEUMORPHISM,
   WEB_NEUMORPHISM,
 } from '@components/children';
-import type { Child, ChildrenListResponse } from '@/types';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+import type { Child } from '@/types';
 
 // Header para web con neumorphism profesional
-const WebHeader = memo(function WebHeader({ userName }: { userName: string }) {
+const WebHeader = memo(function WebHeader({
+  userName,
+  onLogout,
+}: {
+  userName: string;
+  onLogout: () => void;
+}) {
   const [isNotifHovered, setIsNotifHovered] = useState(false);
   
   return (
@@ -33,6 +38,15 @@ const WebHeader = memo(function WebHeader({ userName }: { userName: string }) {
         </Text>
       </View>
       <View style={styles.webHeaderRight}>
+        <Pressable
+          style={styles.webLogoutButton}
+          onPress={onLogout}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar sesión"
+        >
+          <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
+          <Text style={styles.webLogoutButtonText}>Cerrar sesión</Text>
+        </Pressable>
         <Pressable 
           style={[
             styles.webNotificationBtn,
@@ -228,7 +242,13 @@ const StatsCard = memo(function StatsCard({ icon, value, label, color, delay = 0
 });
 
 // Mobile components
-const HomeHeader = memo(function HomeHeader({ userName }: { userName: string }) {
+const HomeHeader = memo(function HomeHeader({
+  userName,
+  onLogout,
+}: {
+  userName: string;
+  onLogout: () => void;
+}) {
   return (
     <View style={styles.header}>
       <Image
@@ -241,18 +261,24 @@ const HomeHeader = memo(function HomeHeader({ userName }: { userName: string }) 
         <View style={styles.avatarSmall}>
           <Ionicons name="checkmark" size={16} color={COLORS.white} />
         </View>
+        <Pressable
+          style={styles.mobileLogoutButton}
+          onPress={onLogout}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar sesión"
+        >
+          <Ionicons name="log-out-outline" size={20} color={COLORS.danger} />
+        </Pressable>
       </View>
     </View>
   );
 });
 
-const MotivationalBanner = memo(function MotivationalBanner() {
+const MotivationalBanner = memo(function MotivationalBanner({ message }: { message: string }) {
   return (
     <View style={styles.motivationalBanner}>
       <Ionicons name="shield-checkmark-outline" size={24} color={COLORS.primary} />
-      <Text style={styles.motivationalText}>
-        Prevención es salud.{'\n'}Mantén a tus hijos fuertes.
-      </Text>
+      <Text style={styles.motivationalText}>{message}</Text>
     </View>
   );
 });
@@ -323,39 +349,28 @@ export default function HomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { token, user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const media = useMedia();
+  const terminology = getChildTerminology(user?.role);
 
   const fetchData = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true);
     setError(null);
 
     try {
-      const childrenResponse = await appFetch(`${API_BASE_URL}/api/v1/children`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!childrenResponse.ok) {
-        if (childrenResponse.status === 401) {
-          setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
-          return;
-        }
-        throw new Error('Error al cargar los datos');
+      const result = await fetchAllChildren();
+      if (result.error) {
+        setError(result.error);
+        return;
       }
-
-      const childrenData: ChildrenListResponse = await childrenResponse.json();
-      setChildren(childrenData.children);
+      setChildren(result.children);
     } catch {
       setError('No se pudo cargar el dashboard. Por favor, intenta de nuevo.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -392,7 +407,12 @@ export default function HomeScreen() {
     router.push('/(app)/(tabs)/profile/education');
   }, []);
 
-  const userName = user?.first_name || 'Familia';
+  const userName = user?.first_name || (terminology.isParent ? 'Familia' : 'Usuario');
+
+  const handleLogout = useCallback(() => {
+    logout();
+    router.replace('/(auth)/login');
+  }, [logout]);
 
   if (isLoading) {
     return (
@@ -445,7 +465,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <WebHeader userName={userName} />
+        <WebHeader userName={userName} onLogout={handleLogout} />
         <WebHeroBanner />
 
         {/* Stats Row */}
@@ -453,7 +473,7 @@ export default function HomeScreen() {
           <StatsCard 
             icon="people" 
             value={String(children.length)} 
-            label="Niños registrados" 
+            label={`${terminology.pluralCapitalized} registrados`}
             color={COLORS.primary}
             delay={200}
           />
@@ -483,14 +503,16 @@ export default function HomeScreen() {
         {/* Acciones principales */}
         <SectionTitle 
           title="Acciones Principales" 
-          subtitle="Gestiona la salud de tu familia"
+          subtitle={terminology.isParent ? 'Gestiona la salud de tu familia' : 'Gestiona el seguimiento de salud infantil'}
           delay={400}
         />
         <View style={styles.mainActionsGrid}>
           <DashboardCard
             icon="person-add"
-            title="Registrar Niño/a"
-            description="Añade a tus hijos para realizar su seguimiento de salud preventivo."
+            title={terminology.isParent ? 'Registrar Hijo/a' : 'Registrar Niño/a'}
+            description={terminology.isParent
+              ? 'Añade a tus hijos para realizar su seguimiento de salud preventivo.'
+              : 'Registra niños para realizar su seguimiento de salud preventivo.'}
             onPress={handleAddChild}
             delay={450}
           />
@@ -505,7 +527,9 @@ export default function HomeScreen() {
           <DashboardCard
             icon="document-text"
             title="Ver Historial"
-            description="Consulta todos los resultados anteriores de tus hijos."
+            description={terminology.isParent
+              ? 'Consulta todos los resultados anteriores de tus hijos.'
+              : 'Consulta todos los resultados anteriores de los niños.'}
             onPress={handleHistory}
             delay={550}
           />
@@ -521,7 +545,9 @@ export default function HomeScreen() {
           <DashboardCard
             icon="nutrition"
             title="Guía de Alimentación"
-            description="Descubre qué alimentos ayudan a prevenir la anemia en niños."
+            description={terminology.isParent
+              ? 'Descubre qué alimentos ayudan a prevenir la anemia en tus hijos.'
+              : 'Descubre qué alimentos ayudan a prevenir la anemia en niños.'}
             onPress={handleEducation}
             delay={650}
           />
@@ -551,12 +577,16 @@ export default function HomeScreen() {
         />
       }
     >
-      <HomeHeader userName={userName} />
-      <MotivationalBanner />
+      <HomeHeader userName={userName} onLogout={handleLogout} />
+      <MotivationalBanner
+        message={terminology.isParent
+          ? 'Prevención es salud.\nMantén a tus hijos fuertes.'
+          : 'Prevención es salud.\nProtege la salud de los niños.'}
+      />
 
       <ActionCard
         icon="person-add-outline"
-        title="Registrar Niño/a"
+        title={terminology.isParent ? 'Registrar Hijo/a' : 'Registrar Niño/a'}
         onPress={handleAddChild}
       />
 
@@ -711,6 +741,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  mobileLogoutButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   // Motivational Banner
   motivationalBanner: {
@@ -850,6 +888,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
+  },
+  webLogoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: 'rgba(220,38,38,0.18)',
+    ...Platform.select({
+      web: {
+        cursor: 'pointer',
+        transition: 'all 0.2s ease-out',
+      },
+    }),
+  },
+  webLogoutButtonText: {
+    color: COLORS.danger,
+    fontSize: 14,
+    fontWeight: '600',
   },
   webNotificationBtn: {
     width: 44,

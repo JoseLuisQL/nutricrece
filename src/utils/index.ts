@@ -1,2 +1,2 @@
-// Utility functions will be added here
-export {};
+export { getChildTerminology } from './childTerminology';
+export type { ChildTerminology } from './childTerminology';

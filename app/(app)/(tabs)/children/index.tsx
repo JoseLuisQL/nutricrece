@@ -14,7 +14,16 @@ import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-import { appFetch } from '@services/mockBackend';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import {
+  downloadChildrenImportTemplate,
+  fetchAllChildren,
+  importChildrenFile,
+  type NativeImportFile,
+} from '@services/childrenService';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   SHADOWS,
@@ -29,9 +38,7 @@ import {
   ActionButton,
   InfoTip,
 } from '@components/children';
-import type { Child, ChildrenListResponse } from '@/types';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+import type { Child } from '@/types';
 
 // Header Component - Mobile only
 const Header = memo(function Header() {
@@ -186,39 +193,34 @@ export default function ChildrenScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { token } = useAuthStore();
+  const [isImporting, setIsImporting] = useState(false);
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<{
+    type: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
+  const { user } = useAuthStore();
   const media = useMedia();
+  const terminology = getChildTerminology(user?.role);
 
   const fetchChildren = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true);
     setError(null);
 
     try {
-      const response = await appFetch(`${API_BASE_URL}/api/v1/children`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          setError('Tu sesión ha expirado.');
-          return;
-        }
-        throw new Error('Error al cargar');
+      const result = await fetchAllChildren();
+      if (result.error) {
+        setError(result.error);
+        return;
       }
-
-      const data: ChildrenListResponse = await response.json();
-      setChildren(data.children);
+      setChildren(result.children);
     } catch {
-      setError('No se pudieron cargar los niños.');
+      setError('No se pudieron cargar los registros.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     fetchChildren();
@@ -239,9 +241,191 @@ export default function ChildrenScreen() {
     router.push('/(app)/(tabs)/children/new');
   }, []);
 
+  const handleDownloadTemplate = useCallback(async () => {
+    setIsDownloadingTemplate(true);
+    setImportFeedback(null);
+
+    try {
+      if (Platform.OS === 'web') {
+        const result = await downloadChildrenImportTemplate();
+        if (!result.success || !result.blob) {
+          setImportFeedback({
+            type: 'error',
+            message: result.error || 'No se pudo descargar la plantilla.',
+          });
+          return;
+        }
+
+        const objectUrl = URL.createObjectURL(result.blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = result.filename || 'plantilla_ninos.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+        setImportFeedback({
+          type: 'success',
+          message: 'Plantilla descargada. Complétala y luego impórtala desde esta pantalla.',
+        });
+        return;
+      }
+
+      if (!FileSystem.documentDirectory) {
+        setImportFeedback({
+          type: 'error',
+          message: 'No se pudo acceder al almacenamiento del dispositivo.',
+        });
+        return;
+      }
+
+      const csvTemplate = 'id,nombre,fecha_nacimiento,genero\n';
+      const fileUri = `${FileSystem.documentDirectory}plantilla_ninos.csv`;
+      await FileSystem.writeAsStringAsync(fileUri, csvTemplate);
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'text/csv',
+          dialogTitle: 'Guardar plantilla de importación',
+        });
+      }
+
+      setImportFeedback({
+        type: 'success',
+        message: 'Plantilla CSV generada. Usa el menú del sistema para guardarla o compartirla.',
+      });
+    } catch {
+      setImportFeedback({
+        type: 'error',
+        message: 'No se pudo descargar la plantilla.',
+      });
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
+  }, []);
+
+  const submitImportFile = useCallback(async (file: File | NativeImportFile) => {
+    if (!/\.(csv|xlsx)$/i.test(file.name)) {
+      setImportFeedback({
+        type: 'error',
+        message: 'Selecciona un archivo .csv o .xlsx.',
+      });
+      return;
+    }
+
+    setIsImporting(true);
+    setImportFeedback(null);
+
+    try {
+      const response = await importChildrenFile(file);
+      if (!response.success || !response.result) {
+        setImportFeedback({
+          type: 'error',
+          message: response.error || 'No se pudo importar el archivo.',
+        });
+        return;
+      }
+
+      const summary = response.result;
+      const firstErrors = summary.errors
+        .slice(0, 2)
+        .map((item) => `Fila ${item.row}: ${item.message}`)
+        .join(' · ');
+      const baseMessage = (
+        `Importación completada: ${summary.created_count} creados, `
+        + `${summary.updated_count} actualizados`
+      );
+      const errorMessage = summary.error_count > 0
+        ? `, ${summary.error_count} con error. ${firstErrors}`
+        : '.';
+
+      setImportFeedback({
+        type: summary.error_count > 0 ? 'info' : 'success',
+        message: `${baseMessage}${errorMessage}`,
+      });
+      await fetchChildren(false);
+    } catch {
+      setImportFeedback({
+        type: 'error',
+        message: 'No se pudo importar el archivo.',
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  }, [fetchChildren]);
+
+  const handleImportFile = useCallback(async () => {
+    if (isImporting) return;
+
+    if (Platform.OS === 'web') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      input.onchange = (event) => {
+        const file = (event.target as HTMLInputElement).files?.[0];
+        if (file) void submitImportFile(file);
+      };
+      input.click();
+      return;
+    }
+
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: [
+          'text/csv',
+          'text/comma-separated-values',
+          'application/csv',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ],
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        await submitImportFile({
+          uri: asset.uri,
+          name: asset.name,
+          type: asset.mimeType,
+        });
+      }
+    } catch {
+      setImportFeedback({
+        type: 'error',
+        message: 'No se pudo seleccionar el archivo.',
+      });
+    }
+  }, [isImporting, submitImportFile]);
+
   const handleChildPress = useCallback((childId: string) => {
     router.push(`/(app)/(tabs)/children/${childId}` as Href);
   }, []);
+
+  const renderImportFeedback = () => {
+    if (!importFeedback) return null;
+
+    const feedbackColor = importFeedback.type === 'error'
+      ? COLORS.danger
+      : importFeedback.type === 'info'
+        ? COLORS.warning
+        : COLORS.success;
+    const feedbackIcon = importFeedback.type === 'error'
+      ? 'alert-circle'
+      : importFeedback.type === 'info'
+        ? 'information-circle'
+        : 'checkmark-circle';
+
+    return (
+      <View style={[styles.importFeedback, { borderColor: feedbackColor }]}
+      >
+        <Ionicons name={feedbackIcon} size={18} color={feedbackColor} />
+        <Text style={[styles.importFeedbackText, { color: feedbackColor }]}
+        >
+          {importFeedback.message}
+        </Text>
+      </View>
+    );
+  };
 
   // Loading state
   if (isLoading) {
@@ -285,18 +469,39 @@ export default function ChildrenScreen() {
           {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View style={styles.webTitleSection}>
-              <Text style={styles.webTitle}>Mis Niños</Text>
+              <Text style={styles.webTitle}>{terminology.listTitle}</Text>
               <Text style={styles.webSubtitle}>
-                Gestiona los perfiles de tus hijos y realiza evaluaciones
+                Gestiona los perfiles de {terminology.possessivePlural} y realiza evaluaciones
               </Text>
             </View>
-            <ActionButton 
-              label="Agregar Niño" 
-              onPress={handleAddChild} 
-              icon="add"
-              size="lg"
-            />
+            <View style={styles.webHeaderActions}>
+              <ActionButton
+                label="Plantilla"
+                onPress={handleDownloadTemplate}
+                icon="download-outline"
+                variant="secondary"
+                loading={isDownloadingTemplate}
+              />
+              <ActionButton
+                label="Importar"
+                onPress={handleImportFile}
+                icon="cloud-upload-outline"
+                variant="secondary"
+                loading={isImporting}
+              />
+              <ActionButton
+                label={terminology.addLabel}
+                onPress={handleAddChild}
+                icon="add"
+                size="lg"
+              />
+            </View>
           </Animated.View>
+
+          <Text style={styles.importHelpText}>
+            Formatos admitidos: .csv y .xlsx. Usa id para actualizar; si está vacío, se busca por nombre exacto y si no existe se crea.
+          </Text>
+          {renderImportFeedback()}
 
           {/* Stats Row */}
           {children.length > 0 && (
@@ -304,18 +509,18 @@ export default function ChildrenScreen() {
               <StatsCard 
                 icon="people" 
                 value={children.length} 
-                label="Niños registrados" 
+                label={`${terminology.pluralCapitalized} registrados`}
               />
               <StatsCard 
                 icon="male" 
                 value={maleCount} 
-                label="Niños" 
+                label={terminology.isParent ? 'Hijos' : 'Niños'}
                 color={COLORS.male}
               />
               <StatsCard 
                 icon="female" 
                 value={femaleCount} 
-                label="Niñas" 
+                label={terminology.isParent ? 'Hijas' : 'Niñas'}
                 color={COLORS.female}
               />
             </Animated.View>
@@ -326,9 +531,11 @@ export default function ChildrenScreen() {
             <View style={styles.emptyStateContainer}>
               <EmptyState
                 icon="people-outline"
-                title="No tienes niños registrados"
-                subtitle="Agrega a tus hijos para comenzar a realizar evaluaciones de anemia preventivas."
-                actionLabel="Agregar Niño"
+                title={terminology.isParent ? 'No tienes hijos registrados' : 'No hay niños registrados'}
+                subtitle={terminology.isParent
+                  ? 'Agrega a tus hijos para comenzar a realizar evaluaciones de anemia preventivas.'
+                  : 'Registra niños para comenzar a realizar evaluaciones de anemia preventivas.'}
+                actionLabel={terminology.addLabel}
                 onAction={handleAddChild}
               />
             </View>
@@ -392,9 +599,9 @@ export default function ChildrenScreen() {
           {/* Card Header */}
           <View style={styles.cardHeader}>
             <View>
-              <Text style={styles.cardTitle}>Mis Niños</Text>
+              <Text style={styles.cardTitle}>{terminology.listTitle}</Text>
               <Text style={styles.cardSubtitle}>
-                {children.length} {children.length === 1 ? 'niño registrado' : 'niños registrados'}
+                {terminology.registeredCount(children.length)}
               </Text>
             </View>
             <Pressable
@@ -405,19 +612,46 @@ export default function ChildrenScreen() {
               ]}
               onPress={handleAddChild}
               accessibilityRole="button"
-              accessibilityLabel="Agregar niño"
+              accessibilityLabel={terminology.addAccessibilityLabel}
             >
               <Ionicons name="add" size={18} color={COLORS.white} />
             </Pressable>
           </View>
 
+          <View style={styles.mobileImportActions}>
+            <ActionButton
+              label="Plantilla"
+              onPress={handleDownloadTemplate}
+              icon="download-outline"
+              variant="outline"
+              size="sm"
+              loading={isDownloadingTemplate}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              label="Importar"
+              onPress={handleImportFile}
+              icon="cloud-upload-outline"
+              variant="secondary"
+              size="sm"
+              loading={isImporting}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Text style={styles.importHelpText}>
+            Formatos admitidos: .csv y .xlsx. Usa id para actualizar; si está vacío, se busca por nombre exacto y si no existe se crea.
+          </Text>
+          {renderImportFeedback()}
+
           {/* Children List or Empty State */}
           {children.length === 0 ? (
             <EmptyState
               icon="people-outline"
-              title="No tienes niños registrados"
-              subtitle="Agrega a tus hijos para comenzar a realizar evaluaciones."
-              actionLabel="Agregar Niño"
+              title={terminology.isParent ? 'No tienes hijos registrados' : 'No hay niños registrados'}
+              subtitle={terminology.isParent
+                ? 'Agrega a tus hijos para comenzar a realizar evaluaciones.'
+                : 'Registra niños para comenzar a realizar evaluaciones.'}
+              actionLabel={terminology.addLabel}
               onAction={handleAddChild}
             />
           ) : (
@@ -432,7 +666,7 @@ export default function ChildrenScreen() {
                 ))}
               </View>
               <InfoTip 
-                text="Toca en un niño para ver su perfil y realizar evaluaciones."
+                text={`Toca en un perfil para ver detalles y realizar evaluaciones.`}
                 style={{ marginTop: SPACING.xl }}
               />
             </>
@@ -525,6 +759,34 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 4,
   },
+  mobileImportActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginBottom: SPACING.sm,
+  },
+  importHelpText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 17,
+    marginBottom: SPACING.md,
+  },
+  importFeedback: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    marginBottom: SPACING.lg,
+    backgroundColor: COLORS.white,
+  },
+  importFeedbackText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
 
   // Add button - Mobile with neumorphism
   addButton: {
@@ -611,6 +873,14 @@ const styles = StyleSheet.create({
   },
   webTitleSection: {
     flex: 1,
+  },
+  webHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+    maxWidth: 520,
   },
   webTitle: {
     fontSize: 32,

@@ -448,6 +448,169 @@ async function parseJsonBody(init?: RequestInit): Promise<Record<string, any>> {
   return {};
 }
 
+interface MockImportRow {
+  rowNumber: number;
+  id?: string;
+  name: string;
+  birth_date: string;
+  gender: Gender;
+}
+
+interface MockImportError {
+  row: number;
+  message: string;
+}
+
+function normalizeImportHeader(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[ \-/()]/g, '_')
+    .replace(/__+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
+function splitCsvLine(line: string): string[] {
+  const values: string[] = [];
+  let current = '';
+  let insideQuotes = false;
+
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (char === '"') {
+      if (insideQuotes && line[index + 1] === '"') {
+        current += '"';
+        index += 1;
+      } else {
+        insideQuotes = !insideQuotes;
+      }
+    } else if (char === ',' && !insideQuotes) {
+      values.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  values.push(current);
+  return values.map((value) => value.trim());
+}
+
+function parseMockBirthDate(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const localMatch = trimmed.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
+
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else if (localMatch) {
+    day = Number(localMatch[1]);
+    month = Number(localMatch[2]);
+    year = Number(localMatch[3]);
+  } else {
+    return null;
+  }
+
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year
+    || parsed.getUTCMonth() !== month - 1
+    || parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const today = new Date();
+  let age = today.getUTCFullYear() - year;
+  const monthDelta = today.getUTCMonth() + 1 - month;
+  if (monthDelta < 0 || (monthDelta === 0 && today.getUTCDate() < day)) age -= 1;
+  if (age < 2 || age > 18) return null;
+
+  return `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+}
+
+function parseMockGender(value: string): Gender | null {
+  const normalized = value.trim().toLowerCase();
+  if (['male', 'm', 'masculino', 'niño', 'nino'].includes(normalized)) return 'male';
+  if (['female', 'f', 'femenino', 'niña', 'nina'].includes(normalized)) return 'female';
+  if (['other', 'otro', 'otra'].includes(normalized)) return 'other';
+  return null;
+}
+
+function parseMockChildrenCsv(text: string): {
+  rows: MockImportRow[];
+  errors: MockImportError[];
+  fileError?: string;
+} {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length === 0) {
+    return { rows: [], errors: [], fileError: 'El archivo está vacío.' };
+  }
+
+  const headers = splitCsvLine(lines[0]).map(normalizeImportHeader);
+  const aliases: Record<string, string[]> = {
+    id: ['id', 'child_id', 'codigo', 'codigo_nino'],
+    name: ['nombre', 'name', 'nombre_completo', 'full_name'],
+    birth_date: ['fecha_nacimiento', 'fecha_de_nacimiento', 'birth_date', 'birthdate'],
+    gender: ['genero', 'gender', 'sexo', 'sex'],
+  };
+  const positions: Record<string, number> = {};
+  for (const [field, names] of Object.entries(aliases)) {
+    positions[field] = headers.findIndex((header) => names.includes(header));
+  }
+
+  if (positions.name < 0 || positions.birth_date < 0 || positions.gender < 0) {
+    return {
+      rows: [],
+      errors: [],
+      fileError: 'El archivo debe incluir las columnas nombre, fecha_nacimiento y genero.',
+    };
+  }
+
+  const rows: MockImportRow[] = [];
+  const errors: MockImportError[] = [];
+  lines.slice(1).forEach((line, index) => {
+    const rowNumber = index + 2;
+    const values = splitCsvLine(line);
+    const rawId = positions.id >= 0 ? values[positions.id] : '';
+    const rawName = values[positions.name] || '';
+    const rawBirthDate = values[positions.birth_date] || '';
+    const rawGender = values[positions.gender] || '';
+    const birthDate = parseMockBirthDate(rawBirthDate);
+    const gender = parseMockGender(rawGender);
+
+    if (!rawName.trim()) {
+      errors.push({ row: rowNumber, message: 'nombre es obligatorio' });
+      return;
+    }
+    if (!birthDate) {
+      errors.push({ row: rowNumber, message: 'fecha_nacimiento inválida o fuera del rango 2-18 años' });
+      return;
+    }
+    if (!gender) {
+      errors.push({ row: rowNumber, message: 'genero inválido' });
+      return;
+    }
+
+    rows.push({
+      rowNumber,
+      id: rawId?.trim() || undefined,
+      name: rawName.trim(),
+      birth_date: birthDate,
+      gender,
+    });
+  });
+
+  return { rows, errors };
+}
+
 function toPublicEducation(adminEdu: EducationAdminContentResponse): EducationPublicContentResponse {
   return {
     title: adminEdu.title,
@@ -613,13 +776,110 @@ export async function handleMockApiRequest(urlStr: string, init?: RequestInit): 
   // ============================================
   // CHILDREN (/api/v1/children)
   // ============================================
+  if (path === '/api/v1/children/import-template' && method === 'GET') {
+    const csv = 'id,nombre,fecha_nacimiento,genero\n';
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="plantilla_ninos.csv"',
+      },
+    });
+  }
+
+  if (path === '/api/v1/children/import' && method === 'POST') {
+    const currentUser = extractUserFromAuthHeader(init?.headers);
+    if (!(init?.body instanceof FormData)) {
+      return jsonResponse({ detail: 'Se requiere un archivo CSV o XLSX.' }, 422);
+    }
+
+    const uploadedFile = init.body.get('file');
+    if (!uploadedFile || typeof uploadedFile !== 'object' || typeof (uploadedFile as File).text !== 'function') {
+      return jsonResponse({ detail: 'No se pudo leer el archivo seleccionado.' }, 422);
+    }
+
+    const fileName = (uploadedFile as File).name?.toLowerCase() || '';
+    if (!fileName.endsWith('.csv')) {
+      return jsonResponse({
+        detail: 'En la vista de demostración usa la plantilla CSV. El backend real también admite XLSX.',
+      }, 422);
+    }
+
+    const parsed = parseMockChildrenCsv(await (uploadedFile as File).text());
+    if (parsed.fileError) {
+      return jsonResponse({ detail: parsed.fileError }, 422);
+    }
+
+    const errors = [...parsed.errors];
+    let createdCount = 0;
+    let updatedCount = 0;
+    const now = nowIso();
+
+    parsed.rows.forEach((row, index) => {
+      let target: Child | undefined;
+      if (row.id) {
+        target = db.children.find((child) => (
+          child.id === row.id
+          && child.parent_id === currentUser.id
+          && child.is_active
+        ));
+        if (!target) {
+          errors.push({ row: row.rowNumber, message: 'no se encontró un niño activo con ese id' });
+          return;
+        }
+      } else {
+        target = db.children.find((child) => (
+          child.parent_id === currentUser.id
+          && child.is_active
+          && child.name.trim().toLowerCase() === row.name.toLowerCase()
+        ));
+      }
+
+      if (target) {
+        target.name = row.name;
+        target.birth_date = row.birth_date;
+        target.gender = row.gender;
+        target.updated_at = now;
+        updatedCount += 1;
+        return;
+      }
+
+      db.children.unshift({
+        id: `chd-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
+        parent_id: currentUser.id,
+        name: row.name,
+        birth_date: row.birth_date,
+        gender: row.gender,
+        is_active: true,
+        consent_given: true,
+        consent_date: now,
+        created_at: now,
+        updated_at: now,
+      });
+      createdCount += 1;
+    });
+
+    saveDb(db);
+    return jsonResponse({
+      total_rows: parsed.rows.length + parsed.errors.length,
+      created_count: createdCount,
+      updated_count: updatedCount,
+      error_count: errors.length,
+      errors,
+    });
+  }
+
   if (path === '/api/v1/children' && method === 'GET') {
     const activeChildren = db.children.filter((c) => c.is_active);
+    const skipParam = Number(searchParams.get('skip') || '0');
+    const limitParam = Number(searchParams.get('limit') || '10');
+    const skip = Number.isFinite(skipParam) ? Math.max(0, Math.floor(skipParam)) : 0;
+    const limit = Number.isFinite(limitParam) ? Math.min(100, Math.max(1, Math.floor(limitParam))) : 10;
     return jsonResponse({
-      children: activeChildren,
+      children: activeChildren.slice(skip, skip + limit),
       total: activeChildren.length,
-      skip: 0,
-      limit: 100,
+      skip,
+      limit,
     });
   }
 

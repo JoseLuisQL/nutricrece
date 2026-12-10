@@ -15,6 +15,8 @@ import { CameraView as ExpoCameraView, useCameraPermissions } from 'expo-camera'
 import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useAuthStore } from '@stores/authStore';
+import { getChildTerminology } from '@utils/childTerminology';
 import { 
   EyeOverlay, 
   StepIndicator, 
@@ -184,6 +186,8 @@ const PreviewStep = memo(function PreviewStep({
 });
 
 export default function CaptureScreen() {
+  const { user } = useAuthStore();
+  const terminology = getChildTerminology(user?.role);
   const { childId } = useLocalSearchParams<{ childId: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
@@ -409,7 +413,9 @@ export default function CaptureScreen() {
                   </View>
                   <View style={styles.webTipItem}>
                     <Ionicons name="checkmark" size={16} color={COLORS.success} />
-                    <Text style={styles.webTipText}>El niño debe mirar hacia arriba</Text>
+                    <Text style={styles.webTipText}>
+                      {terminology.isParent ? 'Tu hijo/a debe mirar hacia arriba' : 'El niño/a debe mirar hacia arriba'}
+                    </Text>
                   </View>
                   <View style={styles.webTipItem}>
                     <Ionicons name="checkmark" size={16} color={COLORS.success} />

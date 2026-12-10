@@ -17,6 +17,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { appFetch } from '@services/mockBackend';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   RADIUS,
@@ -147,8 +148,9 @@ export default function EditChildScreen() {
   const [error, setError] = useState<FormError | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
   const media = useMedia();
+  const terminology = getChildTerminology(user?.role);
 
   const maxDate = useMemo(() => getMaxBirthDate(), []);
   const minDate = useMemo(() => getMinBirthDate(), []);
@@ -176,7 +178,7 @@ export default function EditChildScreen() {
           setBirthDate(parseDateString(childData.birth_date));
           setGender(childData.gender);
         } else {
-          setError({ message: 'No se pudo cargar los datos del niño', field: 'general' });
+          setError({ message: 'No se pudo cargar los datos del registro', field: 'general' });
         }
       } catch {
         setError({ message: 'Error de conexión', field: 'general' });
@@ -458,10 +460,10 @@ export default function EditChildScreen() {
           {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View style={styles.webTitleSection}>
-              <BackButton label="Mis Niños" onPress={handleGoBack} />
-              <Text style={styles.webTitle}>Editar Niño</Text>
+              <BackButton label={terminology.listTitle} onPress={handleGoBack} />
+              <Text style={styles.webTitle}>Editar {terminology.singular}</Text>
               <Text style={styles.webSubtitle}>
-                Modifica la información de {name || 'tu hijo/a'}
+                Modifica la información de {name || terminology.singular}
               </Text>
             </View>
           </Animated.View>
@@ -558,8 +560,10 @@ export default function EditChildScreen() {
           entering={FadeInDown.duration(400)}
         >
           <PageTitle 
-            title="Editar niño" 
-            subtitle="Modifica la información de tu hijo/a"
+            title={`Editar ${terminology.singular}`}
+            subtitle={terminology.isParent
+              ? 'Modifica la información de tu hijo/a'
+              : 'Modifica la información del niño/a'}
           />
           {renderFormContent()}
         </Animated.View>

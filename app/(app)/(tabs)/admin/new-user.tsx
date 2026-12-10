@@ -16,9 +16,17 @@ import { useAuthStore } from '@stores/authStore';
 import { Input } from '@components/ui/Input';
 import { createUser } from '@services/userService';
 import { COLORS, RADIUS, SPACING, NEUMORPHISM, WEB_NEUMORPHISM } from '@components/children/shared';
-import type { TechnicalUserRole } from '@services/userService';
+import type { CreatableUserRole } from '@services/userService';
 
-const ROLE_OPTIONS: { value: TechnicalUserRole; label: string; description: string; color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+const ROLE_OPTIONS: { value: CreatableUserRole; label: string; description: string; color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  {
+    value: 'parent',
+    label: 'Padre/Madre/Tutor',
+    description: 'Gestiona los perfiles de sus hijos y sus evaluaciones',
+    color: COLORS.primary,
+    bgColor: COLORS.primaryLight,
+    icon: 'people',
+  },
   {
     value: 'health_tech',
     label: 'Tecnico de Salud',
@@ -156,7 +164,7 @@ export default function NewUserScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [selectedRole, setSelectedRole] = useState<TechnicalUserRole | null>(null);
+  const [selectedRole, setSelectedRole] = useState<CreatableUserRole | null>(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -299,7 +307,7 @@ export default function NewUserScreen() {
             </View>
             <View>
               <Text style={styles.pageTitle}>Crear Nuevo Usuario</Text>
-              <Text style={styles.pageSubtitle}>Registra un nuevo usuario tecnico en el sistema</Text>
+              <Text style={styles.pageSubtitle}>Registra un nuevo usuario en el sistema</Text>
             </View>
           </View>
           <View style={styles.headerActions}>

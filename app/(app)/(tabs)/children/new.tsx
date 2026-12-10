@@ -17,6 +17,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { appFetch } from '@services/mockBackend';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   RADIUS,
@@ -210,8 +211,9 @@ export default function NewChildScreen() {
   const [error, setError] = useState<FormError | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
   const media = useMedia();
+  const terminology = getChildTerminology(user?.role);
 
   const maxDate = useMemo(() => getMaxBirthDate(), []);
   const minDate = useMemo(() => getMinBirthDate(), []);
@@ -469,10 +471,12 @@ export default function NewChildScreen() {
           {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View style={styles.webTitleSection}>
-              <BackButton label="Mis Niños" onPress={handleGoBack} />
-              <Text style={styles.webTitle}>Registrar nuevo niño</Text>
+              <BackButton label={terminology.listTitle} onPress={handleGoBack} />
+              <Text style={styles.webTitle}>Registrar nuevo {terminology.singular}</Text>
               <Text style={styles.webSubtitle}>
-                Completa la información para agregar a tu hijo/a al sistema
+                {terminology.isParent
+                  ? 'Completa la información para agregar a tu hijo/a al sistema'
+                  : 'Completa la información para registrar un niño/a en el sistema'}
               </Text>
             </View>
           </Animated.View>
@@ -560,7 +564,7 @@ export default function NewChildScreen() {
             style={styles.mobileBackButton} 
             onPress={handleGoBack}
             accessibilityRole="button"
-            accessibilityLabel="Volver a Mis Niños"
+            accessibilityLabel={`Volver a ${terminology.listTitle}`}
           >
             <Ionicons name="arrow-back" size={24} color={COLORS.white} />
           </Pressable>
@@ -576,8 +580,10 @@ export default function NewChildScreen() {
           entering={FadeInDown.duration(400)}
         >
           <PageTitle 
-            title="Registrar nuevo niño" 
-            subtitle="Completa la información de tu hijo/a"
+            title={`Registrar nuevo ${terminology.singular}`}
+            subtitle={terminology.isParent
+              ? 'Completa la información de tu hijo/a'
+              : 'Completa la información del niño/a'}
           />
           {renderFormContent()}
         </Animated.View>

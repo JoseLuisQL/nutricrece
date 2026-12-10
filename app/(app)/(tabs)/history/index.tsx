@@ -15,6 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { appFetch } from '@services/mockBackend';
+import { fetchAllChildren } from '@services/childrenService';
+import { getChildTerminology } from '@utils/childTerminology';
 import { TrendChart } from '@components/charts';
 import {
   COLORS,
@@ -28,7 +30,6 @@ import {
 } from '@components/children';
 import type {
   Child,
-  ChildrenListResponse,
   EvaluationResult,
   EvaluationsListResponse,
   RiskLevel,
@@ -269,7 +270,8 @@ export default function HistoryScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
+  const terminology = getChildTerminology(user?.role);
   const media = useMedia();
 
   useEffect(() => {
@@ -310,14 +312,8 @@ export default function HistoryScreen() {
     setError(null);
 
     try {
-      const [childrenResponse, evaluationsResponse] = await Promise.all([
-        appFetch(`${API_BASE_URL}/api/v1/children`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }),
+      const [childrenResult, evaluationsResponse] = await Promise.all([
+        fetchAllChildren(),
         appFetch(`${API_BASE_URL}/api/v1/evaluations?limit=100`, {
           method: 'GET',
           headers: {
@@ -327,18 +323,22 @@ export default function HistoryScreen() {
         }),
       ]);
 
-      if (!childrenResponse.ok || !evaluationsResponse.ok) {
-        if (childrenResponse.status === 401 || evaluationsResponse.status === 401) {
+      if (childrenResult.error) {
+        setError(childrenResult.error);
+        return;
+      }
+
+      if (!evaluationsResponse.ok) {
+        if (evaluationsResponse.status === 401) {
           setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
           return;
         }
         throw new Error('Error al cargar los datos');
       }
 
-      const childrenData: ChildrenListResponse = await childrenResponse.json();
       const evaluationsData: EvaluationsListResponse = await evaluationsResponse.json();
 
-      setChildren(childrenData.children);
+      setChildren(childrenResult.children);
       const sorted = [...evaluationsData.evaluations].sort(
         (a, b) => new Date(b.evaluated_at).getTime() - new Date(a.evaluated_at).getTime()
       );
@@ -508,7 +508,7 @@ export default function HistoryScreen() {
               {/* Filter chips */}
               {children.length > 0 && (
                 <Animated.View style={styles.filterSection} entering={FadeInDown.delay(150).duration(400)}>
-                  <Text style={styles.filterLabel}>Filtrar por niño:</Text>
+                  <Text style={styles.filterLabel}>Filtrar por {terminology.singular}:</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={styles.filterChipsContainer}>
                       <FilterChip
@@ -537,8 +537,8 @@ export default function HistoryScreen() {
                 ]}>
                   <EmptyState
                     icon="bar-chart-outline"
-                    title="No hay evaluaciones para este niño"
-                    subtitle="Selecciona otro niño o realiza una nueva evaluación."
+                    title={`No hay evaluaciones para este ${terminology.singular}`}
+                    subtitle={`Selecciona otro ${terminology.singular} o realiza una nueva evaluación.`}
                     actionLabel="Nueva Evaluación"
                     onAction={handleNewEvaluation}
                   />
@@ -587,7 +587,7 @@ export default function HistoryScreen() {
                       <WebEvaluationCard
                         key={item.id}
                         evaluation={item}
-                        childName={childMap[item.child_id]?.name || 'Niño'}
+                        childName={childMap[item.child_id]?.name || terminology.singular}
                         onPress={() => handleEvaluationPress(item)}
                         delay={250 + index * 30}
                       />
@@ -647,7 +647,7 @@ export default function HistoryScreen() {
             {/* Filter chips */}
             {children.length > 0 && (
               <View style={styles.filterSection}>
-                <Text style={styles.filterLabel}>Filtrar por niño:</Text>
+                <Text style={styles.filterLabel}>Filtrar por {terminology.singular}:</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={styles.filterChipsContainer}>
                     <FilterChip
@@ -671,8 +671,8 @@ export default function HistoryScreen() {
             {filteredEvaluations.length === 0 ? (
               <EmptyState
                 icon="bar-chart-outline"
-                title="No hay evaluaciones para este niño"
-                subtitle="Selecciona otro niño o realiza una nueva evaluación."
+                title={`No hay evaluaciones para este ${terminology.singular}`}
+                subtitle={`Selecciona otro ${terminology.singular} o realiza una nueva evaluación.`}
                 actionLabel="Nueva Evaluación"
                 onAction={handleNewEvaluation}
               />
@@ -737,7 +737,7 @@ export default function HistoryScreen() {
                     <EvaluationCard
                       key={item.id}
                       evaluation={item}
-                      childName={childMap[item.child_id]?.name || 'Niño'}
+                      childName={childMap[item.child_id]?.name || terminology.singular}
                       onPress={() => handleEvaluationPress(item)}
                     />
                   ))}

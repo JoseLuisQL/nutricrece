@@ -3,6 +3,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { WebSidebar } from '@components/navigation/WebSidebar';
 import { useAuthStore } from '@stores/authStore';
+import { getChildTerminology } from '@utils/childTerminology';
 
 const BREAKPOINTS = {
   mobile: 768,
@@ -14,6 +15,7 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const { user } = useAuthStore();
   const isAdmin = user?.role === 'admin';
+  const terminology = getChildTerminology(user?.role);
 
   const isSmallScreen = width < BREAKPOINTS.mobile;
   const isMediumScreen = width >= BREAKPOINTS.mobile && width < BREAKPOINTS.tablet;
@@ -76,7 +78,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="children"
         options={{
-          title: 'Mis Niños',
+          title: terminology.listTitle,
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="account-group" size={size} color={color} />
           ),

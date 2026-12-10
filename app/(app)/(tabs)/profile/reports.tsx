@@ -24,6 +24,7 @@ import {
   type DateRange,
 } from '@components/reports';
 import { useAuthStore } from '@stores/authStore';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   getOverviewReport,
   getEvaluationsReport,
@@ -167,6 +168,7 @@ const PeriodSelector = memo(function PeriodSelector({
 export default function ReportsScreen() {
   const media = useMedia();
   const { user } = useAuthStore();
+  const terminology = getChildTerminology(user?.role);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -408,7 +410,7 @@ export default function ReportsScreen() {
               iconBg={COLORS.maleLight}
               iconColor={COLORS.male}
               value={overview.total_children}
-              label="Niños Registrados"
+              label={`${terminology.pluralCapitalized} Registrados`}
             />
             <StatCard
               icon="analytics"
@@ -473,7 +475,7 @@ export default function ReportsScreen() {
             )}
             {children && (
               <SectionCard
-                title="Niños Registrados"
+                title={`${terminology.pluralCapitalized} Registrados`}
                 subtitle={`${children.with_consent} con consentimiento`}
               >
                 <View style={styles.chartSubsection}>

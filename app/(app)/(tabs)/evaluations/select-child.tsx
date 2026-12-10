@@ -15,7 +15,8 @@ import { Spinner, isWeb, useMedia } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
-import { appFetch } from '@services/mockBackend';
+import { fetchAllChildren } from '@services/childrenService';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   RADIUS,
@@ -28,9 +29,7 @@ import {
   InfoTip,
   EmptyState,
 } from '@components/children';
-import type { Child, ChildrenListResponse } from '@/types';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000';
+import type { Child } from '@/types';
 
 // Web Child Card with neumorphism
 interface WebChildCardProps {
@@ -148,8 +147,9 @@ export default function SelectChildScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { token } = useAuthStore();
+  const { user } = useAuthStore();
   const media = useMedia();
+  const terminology = getChildTerminology(user?.role);
 
   const fetchChildren = useCallback(async (showLoading = true) => {
     if (showLoading) {
@@ -158,32 +158,20 @@ export default function SelectChildScreen() {
     setError(null);
 
     try {
-      const response = await appFetch(`${API_BASE_URL}/api/v1/children`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          setError('Tu sesión ha expirado.');
-          return;
-        }
-        throw new Error('Error al cargar');
+      const result = await fetchAllChildren();
+      if (result.error) {
+        setError(result.error);
+        return;
       }
-
-      const data: ChildrenListResponse = await response.json();
-      const childrenWithConsent = data.children.filter(child => child.consent_given);
+      const childrenWithConsent = result.children.filter(child => child.consent_given);
       setChildren(childrenWithConsent);
     } catch (_err) {
-      setError('No se pudieron cargar los niños.');
+      setError('No se pudieron cargar los registros.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     fetchChildren();
@@ -213,7 +201,7 @@ export default function SelectChildScreen() {
     return (
       <View style={styles.centerContainer}>
         <Spinner size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Cargando niños...</Text>
+        <Text style={styles.loadingText}>Cargando {terminology.plural}...</Text>
       </View>
     );
   }
@@ -257,20 +245,22 @@ export default function SelectChildScreen() {
               <Ionicons name="arrow-back" size={18} color={COLORS.textSecondary} />
               <Text style={styles.webBreadcrumbText}>Evaluaciones</Text>
               <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
-              <Text style={styles.webBreadcrumbCurrent}>Seleccionar niño</Text>
+              <Text style={styles.webBreadcrumbCurrent}>Seleccionar {terminology.singular}</Text>
             </Pressable>
           </Animated.View>
 
           {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View style={styles.webTitleSection}>
-              <Text style={styles.webTitle}>Selecciona un Niño</Text>
+              <Text style={styles.webTitle}>Selecciona un {terminology.singular}</Text>
               <Text style={styles.webSubtitle}>
-                Elige cuál de tus hijos será evaluado para continuar con el proceso
+                {terminology.isParent
+                  ? 'Elige cuál de tus hijos será evaluado para continuar con el proceso'
+                  : 'Elige cuál de los niños será evaluado para continuar con el proceso'}
               </Text>
             </View>
             <ActionButton 
-              label="Agregar Niño" 
+              label={terminology.addLabel}
               onPress={handleAddChild} 
               icon="add"
               variant="secondary"
@@ -286,9 +276,9 @@ export default function SelectChildScreen() {
             ]}>
               <EmptyState
                 icon="people-outline"
-                title="No hay niños con consentimiento"
-                subtitle="Para realizar una evaluación, primero debes registrar un niño y otorgar el consentimiento para evaluaciones."
-                actionLabel="Agregar Niño"
+                title={`No hay ${terminology.plural} con consentimiento`}
+                subtitle={`Para realizar una evaluación, primero debes registrar un ${terminology.singular} y otorgar el consentimiento para evaluaciones.`}
+                actionLabel={terminology.addLabel}
                 onAction={handleAddChild}
               />
             </View>
@@ -296,9 +286,9 @@ export default function SelectChildScreen() {
             <>
               {/* Section Header */}
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Niños disponibles</Text>
+                <Text style={styles.sectionTitle}>{terminology.pluralCapitalized} disponibles</Text>
                 <Text style={styles.sectionCount}>
-                  {children.length} {children.length === 1 ? 'niño disponible' : 'niños disponibles'}
+                  {terminology.availableCount(children.length)}
                 </Text>
               </View>
 
@@ -316,7 +306,7 @@ export default function SelectChildScreen() {
 
               {/* Info Footer */}
               <InfoTip 
-                text="Solo se muestran los niños con consentimiento activo para evaluaciones. Puedes gestionar el consentimiento desde el perfil de cada niño."
+                text={`Solo se muestran ${terminology.possessivePlural} con consentimiento activo para evaluaciones. Puedes gestionar el consentimiento desde cada perfil.`}
                 style={{ marginTop: SPACING.xxxl }}
               />
             </>
@@ -364,15 +354,15 @@ export default function SelectChildScreen() {
           {children.length === 0 ? (
             <EmptyState
               icon="people-outline"
-              title="No hay niños registrados"
-              subtitle="Para realizar una evaluación, primero debes registrar un niño."
-              actionLabel="Agregar Niño"
+              title={`No hay ${terminology.plural} registrados`}
+              subtitle={`Para realizar una evaluación, primero debes registrar un ${terminology.singular}.`}
+              actionLabel={terminology.addLabel}
               onAction={handleAddChild}
             />
           ) : (
             <>
               <Text style={styles.title}>Selecciona un</Text>
-              <Text style={styles.subtitle}>niño para evaluar</Text>
+              <Text style={styles.subtitle}>{terminology.singular} para evaluar</Text>
 
               <View style={styles.childrenList}>
                 {children.map((child) => (
@@ -385,7 +375,7 @@ export default function SelectChildScreen() {
               </View>
 
               <InfoTip 
-                text="Solo se muestran los niños con consentimiento activo"
+                text={`Solo se muestran ${terminology.possessivePlural} con consentimiento activo`}
               />
             </>
           )}

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, memo } from 'react';
+import { useState, useCallback, useEffect, useMemo, memo } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuthStore } from '@stores/authStore';
 import { appFetch } from '@services/mockBackend';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   RADIUS,
@@ -136,8 +137,9 @@ export default function ChildDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
   const media = useMedia();
+  const terminology = useMemo(() => getChildTerminology(user?.role), [user?.role]);
 
   const fetchChild = useCallback(async () => {
     if (!id || !token) return;
@@ -156,7 +158,7 @@ export default function ChildDetailScreen() {
       ]);
 
       if (!childRes.ok) {
-        setError(childRes.status === 404 ? 'Niño no encontrado' : 'Error al cargar');
+        setError(childRes.status === 404 ? 'Registro no encontrado' : 'Error al cargar');
         return;
       }
 
@@ -227,7 +229,7 @@ export default function ChildDetailScreen() {
       setShowDeleteModal(true);
     } else {
       Alert.alert(
-        'Eliminar niño',
+        `Eliminar ${terminology.singular}`,
         `¿Estás seguro de eliminar a ${child?.name}? Esta acción no se puede deshacer.`,
         [
           { text: 'Cancelar', style: 'cancel' },
@@ -235,7 +237,7 @@ export default function ChildDetailScreen() {
         ]
       );
     }
-  }, [child?.name, handleDelete]);
+  }, [child?.name, handleDelete, terminology.singular]);
 
   const isWebPlatform = Platform.OS === 'web';
 
@@ -256,7 +258,7 @@ export default function ChildDetailScreen() {
         <View style={styles.errorIcon}>
           <Ionicons name="alert-circle" size={48} color={COLORS.danger} />
         </View>
-        <Text style={styles.errorText}>{error || 'Niño no encontrado'}</Text>
+        <Text style={styles.errorText}>{error || 'Registro no encontrado'}</Text>
         <ActionButton label="Volver" onPress={handleGoBack} variant="secondary" />
       </View>
     );
@@ -278,7 +280,7 @@ export default function ChildDetailScreen() {
           <View style={styles.modalIcon}>
             <Ionicons name="warning" size={32} color={COLORS.danger} />
           </View>
-          <Text style={styles.modalTitle}>Eliminar niño</Text>
+          <Text style={styles.modalTitle}>Eliminar {terminology.singular}</Text>
           <Text style={styles.modalText}>
             ¿Estás seguro de eliminar a {child.name}? Esta acción no se puede deshacer.
           </Text>
@@ -317,10 +319,10 @@ export default function ChildDetailScreen() {
           {/* Page Header */}
           <Animated.View style={styles.webPageHeader} entering={FadeIn.duration(400)}>
             <View style={styles.webTitleSection}>
-              <BackButton label="Mis Niños" onPress={handleGoBack} />
+              <BackButton label={terminology.listTitle} onPress={handleGoBack} />
               <Text style={styles.webTitle}>{child.name}</Text>
               <Text style={styles.webSubtitle}>
-                Perfil del niño · {age} {age === 1 ? 'año' : 'años'} · {label}
+                Perfil del {terminology.singular} · {age} {age === 1 ? 'año' : 'años'} · {label}
               </Text>
             </View>
             <View style={styles.webHeaderActions}>
@@ -425,7 +427,7 @@ export default function ChildDetailScreen() {
                   Eliminar este perfil borrará permanentemente todos los datos y evaluaciones asociadas.
                 </Text>
                 <ActionButton
-                  label="Eliminar niño"
+                  label={`Eliminar ${terminology.singular}`}
                   onPress={confirmDelete}
                   icon="trash-outline"
                   variant="danger"
@@ -511,7 +513,7 @@ export default function ChildDetailScreen() {
             <ActionButton label="Editar" onPress={handleEditChild} icon="create-outline" variant="secondary" style={{ flex: 1 }} />
           </View>
 
-          <ActionButton label="Eliminar niño" onPress={confirmDelete} icon="trash-outline" variant="danger" loading={isDeleting} style={{ marginTop: SPACING.md }} />
+          <ActionButton label={`Eliminar ${terminology.singular}`} onPress={confirmDelete} icon="trash-outline" variant="danger" loading={isDeleting} style={{ marginTop: SPACING.md }} />
 
           <InfoTip text="Las evaluaciones son para seguimiento nutricional preventivo." style={{ marginTop: SPACING.xl }} />
         </Animated.View>

@@ -27,6 +27,8 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import React from 'react';
+import { useAuthStore } from '@stores/authStore';
+import { getChildTerminology } from '@utils/childTerminology';
 import {
   COLORS,
   RADIUS,
@@ -127,6 +129,8 @@ const StatsCard = memo(function StatsCard({ icon, value, label, color = COLORS.p
 
 export default function EvaluationsScreen() {
   const media = useMedia();
+  const { user } = useAuthStore();
+  const terminology = getChildTerminology(user?.role);
   
   const buttonScale = useSharedValue(1);
   const isButtonPressed = useSharedValue(false);
@@ -217,7 +221,7 @@ export default function EvaluationsScreen() {
             <StatsCard 
               icon="people" 
               value="--" 
-              label="Niños registrados" 
+              label={`${terminology.pluralCapitalized} registrados`}
               color="#3B82F6"
             />
           </Animated.View>
@@ -233,8 +237,10 @@ export default function EvaluationsScreen() {
             <StepCard
               number={1}
               icon="person-outline"
-              title="Selecciona al niño/a"
-              description="Elige cuál de tus hijos será evaluado del listado de niños registrados"
+              title={`Selecciona al ${terminology.singular}`}
+              description={terminology.isParent
+                ? 'Elige cuál de tus hijos será evaluado del listado registrado'
+                : 'Elige cuál de los niños será evaluado del listado registrado'}
               color="#3B82F6"
               bgColor="#DBEAFE"
               delay={200}
@@ -363,8 +369,12 @@ export default function EvaluationsScreen() {
                   <Ionicons name="person-outline" size={20} color="#3B82F6" />
                 </View>
                 <View style={styles.mobileStepContent}>
-                  <Text style={styles.mobileStepTitle}>Selecciona al niño/a</Text>
-                  <Text style={styles.mobileStepDescription}>Elige cuál de tus hijos será evaluado</Text>
+                  <Text style={styles.mobileStepTitle}>Selecciona al {terminology.singular}</Text>
+                  <Text style={styles.mobileStepDescription}>
+                    {terminology.isParent
+                      ? 'Elige cuál de tus hijos será evaluado'
+                      : 'Elige cuál de los niños será evaluado'}
+                  </Text>
                 </View>
               </View>
               

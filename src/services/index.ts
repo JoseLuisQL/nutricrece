@@ -18,7 +18,9 @@ export type {
 } from './evaluationService';
 
 export { listUsers, getUser, deleteUser, createUser, updateUser } from './userService';
-export type { ListUsersParams, DeleteUserResult, CreateUserRequest, CreateUserResult, TechnicalUserRole, UpdateUserRequest, UpdateUserResult } from './userService';
+export type { ListUsersParams, DeleteUserResult, CreateUserRequest, CreateUserResult, CreatableUserRole, TechnicalUserRole, UpdateUserRequest, UpdateUserResult } from './userService';
+export { fetchAllChildren, importChildrenFile, downloadChildrenImportTemplate } from './childrenService';
+export type { ChildrenImportResponse, ChildrenImportResult, NativeImportFile } from './childrenService';
 
 export {
   listMLModels,
