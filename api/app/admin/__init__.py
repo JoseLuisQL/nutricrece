@@ -1,11 +1,11 @@
 """Admin module - Administration panel."""
 
 from .router import router
-from .schemas import AdminUserResponse, CreateUserRequest, TechnicalUserRole
+from .schemas import AdminCreatableUserRole, AdminUserResponse, CreateUserRequest
 
 __all__ = [
     "router",
     "AdminUserResponse",
     "CreateUserRequest",
-    "TechnicalUserRole",
+    "AdminCreatableUserRole",
 ]

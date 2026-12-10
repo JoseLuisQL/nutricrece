@@ -39,7 +39,7 @@ async def create_user(
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[User, Depends(require_admin)],
 ) -> User:
-    """Create a new technical user (health_tech, nutritionist, researcher).
+    """Create a new non-admin user (parent or technical role).
 
     This endpoint is only accessible by admin users.
 
@@ -71,7 +71,8 @@ async def create_user(
         password_hash=hash_password(user_data.password),
         first_name=user_data.first_name,
         last_name=user_data.last_name,
-        role=UserRole(user_data.role.value),  # Convert TechnicalUserRole to UserRole
+        # Convert AdminCreatableUserRole to UserRole
+        role=UserRole(user_data.role.value),
     )
 
     db.add(user)

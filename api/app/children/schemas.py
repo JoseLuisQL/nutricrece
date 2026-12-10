@@ -88,3 +88,20 @@ class UpdateChildRequest(BaseModel):
             raise ValueError("Child must be at most 18 years old")
 
         return v
+
+
+class ChildImportRowErrorResponse(BaseModel):
+    """Validation error for one row in a children import file."""
+
+    row: int
+    message: str
+
+
+class ChildrenImportResponse(BaseModel):
+    """Summary returned after processing a children import file."""
+
+    total_rows: int
+    created_count: int
+    updated_count: int
+    error_count: int
+    errors: list[ChildImportRowErrorResponse]

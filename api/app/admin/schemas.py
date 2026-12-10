@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, EmailStr, Field
@@ -10,9 +10,10 @@ from pydantic import BaseModel, EmailStr, Field
 from ..models.user import UserRole
 
 
-class TechnicalUserRole(str, Enum):
-    """Allowed roles for technical users created by admin."""
+class AdminCreatableUserRole(StrEnum):
+    """Allowed non-admin roles for users created by an administrator."""
 
+    parent = "parent"
     health_tech = "health_tech"
     nutritionist = "nutritionist"
     researcher = "researcher"
@@ -25,7 +26,7 @@ class CreateUserRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
-    role: TechnicalUserRole
+    role: AdminCreatableUserRole
 
 
 class AdminUserResponse(BaseModel):

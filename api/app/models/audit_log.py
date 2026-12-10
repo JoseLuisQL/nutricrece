@@ -49,7 +49,7 @@ class AuditLog(Base):
         nullable=True,
     )
     ip_address: Mapped[str | None] = mapped_column(
-        INET,
+        INET().with_variant(String(45), "sqlite"),
         nullable=True,
     )
     user_agent: Mapped[str | None] = mapped_column(

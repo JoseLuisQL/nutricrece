@@ -236,13 +236,12 @@ class TestAdminCreateUser:
         assert response.json()["detail"] == "Email already registered"
 
     @pytest.mark.asyncio
-    async def test_create_user_invalid_role_fails(
+    async def test_create_parent_user_success(
         self, client: AsyncClient, test_db: AsyncSession
     ):
-        """Test that creating a user with invalid role fails (e.g., parent, admin)."""
+        """Test that administrators can create parent users."""
         _admin, token = await self._create_admin_user(test_db)
 
-        # Try to create user with 'parent' role (not allowed via admin endpoint)
         response = await client.post(
             "/api/v1/admin/users",
             json={
@@ -255,7 +254,17 @@ class TestAdminCreateUser:
             headers={"Authorization": f"Bearer {token}"},
         )
 
-        assert response.status_code == 422  # Validation error
+        assert response.status_code == 201
+        data = response.json()
+        assert data["email"] == "parentrole@example.com"
+        assert data["role"] == "parent"
+
+        result = await test_db.execute(
+            select(User).where(User.email == "parentrole@example.com")
+        )
+        user = result.scalar_one_or_none()
+        assert user is not None
+        assert user.role == UserRole.parent
 
     @pytest.mark.asyncio
     async def test_create_user_admin_role_not_allowed(

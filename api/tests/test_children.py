@@ -1,9 +1,11 @@
 """Tests for children endpoints."""
 
 from datetime import UTC, date, datetime, timedelta
+from io import BytesIO
 
 import pytest
 from httpx import AsyncClient
+from openpyxl import Workbook
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -664,3 +666,217 @@ class TestListChildren:
         )
 
         assert response.status_code == 422
+
+
+def build_import_xlsx(rows: list[list[object]]) -> bytes:
+    """Build an in-memory XLSX import file."""
+    workbook = Workbook()
+    worksheet = workbook.active
+    for row in rows:
+        worksheet.append(row)
+    output = BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+class TestChildrenPaginationBeyondDefault:
+    """Regression tests proving more than ten children can be retrieved."""
+
+    @pytest.mark.asyncio
+    async def test_list_children_can_retrieve_more_than_ten_with_pagination(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that all children are accessible across paginated responses."""
+        user = await create_test_user(test_db)
+        for index in range(12):
+            await create_test_child(test_db, user.id, name=f"PaginatedChild{index}")
+
+        first_response = await client.get(
+            "/api/v1/children",
+            headers=get_auth_header(user),
+        )
+        second_response = await client.get(
+            "/api/v1/children?skip=10&limit=10",
+            headers=get_auth_header(user),
+        )
+
+        assert first_response.status_code == 200
+        assert second_response.status_code == 200
+        first = first_response.json()
+        second = second_response.json()
+        assert first["total"] == 12
+        assert len(first["children"]) == 10
+        assert len(second["children"]) == 2
+        all_names = {
+            child["name"] for child in first["children"] + second["children"]
+        }
+        assert len(all_names) == 12
+
+    @pytest.mark.asyncio
+    async def test_list_children_limit_100_returns_more_than_ten(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test that clients can request a larger page instead of only ten rows."""
+        user = await create_test_user(test_db)
+        for index in range(12):
+            await create_test_child(test_db, user.id, name=f"LargePageChild{index}")
+
+        response = await client.get(
+            "/api/v1/children?limit=100",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 12
+        assert len(data["children"]) == 12
+
+
+class TestChildrenImportTemplate:
+    """Tests for GET /api/v1/children/import-template."""
+
+    @pytest.mark.asyncio
+    async def test_download_csv_template(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test downloading the CSV import template."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/children/import-template?format=csv",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        assert "text/csv" in response.headers["content-type"]
+        assert "plantilla_ninos.csv" in response.headers["content-disposition"]
+        assert "id,nombre,fecha_nacimiento,genero" in response.text
+
+    @pytest.mark.asyncio
+    async def test_download_xlsx_template(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test downloading the XLSX import template."""
+        user = await create_test_user(test_db)
+
+        response = await client.get(
+            "/api/v1/children/import-template?format=xlsx",
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        assert response.content.startswith(b"PK")
+        assert "spreadsheetml.sheet" in response.headers["content-type"]
+        assert "plantilla_ninos.xlsx" in response.headers["content-disposition"]
+
+
+class TestChildrenImport:
+    """Tests for POST /api/v1/children/import."""
+
+    @pytest.mark.asyncio
+    async def test_import_csv_creates_updates_and_reports_row_errors(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test CSV import creates, updates, and reports row errors."""
+        user = await create_test_user(test_db)
+        existing = await create_test_child(test_db, user.id, name="Existing Child")
+        csv_content = (
+            "id,nombre,fecha_nacimiento,genero\n"
+            ",Existing Child,2018-01-01,female\n"
+            ",Nuevo Importado,20/05/2019,male\n"
+            ",Invalid Date,not-a-date,female\n"
+        )
+
+        response = await client.post(
+            "/api/v1/children/import",
+            files={"file": ("ninos.csv", csv_content.encode("utf-8"), "text/csv")},
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total_rows"] == 3
+        assert data["created_count"] == 1
+        assert data["updated_count"] == 1
+        assert data["error_count"] == 1
+        assert data["errors"][0]["row"] == 4
+
+        await test_db.refresh(existing)
+        assert existing.gender == Gender.female
+        assert existing.birth_date == date(2018, 1, 1)
+        result = await test_db.execute(
+            select(Child).where(
+                Child.parent_id == user.id,
+                Child.name == "Nuevo Importado",
+            )
+        )
+        created = result.scalar_one_or_none()
+        assert created is not None
+        assert created.gender == Gender.male
+        assert created.consent_given is True
+
+    @pytest.mark.asyncio
+    async def test_import_xlsx_updates_by_uuid(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test XLSX import can update an existing child by UUID."""
+        user = await create_test_user(test_db)
+        existing = await create_test_child(test_db, user.id, name="Original Name")
+        content = build_import_xlsx([
+            ["id", "nombre", "fecha_nacimiento", "genero"],
+            [str(existing.id), "Updated Name", "2017-06-15", "female"],
+        ])
+
+        response = await client.post(
+            "/api/v1/children/import",
+            files={
+                "file": (
+                    "ninos.xlsx",
+                    content,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            },
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["created_count"] == 0
+        assert data["updated_count"] == 1
+        assert data["error_count"] == 0
+
+        await test_db.refresh(existing)
+        assert existing.name == "Updated Name"
+        assert existing.gender == Gender.female
+        assert existing.birth_date == date(2017, 6, 15)
+
+    @pytest.mark.asyncio
+    async def test_import_rejects_unsupported_file_type(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test unsupported import extensions are rejected."""
+        user = await create_test_user(test_db)
+
+        response = await client.post(
+            "/api/v1/children/import",
+            files={"file": ("ninos.txt", b"nombre", "text/plain")},
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_import_requires_user_consent(
+        self, client: AsyncClient, test_db: AsyncSession
+    ):
+        """Test importing children requires consent like individual creation."""
+        user = await create_test_user(test_db, consent_given=False)
+        csv_content = "id,nombre,fecha_nacimiento,genero\n,Test,2019-01-01,male\n"
+
+        response = await client.post(
+            "/api/v1/children/import",
+            files={"file": ("ninos.csv", csv_content.encode("utf-8"), "text/csv")},
+            headers=get_auth_header(user),
+        )
+
+        assert response.status_code == 403

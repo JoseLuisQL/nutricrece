@@ -3,7 +3,17 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +22,21 @@ from ..models.child import Child
 from ..models.user import User
 from ..shared.audit import log_action
 from ..shared.security import get_current_user
-from .schemas import ChildrenListResponse, ChildResponse, CreateChildRequest, UpdateChildRequest
+from .import_service import (
+    ChildImportRowError,
+    ImportFileFormatError,
+    build_template_csv,
+    build_template_xlsx,
+    parse_import_file,
+)
+from .schemas import (
+    ChildImportRowErrorResponse,
+    ChildrenImportResponse,
+    ChildrenListResponse,
+    ChildResponse,
+    CreateChildRequest,
+    UpdateChildRequest,
+)
 
 router = APIRouter(prefix="/api/v1/children", tags=["children"])
 
@@ -132,6 +156,167 @@ async def list_children(
         total=total,
         skip=skip,
         limit=limit,
+    )
+
+
+@router.get("/import-template")
+async def download_import_template(
+    _current_user: Annotated[User, Depends(get_current_user)],
+    format: str = Query(
+        default="xlsx",
+        pattern="^(xlsx|csv)$",
+        description="Template file format",
+    ),
+) -> Response:
+    """Download the children bulk-import template as XLSX or CSV."""
+    if format == "csv":
+        content = build_template_csv()
+        filename = "plantilla_ninos.csv"
+        media_type = "text/csv; charset=utf-8"
+    else:
+        content = build_template_xlsx()
+        filename = "plantilla_ninos.xlsx"
+        media_type = (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post(
+    "/import",
+    response_model=ChildrenImportResponse,
+)
+async def import_children(
+    request: Request,
+    file: Annotated[UploadFile, File(description="CSV or XLSX import file")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> ChildrenImportResponse:
+    """Create or update children in bulk from a CSV or XLSX file.
+
+    Rows with a valid ``id`` update that child. Rows without an ``id`` update an
+    existing child with the same exact name when there is only one match;
+    otherwise they create a new child.
+    """
+    if not current_user.consent_given:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User must give consent before importing children",
+        )
+
+    content = await file.read()
+    try:
+        rows, parse_errors = parse_import_file(file.filename or "", content)
+    except ImportFileFormatError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    finally:
+        await file.close()
+
+    errors = list(parse_errors)
+    initial_error_count = len(errors)
+    created_count = 0
+    updated_count = 0
+    now = datetime.now(UTC)
+
+    for row in rows:
+        target: Child | None = None
+
+        if row.child_id is not None:
+            result = await db.execute(
+                select(Child).where(
+                    Child.id == row.child_id,
+                    Child.parent_id == current_user.id,
+                    Child.is_active == True,  # noqa: E712
+                    Child.deleted_at.is_(None),
+                )
+            )
+            target = result.scalar_one_or_none()
+            if target is None:
+                errors.append(
+                    ChildImportRowError(
+                        row_number=row.row_number,
+                        message="no se encontró un niño activo con ese id",
+                    )
+                )
+                continue
+        else:
+            normalized_name = row.name.casefold()
+            result = await db.execute(
+                select(Child).where(
+                    Child.parent_id == current_user.id,
+                    Child.is_active == True,  # noqa: E712
+                    Child.deleted_at.is_(None),
+                    func.lower(Child.name) == normalized_name,
+                )
+            )
+            matches = result.scalars().all()
+            if len(matches) > 1:
+                errors.append(
+                    ChildImportRowError(
+                        row_number=row.row_number,
+                        message=(
+                            "hay varios niños con ese nombre; usa el id para "
+                            "indicar cuál actualizar"
+                        ),
+                    )
+                )
+                continue
+            if len(matches) == 1:
+                target = matches[0]
+
+        if target is not None:
+            target.name = row.name
+            target.birth_date = row.birth_date
+            target.gender = row.gender
+            updated_count += 1
+            continue
+
+        child = Child(
+            parent_id=current_user.id,
+            created_by=current_user.id,
+            name=row.name,
+            birth_date=row.birth_date,
+            gender=row.gender,
+            consent_given=True,
+            consent_date=now,
+        )
+        db.add(child)
+        created_count += 1
+
+    if created_count or updated_count:
+        await log_action(
+            db=db,
+            request=request,
+            action="import",
+            user_id=current_user.id,
+            entity_type="child",
+            new_values={
+                "filename": file.filename,
+                "created_count": created_count,
+                "updated_count": updated_count,
+                "error_count": len(errors),
+            },
+        )
+        await db.commit()
+
+    total_rows = len(rows) + initial_error_count
+    return ChildrenImportResponse(
+        total_rows=total_rows,
+        created_count=created_count,
+        updated_count=updated_count,
+        error_count=len(errors),
+        errors=[
+            ChildImportRowErrorResponse(row=error.row_number, message=error.message)
+            for error in errors
+        ],
     )
 
 
