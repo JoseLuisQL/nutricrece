@@ -13,6 +13,11 @@ module.exports = {
   rules: {
     'react-hooks/rules-of-hooks': 'error',
     'react-hooks/exhaustive-deps': 'warn',
+    // Keep compiler-powered rules as warnings until the established Reanimated,
+    // effect-based data loading, and screen-level component patterns are migrated.
+    'react-hooks/immutability': 'warn',
+    'react-hooks/set-state-in-effect': 'warn',
+    'react-hooks/static-components': 'warn',
     '@typescript-eslint/no-unused-vars': [
       'warn',
       { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
